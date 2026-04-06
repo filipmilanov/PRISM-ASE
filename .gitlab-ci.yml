@@ -352,7 +352,7 @@ test:unit-python:
     - echo "🧪 Running Python unit tests (Configuration Adapter - FR-01)"
     - echo "TODO: Add unit test execution"
     - echo "   - Run tests: pytest --cov=. --cov-report=term --cov-report=html"
-    - echo "   - Coverage requirement: >80%"
+    - echo "   - Coverage requirement greater than 80%"
   coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
   artifacts:
     reports:
@@ -374,7 +374,7 @@ test:unit-typescript:
     - echo "🧪 Running TypeScript/JavaScript unit tests (Zenoh Router + React)"
     - echo "TODO: Add unit test execution"
     - echo "   - Run tests: npm test -- --coverage"
-    - echo "   - Coverage requirement: >80%"
+    - echo "   - Coverage requirement greater than 80%"
   coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
   artifacts:
     reports:
@@ -475,7 +475,7 @@ workflow-summary:
       echo "   - React Web Application - FR-02 to FR-09"
       echo ""
       echo "🧪 Test checks:"
-      echo "   - Unit tests (Python + TypeScript) - >80% coverage"
+      echo "   - Unit tests (Python + TypeScript) - greater than 80% coverage"
       echo "   - Integration tests (cross-component)"
       echo "   - E2E tests (workflow validation)"
       echo "   - MS3 acceptance test (20-minute workflow)"

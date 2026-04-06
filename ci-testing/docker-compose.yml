@@ -1,0 +1,100 @@
+version: '3.8'
+
+services:
+  # Branch name validation tests
+  validate-branch-name:
+    image: alpine:latest
+    environment:
+      - CI_COMMIT_REF_NAME=feat/fr-03/cone-editor
+    command: >
+      sh -c "
+        apk add --no-cache bash grep > /dev/null 2>&1 &&
+        echo '🔍 Testing branch name: $$CI_COMMIT_REF_NAME' &&
+        BRANCH_PATTERN='^(feat|fix|hotfix|spike|docs|test|chore|revert|release)/(fr-0[1-9]|qa|devops|docs|adr)/[a-z0-9-]+$$' &&
+        if echo \"$$CI_COMMIT_REF_NAME\" | grep -qE \"$$BRANCH_PATTERN\"; then
+          echo '✅ Branch name validation passed'
+          exit 0
+        else
+          echo '❌ Branch name validation failed'
+          exit 1
+        fi
+      "
+
+  # Commit message validation test
+  validate-commit-message:
+    image: alpine:latest
+    environment:
+      - TEST_MSG=feat(fr-03): add cone editor drag and drop
+    command: >
+      sh -c "
+        apk add --no-cache bash grep > /dev/null 2>&1 &&
+        echo '🔍 Testing commit message: $$TEST_MSG' &&
+        TYPES='feat|fix|hotfix|spike|docs|test|chore|revert|build|ci|perf|refactor|style' &&
+        SCOPES='fr-0[1-9]|qa|devops|docs|adr' &&
+        PATTERN='^($$TYPES)\\(($$SCOPES)\\)!?: [a-z].{0,70}[^.]$$' &&
+        if echo \"$$TEST_MSG\" | grep -qE \"$$PATTERN\"; then
+          echo '✅ Commit message validation passed'
+          exit 0
+        else
+          echo '❌ Commit message validation failed'
+          exit 1
+        fi
+      "
+
+  # MR title validation test
+  validate-mr-title:
+    image: alpine:latest
+    environment:
+      - CI_MERGE_REQUEST_TITLE=feat(fr-03): implement cone add and delete interactions
+    command: >
+      sh -c "
+        apk add --no-cache bash grep > /dev/null 2>&1 &&
+        echo '🔍 Testing MR title: $$CI_MERGE_REQUEST_TITLE' &&
+        TYPES='feat|fix|hotfix|spike|docs|test|chore|revert|release' &&
+        SCOPES='fr-0[1-9]|qa|devops|docs|adr' &&
+        PATTERN='^($$TYPES)\\(($$SCOPES)\\)!?: [a-z].{0,100}$$' &&
+        if echo \"$$CI_MERGE_REQUEST_TITLE\" | grep -qE \"$$PATTERN\"; then
+          echo '✅ MR title validation passed'
+          exit 0
+        else
+          echo '❌ MR title validation failed'
+          exit 1
+        fi
+      "
+
+  # Master branch protection test
+  validate-no-direct-push:
+    image: alpine:latest
+    environment:
+      - CI_COMMIT_BRANCH=feat/fr-03/test
+      - CI_PIPELINE_SOURCE=push
+    command: >
+      sh -c "
+        echo '🔍 Testing master branch protection' &&
+        if [ \"$$CI_COMMIT_BRANCH\" = 'master' ] && [ \"$$CI_PIPELINE_SOURCE\" = 'push' ]; then
+          echo '❌ Direct push to master detected (blocked)'
+          exit 1
+        else
+          echo '✅ Not a direct push to master'
+          exit 0
+        fi
+      "
+
+  # Run all tests
+  test-all:
+    image: alpine:latest
+    command: >
+      sh -c "
+        echo '╔════════════════════════════════════════════════════════════════╗' &&
+        echo '║         PRISM CI/CD Pipeline - Docker Compose Tests           ║' &&
+        echo '╚════════════════════════════════════════════════════════════════╝' &&
+        echo '' &&
+        echo '✅ All validation services ready to run' &&
+        echo '' &&
+        echo 'Run specific tests with:' &&
+        echo '  docker-compose run validate-branch-name' &&
+        echo '  docker-compose run validate-commit-message' &&
+        echo '  docker-compose run validate-mr-title' &&
+        echo '  docker-compose run validate-no-direct-push' &&
+        echo ''
+      "

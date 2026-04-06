@@ -1,0 +1,400 @@
+# ============================================================================
+# PRISM Project .gitignore
+# ============================================================================
+
+# ============================================================================
+# IDEs and Editors
+# ============================================================================
+
+# JetBrains IDEs (IntelliJ IDEA, WebStorm, PyCharm, etc.)
+.idea/
+*.iml
+*.iws
+*.ipr
+.idea_modules/
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+.*.sw?
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# ============================================================================
+# Operating System
+# ============================================================================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msm
+*.msp
+*.lnk
+
+# Linux
+.directory
+.Trash-*
+
+# ============================================================================
+# Python (Configuration Adapter Node)
+# ============================================================================
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+.pytest_cache/
+
+# Virtual environments
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.venv/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# ============================================================================
+# Node.js / TypeScript (Zenoh Router, React App)
+# ============================================================================
+
+# Dependencies
+node_modules/
+jspm_packages/
+bower_components/
+
+# Build outputs
+dist/
+build/
+out/
+.next/
+.nuxt/
+.cache/
+.parcel-cache/
+
+# Production
+/build
+/dist
+/out
+
+# Testing
+coverage/
+.nyc_output/
+junit.xml
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.*.local
+
+# Temporary files
+*.tmp
+*.temp
+.tmp/
+.temp/
+
+# TypeScript
+*.tsbuildinfo
+
+# Optional npm cache directory
+.npm
+
+# Optional eslint cache
+.eslintcache
+
+# Optional stylelint cache
+.stylelintcache
+
+# Yarn
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnp.*
+
+# ============================================================================
+# ROS2
+# ============================================================================
+
+# ROS2 build artifacts
+install/
+build/
+log/
+
+# ROS2 bags
+*.bag
+*.bag.active
+*.db3
+*.db3-shm
+*.db3-wal
+
+# ROS2 parameter files (keep templates, ignore instance configs)
+*_params_instance.yaml
+*_config_instance.yaml
+
+# SROS2 keystore
+keystore/
+
+# ============================================================================
+# Docker
+# ============================================================================
+
+# Docker files
+.dockerignore
+docker-compose.override.yml
+
+# Docker volumes
+.docker-volumes/
+
+# ============================================================================
+# Security & Secrets
+# ============================================================================
+
+# API keys and secrets
+*.key
+*.pem
+*.cert
+*.crt
+*.p12
+*.pfx
+secrets/
+.secrets/
+credentials/
+.credentials/
+
+# SSH keys
+id_rsa
+id_dsa
+*.pub
+
+# Security scan results
+.security/
+security-reports/
+
+# ============================================================================
+# Testing & QA
+# ============================================================================
+
+# Test reports
+test-results/
+test-reports/
+*.test-results.xml
+
+# E2E testing
+cypress/videos/
+cypress/screenshots/
+playwright-report/
+test-results/
+
+# Performance testing
+.lighthouse/
+lighthouse-reports/
+
+# ============================================================================
+# CI/CD
+# ============================================================================
+
+# GitLab Runner
+.gitlab-runner/
+
+# Artifacts
+artifacts/
+*.artifact
+
+# ============================================================================
+# Project-Specific
+# ============================================================================
+
+# Configuration snapshots (keep examples, ignore instances)
+snapshots/
+*.snapshot.json
+!examples/*.snapshot.json
+
+# Recorded ROS2 data
+recordings/
+rosbags/
+
+# Telemetry data
+telemetry/
+*.telemetry.json
+
+# Generated documentation
+docs/_build/
+site/
+
+# Temporary work files
+TODO.local.md
+NOTES.local.md
+scratch/
+.scratch/
+
+# Local development overrides
+*.local.yml
+*.local.json
+*_local.py
+
+# ============================================================================
+# Archives & Backups
+# ============================================================================
+
+# Compressed files
+*.zip
+*.tar.gz
+*.rar
+*.7z
+*.gz
+*.bz2
+
+# Backup files
+*.bak
+*.backup
+*.old
+*~
+
+# ============================================================================
+# Miscellaneous
+# ============================================================================
+
+# Compiled source
+*.com
+*.class
+*.dll
+*.exe
+*.o
+*.so
+
+# Package managers
+.pnpm-store/
+
+# Editor history
+.history/
+
+# Profiling
+*.prof
+*.profile
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Keep empty directories
+!**/.gitkeep
+
+# ============================================================================
+# ALLOW EXCEPTIONS - Explicitly track these files
+# ============================================================================
+
+# Keep example configurations
+!config/examples/**
+!snapshots/examples/**
+
+# Keep documentation assets
+!docs/images/**
+!docs/diagrams/**
+
+# Keep CI/CD templates
+!.gitlab/merge_request_templates/**
+!.gitlab/issue_templates/**
+
+# Keep README and documentation
+!README*.md
+!CONTRIBUTING.md
+!LICENSE
+!CHANGELOG.md
+/project-milestones/

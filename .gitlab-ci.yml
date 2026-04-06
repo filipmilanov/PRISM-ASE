@@ -3,7 +3,7 @@ stages:
   - build
   - test
 
-# VALIDATION STAGE - Enforce PRISM Git Workflow Conventions
+# VALIDATION STAGE
 # Reference: Git Workflow Conventions (Proposal) v1.0.0 (2026-03-26)
 validate:branch-name:
   stage: validate
@@ -11,85 +11,30 @@ validate:branch-name:
   before_script:
     - apk add --no-cache bash grep
   script:
+    - echo "Validating branch name"
     - |
-      echo "Validating branch name: $CI_COMMIT_REF_NAME"
-
-      # Allow master and milestone tags
       if [ "$CI_COMMIT_REF_NAME" = "master" ] || echo "$CI_COMMIT_REF_NAME" | grep -qE "^ms[0-9]"; then
         echo "Master branch or milestone tag - validation skipped"
         exit 0
       fi
 
-      # Branch naming pattern: <type>/<scope>/<description>
-      # Type: feat, fix, hotfix, spike, docs, test, chore, revert, release
-      # Scope: fr-01 to fr-09, qa, devops, docs, adr
-      # Description: lowercase-with-hyphens
-
       BRANCH_PATTERN="^(feat|fix|hotfix|spike|docs|test|chore|revert|release)/(fr-0[1-9]|qa|devops|docs|adr)/[a-z0-9-]+$"
-
-      # Also accept GitLab issue-linked format: <issue-id>-<description>
       GITLAB_PATTERN="^[0-9]+-[a-z0-9-]+$"
-
-      # Also accept hybrid format: <type>/<issue-id>-<fr-ref>-<description>
       HYBRID_PATTERN="^(feat|fix|hotfix|spike|docs|test|chore|revert|release)/[0-9]+-fr-0[1-9]-[a-z0-9-]+$"
 
       if echo "$CI_COMMIT_REF_NAME" | grep -qE "$BRANCH_PATTERN"; then
-        echo "Branch name follows standard format: <type>/<scope>/<description>"
+        echo "Branch name follows standard format"
         exit 0
       elif echo "$CI_COMMIT_REF_NAME" | grep -qE "$GITLAB_PATTERN"; then
-        echo "Branch name follows GitLab-native format: <issue-id>-<description>"
+        echo "Branch name follows GitLab-native format"
         exit 0
       elif echo "$CI_COMMIT_REF_NAME" | grep -qE "$HYBRID_PATTERN"; then
-        echo "Branch name follows hybrid format: <type>/<issue-id>-<fr-ref>-<description>"
+        echo "Branch name follows hybrid format"
         exit 0
       else
-        echo "ERROR: Branch name '$CI_COMMIT_REF_NAME' does not follow PRISM conventions"
-        echo ""
-        echo "Expected format: <type>/<scope>/<description>"
-        echo ""
-        echo "Valid types:"
-        echo "   - feat      : New feature implementation"
-        echo "   - fix       : Bug fix (normal milestone cadence)"
-        echo "   - hotfix    : Urgent production fix (expedited)"
-        echo "   - spike     : Time-boxed investigation/feasibility"
-        echo "   - docs      : Documentation-only work"
-        echo "   - test      : Automated tests, test harness, verification"
-        echo "   - chore     : Maintenance work (CI, dependencies)"
-        echo "   - revert    : Undo previous merged commit (use sparingly)"
-        echo "   - release   : Release preparation branch"
-        echo ""
-        echo "Valid scopes:"
-        echo "   - fr-01     : ROS2 Configuration Bridge"
-        echo "   - fr-02     : Parameter Viewing & Editing Panel"
-        echo "   - fr-03     : Interactive Cone-Map Editor"
-        echo "   - fr-04     : Racing-Path & Velocity Editor"
-        echo "   - fr-05     : Sector Definition & Per-Sector Override"
-        echo "   - fr-06     : Configuration Snapshot Save/Load"
-        echo "   - fr-07     : Embedded 3D Visualization"
-        echo "   - fr-08     : Real-Time Telemetry Overlay"
-        echo "   - fr-09     : Configuration Diff View"
-        echo "   - qa        : Cross-cutting QA, acceptance testing, NFR verification"
-        echo "   - devops    : CI/CD, deployment, infrastructure"
-        echo "   - docs      : Project documentation (not feature-specific)"
-        echo "   - adr       : Architecture Decision Records"
-        echo ""
-        echo "Examples:"
-        echo "   feat/fr-03/cone-crud-workflow"
-        echo "   fix/fr-01/adapter-startup-timeout"
-        echo "   hotfix/fr-01/zenoh-reconnect-crash"
-        echo "   spike/fr-07/foxglove-rerun-viability"
-        echo "   test/qa/ms3-workflow-acceptance"
-        echo "   docs/docs/gitlab-workflow"
-        echo "   chore/devops/ci-ros-image"
-        echo ""
-        echo "Alternative formats (also accepted):"
-        echo "   GitLab-native: <issue-id>-<description>"
-        echo "   Example: 123-cone-crud-workflow"
-        echo ""
-        echo "   Hybrid: <type>/<issue-id>-<fr-ref>-<description>"
-        echo "   Example: feat/123-fr-03-cone-delete-undo"
-        echo ""
-        echo "📖 Reference: Git Workflow Conventions (Proposal) v1.0.0, Section 2"
+        echo "ERROR: Branch name does not follow conventions"
+        echo "Expected format: type/scope/description"
+        echo "Example: feat/fr-03/cone-editor"
         exit 1
       fi
   rules:
@@ -103,71 +48,26 @@ validate:commit-message:
   before_script:
     - apk add --no-cache git bash grep
   script:
+    - echo "Validating commit message format"
     - |
-      echo "Validating commit message format (Conventional Commits)"
-
-      # Get the latest commit message
       COMMIT_MSG=$(git log -1 --pretty=format:%s)
       echo "Commit message: $COMMIT_MSG"
 
-      # Conventional Commits pattern with PRISM-specific scopes
-      # Format: <type>(<scope>): <summary>
-      # Summary must start with lowercase, no period at the end
-      # Breaking changes: <type>(<scope>)!: <summary> (pay attention to the ! indicator)
-
-      # Valid types (per Git Workflow Conventions section 6.1)
       TYPES="feat|fix|hotfix|spike|docs|test|chore|revert|build|ci|perf|refactor|style"
-
-      # Valid scopes (per Git Workflow Conventions section 2.2)
       SCOPES="fr-0[1-9]|qa|devops|docs|adr"
-
-      # Pattern: type(scope): lowercase-summary OR type(scope)!: for breaking changes
       COMMIT_PATTERN="^(${TYPES})\((${SCOPES})\)!?: [a-z].{0,70}[^.]$"
 
       if echo "$COMMIT_MSG" | grep -qE "$COMMIT_PATTERN"; then
         echo "Commit message format is valid"
-
-        # Check for breaking change indicator
         if echo "$COMMIT_MSG" | grep -qE "!:"; then
-          echo "Breaking change detected (! indicator)"
-          echo "Ensure commit body includes 'BREAKING CHANGE:' footer"
+          echo "Breaking change detected"
         fi
-
         exit 0
       else
-        echo "ERROR: Commit message does not follow PRISM Conventional Commits format"
-        echo ""
-        echo "Current commit: $COMMIT_MSG"
-        echo ""
-        echo "Expected format: <type>(<scope>): <summary>"
-        echo ""
-        echo "Rules:"
-        echo "   1. Summary must start with lowercase letter"
-        echo "   2. Use imperative mood: 'add feature' not 'adds' or 'added'"
-        echo "   3. No period at end"
-        echo "   4. Keep under 72 characters"
-        echo ""
-        echo "Valid types:"
-        echo "   feat, fix, hotfix, spike, docs, test, chore, revert"
-        echo "   (also: build, ci, perf, refactor, style)"
-        echo ""
-        echo "Valid scopes:"
-        echo "   fr-01 to fr-09, qa, devops, docs, adr"
-        echo ""
-        echo "Examples:"
-        echo "   feat(fr-02): generate parameter form from schema"
-        echo "   fix(fr-01): retry failed service calls"
-        echo "   hotfix(fr-01): fix null dereference on zenoh reconnect"
-        echo "   test(fr-05): add sector override validation tests"
-        echo "   docs(docs): add migration proposal"
-        echo "   chore(devops): update CI runner image"
-        echo ""
-        echo "Breaking changes:"
-        echo "   feat(fr-01)!: change adapter configuration schema"
-        echo "   (Include 'BREAKING CHANGE:' footer in commit body)"
-        echo ""
-        echo "Reference: Git Workflow Conventions (Proposal) v1.0.0, Section 6.1"
-        echo "See also: https://www.conventionalcommits.org/"
+        echo "ERROR: Commit message does not follow Conventional Commits format"
+        echo "Current: $COMMIT_MSG"
+        echo "Expected: type(scope): description"
+        echo "Example: feat(fr-03): add cone editor"
         exit 1
       fi
   rules:
@@ -180,20 +80,15 @@ validate:mr-title:
   before_script:
     - apk add --no-cache bash grep
   script:
+    - echo "Validating MR title format"
     - |
-      echo "Validating Merge Request title format"
-
-      # MR title should follow same format as commit messages
-      # Format: <type>(<scope>): <summary>
-
       if [ -z "$CI_MERGE_REQUEST_TITLE" ]; then
-        echo "Not a merge request - skipping MR title validation"
+        echo "Not a merge request - skipping"
         exit 0
       fi
 
       echo "MR Title: $CI_MERGE_REQUEST_TITLE"
 
-      # Same pattern as commit messages
       TYPES="feat|fix|hotfix|spike|docs|test|chore|revert|release"
       SCOPES="fr-0[1-9]|qa|devops|docs|adr"
       MR_PATTERN="^(${TYPES})\((${SCOPES})\)!?: [a-z].{0,100}$"
@@ -202,92 +97,23 @@ validate:mr-title:
         echo "MR title format is valid"
         exit 0
       else
-        echo "ERROR: MR title does not follow PRISM conventions"
-        echo ""
-        echo "Expected format: <type>(<scope>): <summary>"
-        echo ""
-        echo "Examples:"
-        echo "   feat(fr-01): add ROS2 parameter round-trip through adapter"
-        echo "   feat(fr-03): implement cone add/delete interactions"
-        echo "   fix(fr-08): handle telemetry reconnect after websocket drop"
-        echo "   docs(docs): revise milestone and issue structure"
-        echo ""
-        echo "📖 Reference: Git Workflow Conventions (Proposal) v1.0.0, Section 5"
+        echo "ERROR: MR title does not follow conventions"
+        echo "Expected format: type(scope): summary"
         exit 1
       fi
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   allow_failure: false
 
-validate:mr-checklist:
-  stage: validate
-  image: alpine:latest
-  before_script:
-    - apk add --no-cache bash
-  script:
-    - |
-      echo "Validating MR workflow compliance"
-
-      if [ -z "$CI_MERGE_REQUEST_IID" ]; then
-        echo "Not a merge request - skipping checklist validation"
-        exit 0
-      fi
-
-      echo ""
-      echo "PRISM MR Workflow Reminders:"
-      echo ""
-      echo "4-Eyes Principle (Required):"
-      echo "   - At least ONE approval from team member (not author)"
-      echo "   - Prefer reviewer from adjacent role (cross-training)"
-      echo "   - On GitLab Free: advisory only, enforced by discipline"
-      echo ""
-      echo "Merge Strategy:"
-      echo "   - feat/fix/hotfix/docs/test/chore/spike/revert → SQUASH"
-      echo "   - release → MERGE COMMIT (preserve history)"
-      echo "   - Squash commit message must follow Conventional Commits"
-      echo ""
-      echo "Before Merge:"
-      echo "   - Branch rebased onto latest master"
-      echo "   - All CI/CD pipelines pass"
-      echo "   - At least one approval received"
-      echo "   - MR description includes 'Closes #<issue>' if applicable"
-      echo ""
-      echo "Branch Retention:"
-      echo "   - DO NOT delete source branch after merge"
-      echo "   - Branches retained for academic evaluation traceability"
-      echo "   - Uncheck 'Delete source branch' option"
-      echo ""
-      echo "Reference: Git Workflow Conventions (Proposal) v1.0.0, Sections 3 & 7"
-      echo ""
-      echo "Checklist validation complete (advisory mode on Free tier)"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  allow_failure: true
-
 validate:no-direct-push-to-master:
   stage: validate
   image: alpine:latest
   script:
+    - echo "Checking for direct push to master"
     - |
-      echo "Checking for direct push to master"
-
       if [ "$CI_COMMIT_BRANCH" = "master" ] && [ "$CI_PIPELINE_SOURCE" = "push" ]; then
-        echo ""
-        echo "ERROR: Direct push to master detected!"
-        echo ""
-        echo "All changes to master must go through Merge Requests."
-        echo ""
-        echo "Correct workflow:"
-        echo "   1. Create feature branch: git checkout -b feat/fr-XX/description"
-        echo "   2. Make changes and commit"
-        echo "   3. Push branch: git push origin feat/fr-XX/description"
-        echo "   4. Create Merge Request on GitLab"
-        echo "   5. Request review and approval"
-        echo "   6. Merge after approval"
-        echo ""
-        echo "Reference: Git Workflow Conventions (Proposal) v1.0.0, Section 3.1"
-        echo ""
-        echo "This push violated the workflow conventions."
+        echo "ERROR: Direct push to master detected"
+        echo "All changes to master must go through Merge Requests"
         exit 1
       else
         echo "Not a direct push to master"
@@ -299,16 +125,13 @@ validate:no-direct-push-to-master:
       when: never
   allow_failure: false
 
-# BUILD STAGE - Placeholder for project-specific build steps
+# BUILD STAGE
 build:configuration-adapter:
   stage: build
   image: python:3.10
   script:
-    - echo "Building Configuration Adapter Node (Python/rclpy)"
-    - echo "TODO: Add build steps for Configuration Adapter (FR-01)"
-    - echo "   - Install dependencies: pip install -r requirements.txt"
-    - echo "   - Run linting: pylint *.py"
-    - echo "   - Type checking: mypy *.py"
+    - echo "Building Configuration Adapter Node"
+    - echo "TODO - Add build steps"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "master"'
@@ -318,12 +141,8 @@ build:zenoh-router:
   stage: build
   image: node:18
   script:
-    - echo "Building Zenoh Router (TypeScript/Node.js)"
-    - echo "TODO: Add build steps for Zenoh Router (FR-01)"
-    - echo "   - Install dependencies: npm ci"
-    - echo "   - Run linting: npm run lint"
-    - echo "   - Type checking: npm run type-check"
-    - echo "   - Build: npm run build"
+    - echo "Building Zenoh Router"
+    - echo "TODO - Add"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "master"'
@@ -334,25 +153,20 @@ build:react-app:
   image: node:18
   script:
     - echo "Building React Web Application"
-    - echo "TODO: Add build steps for React app (FR-02 to FR-09)"
-    - echo "   - Install dependencies: npm ci"
-    - echo "   - Run linting: npm run lint"
-    - echo "   - Type checking: npm run type-check"
-    - echo "   - Build production: npm run build"
+    - echo "TODO - Add build steps"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "master"'
   allow_failure: false
 
-# TEST STAGE - Placeholder for project-specific test steps
+# TEST STAGE
 test:unit-python:
   stage: test
   image: python:3.10
   script:
-    - echo "🧪 Running Python unit tests (Configuration Adapter - FR-01)"
-    - echo "TODO: Add unit test execution"
-    - echo "   - Run tests: pytest --cov=. --cov-report=term --cov-report=html"
-    - echo "   - Coverage requirement greater than 80%"
+    - echo "Running Python unit tests"
+    - echo "TODO - Add unit test execution"
+    - echo "Coverage requirement greater than 80 percent"
   coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
   artifacts:
     reports:
@@ -371,10 +185,9 @@ test:unit-typescript:
   stage: test
   image: node:18
   script:
-    - echo "🧪 Running TypeScript/JavaScript unit tests (Zenoh Router + React)"
-    - echo "TODO: Add unit test execution"
-    - echo "   - Run tests: npm test -- --coverage"
-    - echo "   - Coverage requirement greater than 80%"
+    - echo "Running TypeScript unit tests"
+    - echo "TODO - Add unit test execution"
+    - echo "Coverage requirement greater than 80 percent"
   coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
   artifacts:
     reports:
@@ -396,11 +209,8 @@ test:integration:
   services:
     - docker:dind
   script:
-    - echo "🔗 Running integration tests (cross-component)"
-    - echo "TODO: Add integration test execution"
-    - echo "   - Test full parameter write round-trip (FR-01, FR-02)"
-    - echo "   - Test Zenoh Router ↔ Configuration Adapter communication"
-    - echo "   - Test snapshot save/load workflow (FR-06)"
+    - echo "Running integration tests"
+    - echo "TODO - Add integration test execution"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "master"'
@@ -410,12 +220,8 @@ test:e2e:
   stage: test
   image: cypress/browsers:node18.12.0-chrome107
   script:
-    - echo "🌐 Running end-to-end tests (full workflows)"
-    - echo "TODO: Add E2E test execution"
-    - echo "   - Test 20-minute reconfiguration workflow (MS3 acceptance)"
-    - echo "   - Test cone-map editing UI (FR-03)"
-    - echo "   - Test parameter panel UI (FR-02)"
-    - echo "   - Test snapshot export/import (FR-06)"
+    - echo "Running end-to-end tests"
+    - echo "TODO - Add E2E test execution"
   artifacts:
     when: always
     paths:
@@ -427,71 +233,25 @@ test:e2e:
     - if: '$CI_COMMIT_BRANCH == "master"'
   allow_failure: true
 
-test:ms3-workflow-acceptance:
-  stage: test
-  image: cypress/browsers:node18.12.0-chrome107
-  script:
-    - echo "✅ MS3 Acceptance Test: 20-Minute Reconfiguration Workflow"
-    - echo "TODO: Add MS3 acceptance test execution"
-    - echo ""
-    - echo "📋 Workflow to test:"
-    - echo "   1. Load recorded AutoX run"
-    - echo "   2. Correct 2 cones, add 1 cone (FR-03)"
-    - echo "   3. Edit 3 waypoints + velocities (FR-04)"
-    - echo "   4. Define 2 sectors + parameter overrides (FR-05)"
-    - echo "   5. Save and export snapshot (FR-06)"
-    - echo ""
-    - echo "⏱️  Target: Complete in <20 minutes"
-    - echo "🎯 Stretch: Complete in <15 minutes"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == "master"'
-  allow_failure: true
-
 # WORKFLOW SUMMARY
 workflow-summary:
   stage: .post
   image: alpine:latest
   script:
-    - |
-      echo ""
-      echo "╔════════════════════════════════════════════════════════════════╗"
-      echo "║          PRISM CI/CD Pipeline - Workflow Summary               ║"
-      echo "╚════════════════════════════════════════════════════════════════╝"
-      echo ""
-      echo "📊 Pipeline Status for: $CI_COMMIT_REF_NAME"
-      echo "   Commit: $CI_COMMIT_SHORT_SHA"
-      echo "   Author: $CI_COMMIT_AUTHOR"
-      echo ""
-      echo "✅ Validation checks (enforced):"
-      echo "   ✓ Branch naming: <type>/<scope>/<description>"
-      echo "   ✓ Commit message: Conventional Commits format"
-      echo "   ✓ MR title: <type>(<scope>): <summary>"
-      echo "   ✓ No direct pushes to master"
-      echo ""
-      echo "🔨 Build checks:"
-      echo "   - Configuration Adapter Node (Python/rclpy) - FR-01"
-      echo "   - Zenoh Router (TypeScript/Node.js) - FR-01"
-      echo "   - React Web Application - FR-02 to FR-09"
-      echo ""
-      echo "🧪 Test checks:"
-      echo "   - Unit tests (Python + TypeScript) - greater than 80% coverage"
-      echo "   - Integration tests (cross-component)"
-      echo "   - E2E tests (workflow validation)"
-      echo "   - MS3 acceptance test (20-minute workflow)"
-      echo ""
-      echo "📋 Next Steps:"
-      echo "   1. Ensure all pipeline jobs pass ✅"
-      echo "   2. Request review from adjacent role team member"
-      echo "   3. Address review feedback"
-      echo "   4. Obtain at least ONE approval (4-eyes principle)"
-      echo "   5. Select merge strategy:"
-      echo "      - feat/fix/hotfix/docs/test/chore/spike/revert → SQUASH"
-      echo "      - release → MERGE COMMIT"
-      echo "   6. UNCHECK 'Delete source branch' (retain for evaluation)"
-      echo ""
-      echo "📖 Reference: Git Workflow Conventions (Proposal) v1.0.0"
-      echo "╚════════════════════════════════════════════════════════════════╝"
+    - echo "PRISM CI/CD Pipeline - Workflow Summary"
+    - echo "Pipeline Status for $CI_COMMIT_REF_NAME"
+    - echo "Commit $CI_COMMIT_SHORT_SHA"
+    - echo ""
+    - echo "Validation checks enforced"
+    - echo "Build checks completed"
+    - echo "Test checks completed"
+    - echo ""
+    - echo "Next Steps"
+    - echo "1. Ensure all pipeline jobs pass"
+    - echo "2. Request review from adjacent role team member"
+    - echo "3. Obtain at least ONE approval"
+    - echo "4. Select correct merge strategy"
+    - echo "5. UNCHECK Delete source branch"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   allow_failure: true

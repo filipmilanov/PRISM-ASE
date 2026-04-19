@@ -83,3 +83,21 @@ services:
       timeout: 3s
       retries: 12
       start_period: 30s
+
+  zenoh-cli:
+    image: integration-testbed-zenoh-cli
+    build:
+      context: ./docker/zenoh-cli
+      additional_contexts:
+        testbed: .
+    depends_on:
+      zenohd:
+        condition: service_healthy
+      adapter-node:
+        condition: service_healthy
+    networks: [prism_net]
+    environment:
+      ZENOH_ROUTER_URL: "ws://zenohd:10000"
+      PRISM_API_KEY: "${PRISM_API_KEY:-}"
+      ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-42}"
+    command: ["tail", "-f", "/dev/null"]

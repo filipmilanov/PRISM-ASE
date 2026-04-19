@@ -29,12 +29,11 @@ denoland/deno:debian (upstream)
 | `integration-testbed-mock-stack` | `ros2-base` | `python3-numpy`, `python3-scipy`, `ros2_ws/` build of `prism_msgs` and `prism_mock_stack` | `mock-stack` |
 | `integration-testbed-adapter-node` | `ros2-base` | `ros2_ws/` build of `prism_msgs` and `prism_adapter_node`, plus the adapter health probe | `adapter-node` |
 | `integration-testbed-zenohd` | `debian:bookworm-slim` | `zenoh-bridge-remote-api` compiled from pinned `eclipse-zenoh/zenoh-ts` sources | `zenohd` |
-
-`zenoh-cli` is not part of the current repository surface documented here.
+| `integration-testbed-zenoh-cli` | `debian:bookworm-slim` | compiled `zenoh-cli` binary produced from the `denoland/deno:debian` builder stage | `zenoh-cli` |
 
 The three ROS images share the `ros2-base` builder stage via compose `additional_contexts: ros2-base: "service:ros2-base"`. This requires `COMPOSE_BAKE=true` in `.env` so compose generates a bake file that honors the cross-service reference.
 
-`mock-stack` also consumes the repository root as a named BuildKit context so it can copy `ros2_ws/` into the image and run `colcon build` during image creation.
+`mock-stack`, `adapter-node`, and `zenoh-cli` also consume the repository root as a named BuildKit context so they can copy the workspace files they need into the image during build time.
 
 ## Build
 

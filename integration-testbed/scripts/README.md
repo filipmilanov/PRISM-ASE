@@ -57,3 +57,19 @@ Probe helpers used to capture the pinned Zenoh request/reply observations record
 The probe flow reuses the existing `integration-testbed-adapter-node` image for ROS-side steps and the upstream `denoland/deno:debian` image for Deno-side steps, so no dedicated probe Dockerfile is needed.
 
 See [zenoh-protocol-probe/README.md](./zenoh-protocol-probe/README.md).
+
+## SROS2 Compatibility Gate
+
+`sros2_compatibility_gate.sh` exercises the Phase 6 secured-path gate:
+
+- regenerates the keystore from the committed policy
+- starts the secured compose stack
+- verifies the adapter logs first samples on `/cones`, `/carstate`, and `/paths/global_path`
+- performs a secured parameter round trip through `/prism/adapter/set_parameters`
+- verifies a non-provisioned rogue enclave cannot publish to `/cones`
+
+Run from `integration-testbed/`:
+
+```sh
+./scripts/sros2_compatibility_gate.sh
+```

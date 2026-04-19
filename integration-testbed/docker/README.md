@@ -27,7 +27,7 @@ denoland/deno:debian (upstream)
 |---|---|---|---|
 | `integration-testbed-ros2-base` | `ros:kilted-ros-base` | `rmw_zenoh_cpp`, `rosidl_generator_py`, `sros2`, `colcon` | `ros2-base` (build-only) |
 | `integration-testbed-mock-stack` | `ros2-base` | `python3-numpy`, `python3-scipy`, `ros2_ws/` build of `prism_msgs` and `prism_mock_stack` | `mock-stack` |
-| `integration-testbed-adapter-node` | `ros2-base` | (none yet) | `adapter-node` |
+| `integration-testbed-adapter-node` | `ros2-base` | `ros2_ws/` build of `prism_msgs` and `prism_adapter_node`, plus the adapter health probe | `adapter-node` |
 | `integration-testbed-zenohd` | `debian:bookworm-slim` | `zenoh-bridge-remote-api` compiled from pinned `eclipse-zenoh/zenoh-ts` sources | `zenohd` |
 
 `zenoh-cli` is not part of the current repository surface documented here.

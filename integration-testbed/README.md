@@ -6,7 +6,7 @@ Dockerized scaffold for the PRISM integration testbed. It provides the base ROS 
 
 - Ubuntu 24.04 LTS on x86_64
 - Docker Engine with Compose v2
-- Python 3 on the host for host-driven test execution
+- Python 3 and `pytest` on the host for host-driven test execution
 
 ## Quickstart
 
@@ -23,7 +23,7 @@ First `docker compose build` is slow because the `zenohd` image compiles `zenoh-
 
 - custom Docker images for `ros2-base`, `mock-stack`, `adapter-node`, and `zenohd`
 - Compose wiring for `zenohd`, `mock-stack`, and `adapter-node`
-- ROS 2 workspace packages `prism_msgs` and `prism_mock_stack`, with a synthetic stand-in for `/pure_pursuit_controller` running in `mock-stack`
+- ROS 2 workspace packages `prism_msgs`, `prism_mock_stack`, and `prism_adapter_node`, with a synthetic stand-in for `/pure_pursuit_controller` running in `mock-stack`
 - Zenoh router configuration, session configuration, and provisional ACL scaffolding
 - `contracts/protocol.json` with the pinned Zenoh topic/service key expressions and request/reply framing metadata used by the CLI and tests
 
@@ -36,6 +36,7 @@ First `docker compose build` is slow because the `zenohd` image compiles `zenoh-
 | [`contracts/protocol.json`](contracts/protocol.json) | Language-neutral protocol constants shared by Python and TypeScript runtimes |
 | [`docs/`](docs/) | Technical decision records and protocol reference material for the testbed |
 | [`ros2_ws/src/prism_mock_stack/`](ros2_ws/src/prism_mock_stack/README.md) | Synthetic ROS 2 publisher and track-driven stand-in for the `/pure_pursuit_controller` backend |
+| [`ros2_ws/src/prism_adapter_node/`](ros2_ws/src/prism_adapter_node/README.md) | Adapter-facing ROS 2 parameter services with descriptor-backed request validation |
 | [`ros2_ws/src/prism_msgs/`](ros2_ws/src/prism_msgs/README.md) | Local ROS 2 message contracts for the testbed |
 
 ## Troubleshooting

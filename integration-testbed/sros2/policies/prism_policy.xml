@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policy version="0.2.0"
+  xmlns:xi="http://www.w3.org/2001/XInclude">
+  <enclaves>
+    <enclave path="/pure_pursuit_controller">
+      <profiles>
+        <profile ns="/" node="pure_pursuit_controller">
+          <topics publish="ALLOW" subscribe="ALLOW">
+            <topic>/rosout</topic>
+            <topic>/parameter_events</topic>
+            <topic>/cones</topic>
+            <topic>/carstate</topic>
+            <topic>/paths/global_path</topic>
+          </topics>
+          <services reply="ALLOW" request="ALLOW">
+            <service>/pure_pursuit_controller/describe_parameters</service>
+            <service>/pure_pursuit_controller/get_parameters</service>
+            <service>/pure_pursuit_controller/set_parameters</service>
+          </services>
+        </profile>
+      </profiles>
+    </enclave>
+
+    <enclave path="/prism_adapter_node">
+      <profiles>
+        <profile ns="/" node="prism_adapter_node">
+          <topics publish="ALLOW" subscribe="ALLOW">
+            <topic>/rosout</topic>
+            <topic>/parameter_events</topic>
+            <topic>/cones</topic>
+            <topic>/carstate</topic>
+            <topic>/paths/global_path</topic>
+          </topics>
+          <services reply="ALLOW" request="ALLOW">
+            <service>/pure_pursuit_controller/describe_parameters</service>
+            <service>/pure_pursuit_controller/get_parameters</service>
+            <service>/pure_pursuit_controller/set_parameters</service>
+            <service>/prism/adapter/describe_parameters</service>
+            <service>/prism/adapter/get_parameters</service>
+            <service>/prism/adapter/set_parameters</service>
+          </services>
+        </profile>
+      </profiles>
+    </enclave>
+  </enclaves>
+</policy>

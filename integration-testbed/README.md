@@ -1,6 +1,6 @@
 # PRISM Integration Testbed Scaffold
 
-Dockerized scaffold for the PRISM integration testbed. It provides the base ROS 2 images, a custom Zenoh router image with `zenoh-plugin-remote-api`, the initial Compose topology, and shared protocol constants for the integration stack.
+Dockerized scaffold for the PRISM integration testbed. It provides the base ROS 2 images, a custom Zenoh router image with `zenoh-plugin-remote-api`, the ROS 2 adapter and mock stack, and the SROS2 keystore/policy wiring for secured runs.
 
 ## Prerequisites
 
@@ -12,8 +12,10 @@ Dockerized scaffold for the PRISM integration testbed. It provides the base ROS 
 
 ```sh
 cp .env.example .env
+./sros2/generate_keystore.sh
 docker compose build
 docker compose up -d
+# unsecured debug path: docker compose -f docker-compose.yml up -d
 docker compose down -v
 ```
 
@@ -35,6 +37,7 @@ First `docker compose build` is slow because the `zenohd` image compiles `zenoh-
 | [`zenoh/`](zenoh/) | `zenohd` router config and ACL rules |
 | [`contracts/protocol.json`](contracts/protocol.json) | Language-neutral protocol constants shared by Python and TypeScript runtimes |
 | [`docs/`](docs/) | Technical decision records and protocol reference material for the testbed |
+| [`sros2/`](sros2/README.md) | Docker-driven keystore generation and the SROS2 policy allow-list for the ROS containers |
 | [`ros2_ws/src/prism_mock_stack/`](ros2_ws/src/prism_mock_stack/README.md) | Synthetic ROS 2 publisher and track-driven stand-in for the `/pure_pursuit_controller` backend |
 | [`ros2_ws/src/prism_adapter_node/`](ros2_ws/src/prism_adapter_node/README.md) | Adapter-facing ROS 2 parameter services with descriptor-backed request validation |
 | [`ros2_ws/src/prism_msgs/`](ros2_ws/src/prism_msgs/README.md) | Local ROS 2 message contracts for the testbed |
@@ -42,6 +45,7 @@ First `docker compose build` is slow because the `zenohd` image compiles `zenoh-
 ## Troubleshooting
 
 - **`zenohd` never becomes healthy.** The healthcheck probes TCP 7447 and WS 10000. If the image failed to compile, `docker compose build zenohd` surfaces the Cargo error. Bare-metal Rust builds are not required because the build happens inside the image.
+- **Keystore missing for secured runs.** `docker compose up` loads `docker-compose.override.yml`, which expects `sros2/keystore/` to exist. Regenerate it with `./sros2/generate_keystore.sh`.
 - **`rmw_zenoh_cpp` not selected.** `docker compose run --rm adapter-node ros2 doctor`
   must report `middleware name : rmw_zenoh_cpp`. If not, the `ros2-base`
   image build is stale — rebuild with `docker compose build ros2-base`.

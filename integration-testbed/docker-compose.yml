@@ -1,0 +1,75 @@
+name: integration-testbed
+
+networks:
+  prism_net:
+    driver: bridge
+
+services:
+  ros2-base:
+    image: integration-testbed-ros2-base
+    build:
+      context: ./docker/ros2-base
+    command: ["true"]
+    restart: "no"
+
+  zenohd:
+    image: integration-testbed-zenohd
+    build:
+      context: ./docker/zenohd
+    volumes:
+      - ./zenoh/zenohd-config.json5:/etc/zenoh/zenohd-config.json5:ro
+      - ./zenoh/acl.json5:/etc/zenoh/acl.json5:ro
+    networks: [prism_net]
+    healthcheck:
+      test:
+        - "CMD"
+        - "bash"
+        - "-c"
+        - "exec 3<>/dev/tcp/127.0.0.1/7447 && exec 3<&- && exec 3>&- && exec 4<>/dev/tcp/127.0.0.1/10000 && exec 4<&- && exec 4>&-"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  mock-stack:
+    image: integration-testbed-mock-stack
+    build:
+      context: ./docker/mock-stack
+      additional_contexts:
+        ros2-base: "service:ros2-base"
+    depends_on:
+      ros2-base:
+        condition: service_completed_successfully
+      zenohd:
+        condition: service_healthy
+    networks: [prism_net]
+    volumes:
+      - ./zenoh/session-config.json5:/etc/zenoh/session-config.json5:ro
+    environment:
+      ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-42}"
+      RMW_IMPLEMENTATION: rmw_zenoh_cpp
+      ZENOH_ROUTER_CHECK_ATTEMPTS: "-1"
+      ZENOH_SESSION_CONFIG_URI: /etc/zenoh/session-config.json5
+
+  adapter-node:
+    image: integration-testbed-adapter-node
+    build:
+      context: ./docker/adapter-node
+      additional_contexts:
+        ros2-base: "service:ros2-base"
+    depends_on:
+      ros2-base:
+        condition: service_completed_successfully
+      zenohd:
+        condition: service_healthy
+      mock-stack:
+        condition: service_started
+    networks: [prism_net]
+    volumes:
+      - ./zenoh/session-config.json5:/etc/zenoh/session-config.json5:ro
+    environment:
+      PRISM_API_KEY: "${PRISM_API_KEY:-}"
+      ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-42}"
+      RMW_IMPLEMENTATION: rmw_zenoh_cpp
+      ZENOH_ROUTER_CHECK_ATTEMPTS: "-1"
+      ZENOH_SESSION_CONFIG_URI: /etc/zenoh/session-config.json5

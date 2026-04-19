@@ -1,0 +1,34 @@
+{
+  "auth_token_field": "auth_token",
+  "services": {
+    "get_parameters": "/prism/adapter/get_parameters",
+    "set_parameters": "/prism/adapter/set_parameters",
+    "describe_parameters": "/prism/adapter/describe_parameters"
+  },
+  "topics": {
+    "cones": "/cones",
+    "carstate": "/carstate",
+    "global_path": "/paths/global_path"
+  },
+  "cone_enums": {
+    "color": {
+      "UNKNOWN": 0,
+      "YELLOW": 1,
+      "BLUE": 2,
+      "ORANGE_SMALL": 3,
+      "ORANGE_BIG": 4
+    },
+    "source": {
+      "SENSOR": 0,
+      "MANUAL": 1,
+      "SYNTHETIC": 2
+    }
+  },
+  "zenoh": {
+    "topic_keyexpr": "PHASE0_REQUIRED",
+    "service_keyexpr": "PHASE0_REQUIRED",
+    "reply_keyexpr": "PHASE0_REQUIRED",
+    "request_framing": "PHASE0_REQUIRED",
+    "reply_framing": "PHASE0_REQUIRED"
+  }
+}

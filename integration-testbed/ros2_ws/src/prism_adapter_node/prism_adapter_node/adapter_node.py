@@ -41,6 +41,7 @@ class AdapterNode:
         self._latest_cones: ConeArray | None = None
         self._latest_carstate: CarState | None = None
         self._latest_global_path: PathMsg | None = None
+        self._seen_topics: set[str] = set()
 
         topic_names = self._contract["topics"]
         service_names = self._contract["services"]
@@ -101,12 +102,21 @@ class AdapterNode:
 
     def _cache_cones(self, message: ConeArray) -> None:
         self._latest_cones = message
+        self._note_topic_seen("/cones")
 
     def _cache_carstate(self, message: CarState) -> None:
         self._latest_carstate = message
+        self._note_topic_seen("/carstate")
 
     def _cache_global_path(self, message: PathMsg) -> None:
         self._latest_global_path = message
+        self._note_topic_seen("/paths/global_path")
+
+    def _note_topic_seen(self, topic_name: str) -> None:
+        if topic_name in self._seen_topics:
+            return
+        self._seen_topics.add(topic_name)
+        self.node.get_logger().info(f"observed first sample on {topic_name}")
 
     def _monitor_backend(self) -> None:
         healthy_now = self._schema.backend_ready()

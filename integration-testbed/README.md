@@ -1,12 +1,12 @@
 # PRISM Integration Testbed Scaffold
 
-Dockerized scaffold for the PRISM integration testbed. This branch provides the base ROS 2 images, a custom Zenoh router image with `zenoh-plugin-remote-api`, the initial Compose topology, and shared protocol constants that are safe to define before the Zenoh protocol pins land.
+Dockerized scaffold for the PRISM integration testbed. It provides the base ROS 2 images, a custom Zenoh router image with `zenoh-plugin-remote-api`, the initial Compose topology, and shared protocol constants for the integration stack.
 
 ## Prerequisites
 
 - Ubuntu 24.04 LTS on x86_64
 - Docker Engine with Compose v2
-- Python 3 on the host for later host-driven test branches
+- Python 3 on the host for host-driven test execution
 
 ## Quickstart
 
@@ -23,6 +23,7 @@ First `docker compose build` is slow because the `zenohd` image compiles `zenoh-
 
 - custom Docker images for `ros2-base`, `mock-stack`, `adapter-node`, and `zenohd`
 - Compose wiring for `zenohd`, `mock-stack`, and `adapter-node`
+- ROS 2 workspace packages `prism_msgs` and `prism_mock_stack`, with a synthetic stand-in for `/pure_pursuit_controller` running in `mock-stack`
 - Zenoh router configuration, session configuration, and provisional ACL scaffolding
 - `contracts/protocol.json` with the pinned Zenoh topic/service key expressions and request/reply framing metadata used by the CLI and tests
 
@@ -33,7 +34,9 @@ First `docker compose build` is slow because the `zenohd` image compiles `zenoh-
 | [`docker/`](docker/README.md) | Image layering: `ros2-base` plus per-service extensions |
 | [`zenoh/`](zenoh/) | `zenohd` router config and ACL rules |
 | [`contracts/protocol.json`](contracts/protocol.json) | Language-neutral protocol constants shared by Python and TypeScript runtimes |
-| [`docs/`](docs/) | Decision records carried by this branch (`spike-decision.md` today; protocol pins later) |
+| [`docs/`](docs/) | Technical decision records and protocol reference material for the testbed |
+| [`ros2_ws/src/prism_mock_stack/`](ros2_ws/src/prism_mock_stack/README.md) | Synthetic ROS 2 publisher and track-driven stand-in for the `/pure_pursuit_controller` backend |
+| [`ros2_ws/src/prism_msgs/`](ros2_ws/src/prism_msgs/README.md) | Local ROS 2 message contracts for the testbed |
 
 ## Troubleshooting
 

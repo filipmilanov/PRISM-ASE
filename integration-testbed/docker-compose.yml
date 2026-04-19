@@ -37,6 +37,7 @@ services:
       context: ./docker/mock-stack
       additional_contexts:
         ros2-base: "service:ros2-base"
+        testbed: .
     depends_on:
       ros2-base:
         condition: service_completed_successfully
@@ -48,6 +49,7 @@ services:
     environment:
       ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-42}"
       RMW_IMPLEMENTATION: rmw_zenoh_cpp
+      ZENOH_CONFIG_OVERRIDE: transport/shared_memory/enabled=false
       ZENOH_ROUTER_CHECK_ATTEMPTS: "-1"
       ZENOH_SESSION_CONFIG_URI: /etc/zenoh/session-config.json5
 
@@ -71,5 +73,6 @@ services:
       PRISM_API_KEY: "${PRISM_API_KEY:-}"
       ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-42}"
       RMW_IMPLEMENTATION: rmw_zenoh_cpp
+      ZENOH_CONFIG_OVERRIDE: transport/shared_memory/enabled=false
       ZENOH_ROUTER_CHECK_ATTEMPTS: "-1"
       ZENOH_SESSION_CONFIG_URI: /etc/zenoh/session-config.json5

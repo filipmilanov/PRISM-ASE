@@ -24,7 +24,7 @@ First `docker compose build` is slow because the `zenohd` image compiles `zenoh-
 - custom Docker images for `ros2-base`, `mock-stack`, `adapter-node`, and `zenohd`
 - Compose wiring for `zenohd`, `mock-stack`, and `adapter-node`
 - Zenoh router configuration, session configuration, and provisional ACL scaffolding
-- `contracts/protocol.json` with non-gated values populated and gated Zenoh fields left at `"PHASE0_REQUIRED"`
+- `contracts/protocol.json` with the pinned Zenoh topic/service key expressions and request/reply framing metadata used by the CLI and tests
 
 ## Components
 

@@ -16,8 +16,9 @@
   },
   // Mirrors zenoh/acl.json5. That file is the authoritative source; it is
   // inlined here because zenoh-bridge-remote-api takes a single --config.
-  // Enforcement stays off until docs/zenoh-protocol-pins.md pins service
-  // reply key-expressions.
+  // Service request/reply key-expressions are pinned in
+  // docs/zenoh-protocol-pins.md. The current allowlist keeps the broader
+  // */prism/** namespace and leaves enforcement off in this testbed.
   access_control: {
     enabled: false,
     default_permission: "deny",

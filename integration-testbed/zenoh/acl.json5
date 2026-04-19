@@ -5,11 +5,10 @@
 // because zenoh-bridge-remote-api takes a single --config file; a deploy-time
 // merge step will remove that duplication in a later branch.
 //
-// Enforcement is off (access_control.enabled = false) until the Phase 2
-// compatibility sub-gate pins service reply key-expressions in
-// docs/zenoh-protocol-pins.md. The write rule below covers the non-gated
-// */prism/** portion; the reply-keyexpr write rule will be added once that
-// document lands.
+// Service request/reply key-expressions are pinned in
+// docs/zenoh-protocol-pins.md. The current allowlist uses the broader
+// */prism/** namespace, which covers the adapter parameter-service traffic.
+// Enforcement remains off (access_control.enabled = false) in this testbed.
 {
   access_control: {
     enabled: false,
@@ -45,8 +44,6 @@
         ],
         key_exprs: [
           "*/prism/**",
-          // TODO(sub-gate): service reply key-expressions — pending
-          // docs/zenoh-protocol-pins.md.
         ],
       },
     ],

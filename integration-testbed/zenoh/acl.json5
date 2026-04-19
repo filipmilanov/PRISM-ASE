@@ -1,0 +1,63 @@
+// Zenoh access-control rules for the PRISM integration testbed.
+//
+// This file is the authoritative source for the non-gated portion of the
+// allowlist. The rules below are inlined verbatim into zenohd-config.json5
+// because zenoh-bridge-remote-api takes a single --config file; a deploy-time
+// merge step will remove that duplication in a later branch.
+//
+// Enforcement is off (access_control.enabled = false) until the Phase 2
+// compatibility sub-gate pins service reply key-expressions in
+// docs/zenoh-protocol-pins.md. The write rule below covers the non-gated
+// */prism/** portion; the reply-keyexpr write rule will be added once that
+// document lands.
+{
+  access_control: {
+    enabled: false,
+    default_permission: "deny",
+    rules: [
+      {
+        id: "prism-read",
+        permission: "allow",
+        flows: ["ingress", "egress"],
+        messages: [
+          "put",
+          "delete",
+          "declare_subscriber",
+          "query",
+          "reply",
+        ],
+        key_exprs: [
+          "*/cones",
+          "*/carstate",
+          "*/paths/global_path",
+        ],
+      },
+      {
+        id: "prism-write",
+        permission: "allow",
+        flows: ["ingress", "egress"],
+        messages: [
+          "put",
+          "delete",
+          "query",
+          "declare_queryable",
+          "reply",
+        ],
+        key_exprs: [
+          "*/prism/**",
+          // TODO(sub-gate): service reply key-expressions — pending
+          // docs/zenoh-protocol-pins.md.
+        ],
+      },
+    ],
+    subjects: [
+      { id: "any" },
+    ],
+    policies: [
+      {
+        rules: ["prism-read", "prism-write"],
+        subjects: ["any"],
+      },
+    ],
+  },
+}

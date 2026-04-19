@@ -21,11 +21,9 @@ CDR note:
 
 ## Services
 
-This package does not define services yet. The parameter-service definitions are added in the same package once the adapter service layer is introduced:
-
-- `GetParameters.srv`
-- `SetParameters.srv`
-- `DescribeParameters.srv`
+- `GetParameters.srv`: adapter-facing indexed parameter lookup. Returns `parameters` and `errors` arrays aligned with the requested names.
+- `SetParameters.srv`: adapter-facing indexed parameter write contract. Returns one `SetParametersResult` per input parameter.
+- `DescribeParameters.srv`: adapter-facing descriptor lookup for request validation and CLI-side type coercion.
 
 ## Build
 

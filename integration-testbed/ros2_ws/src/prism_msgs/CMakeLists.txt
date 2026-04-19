@@ -8,6 +8,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
+find_package(rcl_interfaces REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 find_package(std_msgs REQUIRED)
 
@@ -15,7 +16,10 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/Cone.msg"
   "msg/ConeArray.msg"
   "msg/CarState.msg"
-  DEPENDENCIES geometry_msgs nav_msgs std_msgs
+  "srv/GetParameters.srv"
+  "srv/SetParameters.srv"
+  "srv/DescribeParameters.srv"
+  DEPENDENCIES geometry_msgs nav_msgs rcl_interfaces std_msgs
 )
 
 ament_export_dependencies(rosidl_default_runtime)

@@ -1,17 +1,11 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 
-import type { ProtocolContract } from "../../zenoh-cli/src/contract.ts";
+import { loadContract } from "../../zenoh-cli/src/contract.ts";
 import { LiveStream, topicKeyForKeyExpr, wildcardForTopics } from "../src/live-stream.ts";
 import type { CarDatum, ConeDatum, Point2D } from "../src/types.ts";
 
-const TOPICS: ProtocolContract["zenoh"]["topics"] = {
-  cones:
-    "42/cones/prism_msgs::msg::dds_::ConeArray_/RIHS01_25959da822d74a91a7d4c8ad8178b599e2d0da93935893e14b184b1d26478537",
-  carstate:
-    "42/carstate/prism_msgs::msg::dds_::CarState_/RIHS01_e83bcebc471377f5142d5d764ad455a0cf12e2e90a13b6fcd19d47bc13299281",
-  global_path:
-    "42/paths/global_path/nav_msgs::msg::dds_::Path_/RIHS01_1957a5bb3cee5da65c4e52e52b65a93df227efce4c20f8458b36e73066ca334b",
-};
+const CONTRACT = await loadContract();
+const TOPICS = CONTRACT.zenoh.topics;
 
 Deno.test("wildcardForTopics narrows the wildcard to the shared topic namespace", () => {
   assertEquals(wildcardForTopics(TOPICS), "42/**");
@@ -40,16 +34,12 @@ Deno.test({
       return;
     }
 
-    const contract = JSON.parse(
-      await Deno.readTextFile(new URL("../../contracts/protocol.json", import.meta.url)),
-    ) as ProtocolContract;
-
     let cones: ConeDatum[] = [];
     let path: Point2D[] = [];
     let car: CarDatum | null = null;
     let live = false;
 
-    const stream = new LiveStream("ws://127.0.0.1:10000", contract, {
+    const stream = new LiveStream("ws://127.0.0.1:10000", CONTRACT, {
       onStatus: (state) => {
         if (state === "live") {
           live = true;

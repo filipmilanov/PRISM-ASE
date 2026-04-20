@@ -61,7 +61,7 @@ def test_probe_until_ready_retries_until_probe_succeeds(monkeypatch) -> None:
     attempts = {"count": 0}
     now = {"value": 0.0}
 
-    def fake_probe_once(_node, _deadline) -> None:
+    def fake_probe_once(_node, _deadline, _contract) -> None:
         attempts["count"] += 1
         if attempts["count"] < 3:
             raise RuntimeError("missing services")
@@ -77,6 +77,7 @@ def test_probe_until_ready_retries_until_probe_succeeds(monkeypatch) -> None:
     healthcheck._probe_until_ready(
         object(),
         0.25,
+        {"services": {}},
         clock=fake_clock,
         sleeper=fake_sleep,
     )
@@ -91,7 +92,7 @@ def test_probe_until_ready_raises_last_error_when_deadline_expires(monkeypatch) 
     attempts = {"count": 0}
     now = {"value": 0.0}
 
-    def fake_probe_once(_node, _deadline) -> None:
+    def fake_probe_once(_node, _deadline, _contract) -> None:
         attempts["count"] += 1
         raise RuntimeError("still starting")
 
@@ -107,6 +108,7 @@ def test_probe_until_ready_raises_last_error_when_deadline_expires(monkeypatch) 
         healthcheck._probe_until_ready(
             object(),
             0.15,
+            {"services": {}},
             clock=fake_clock,
             sleeper=fake_sleep,
         )

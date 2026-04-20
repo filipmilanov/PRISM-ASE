@@ -1,5 +1,9 @@
 export type ProtocolContract = {
   auth_token_field: string;
+  interfaces: {
+    topics: Record<string, string>;
+    services: Record<string, string>;
+  };
   services: {
     get_parameters: string;
     set_parameters: string;

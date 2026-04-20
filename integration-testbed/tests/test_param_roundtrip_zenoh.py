@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from tests.helpers import compose_exec, decode_json_lines, wait_for_zenoh_cli
+from tests.helpers import compose_exec, decode_json_lines, protocol_topic, wait_for_zenoh_cli
 
 
 def test_param_roundtrip_zenoh() -> None:
     subscribe = wait_for_zenoh_cli(
         "subscribe",
         "--topic",
-        "/cones",
+        protocol_topic("cones"),
         "--count",
         "1",
     )

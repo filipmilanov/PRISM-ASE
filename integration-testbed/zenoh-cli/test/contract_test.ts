@@ -18,6 +18,18 @@ Deno.test("loadContract accepts the concrete zenoh contract shape", async () => 
   const tempFile = await Deno.makeTempFile({ suffix: ".json" });
   await Deno.writeTextFile(tempFile, JSON.stringify({
     auth_token_field: "auth_token",
+    interfaces: {
+      topics: {
+        cones: "prism_msgs/msg/ConeArray",
+        carstate: "prism_msgs/msg/CarState",
+        global_path: "nav_msgs/msg/Path",
+      },
+      services: {
+        get_parameters: "prism_msgs/srv/GetParameters",
+        set_parameters: "prism_msgs/srv/SetParameters",
+        describe_parameters: "prism_msgs/srv/DescribeParameters",
+      },
+    },
     services: {
       get_parameters: "/prism/adapter/get_parameters",
       set_parameters: "/prism/adapter/set_parameters",
@@ -67,6 +79,18 @@ Deno.test("loadContract rejects sentinel values anywhere in the contract", async
   const tempFile = await Deno.makeTempFile({ suffix: ".json" });
   await Deno.writeTextFile(tempFile, JSON.stringify({
     auth_token_field: "auth_token",
+    interfaces: {
+      topics: {
+        cones: "prism_msgs/msg/ConeArray",
+        carstate: "prism_msgs/msg/CarState",
+        global_path: "nav_msgs/msg/Path",
+      },
+      services: {
+        get_parameters: "prism_msgs/srv/GetParameters",
+        set_parameters: "prism_msgs/srv/SetParameters",
+        describe_parameters: "prism_msgs/srv/DescribeParameters",
+      },
+    },
     services: {
       get_parameters: "/prism/adapter/get_parameters",
       set_parameters: "/prism/adapter/set_parameters",

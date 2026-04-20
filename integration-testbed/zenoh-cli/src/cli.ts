@@ -18,9 +18,9 @@ import {
   normalizeTopic,
   Pv,
   reasonCodeOf,
-  TOPIC_SCHEMA,
-  topicKeyExpr,
+  schemaNameForTopic,
   typeNameOf,
+  zenohKeyExprForTopic,
 } from "./cli-helpers.ts";
 
 function requireEnv(name: string): string {
@@ -52,13 +52,18 @@ async function withSession<T>(
 }
 
 async function cmdSubscribe(opts: { topic: string; count?: string }): Promise<void> {
+  const contract = await loadContract();
   const topic = normalizeTopic(opts.topic);
-  const schemaName = TOPIC_SCHEMA[topic];
+  const schemaName = schemaNameForTopic(contract, topic);
   if (!schemaName) {
     throw new CliError(
       2,
-      `unknown topic '${topic}'; known: ${Object.keys(TOPIC_SCHEMA).join(", ")}`,
+      `unknown topic '${topic}'; known: ${Object.values(contract.topics).join(", ")}`,
     );
+  }
+  const keyExpr = zenohKeyExprForTopic(contract, topic);
+  if (!keyExpr) {
+    throw new CliError(2, `protocol contract missing Zenoh key expression for '${topic}'`);
   }
   const limit = opts.count ? parseInt(opts.count, 10) : Number.POSITIVE_INFINITY;
   if (opts.count && (!Number.isFinite(limit) || limit < 1)) {
@@ -83,7 +88,7 @@ async function cmdSubscribe(opts: { topic: string; count?: string }): Promise<vo
 
   let sub;
   try {
-    sub = await subscribe(session, topicKeyExpr(topic), reader, (msg) => {
+    sub = await subscribe(session, keyExpr, reader, (msg) => {
       if (received >= limit) return;
       received++;
       console.log(JSON.stringify(msg, jsonReplacer));

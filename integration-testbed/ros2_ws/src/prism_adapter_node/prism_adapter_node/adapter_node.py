@@ -102,15 +102,15 @@ class AdapterNode:
 
     def _cache_cones(self, message: ConeArray) -> None:
         self._latest_cones = message
-        self._note_topic_seen("/cones")
+        self._note_topic_seen(self._contract["topics"]["cones"])
 
     def _cache_carstate(self, message: CarState) -> None:
         self._latest_carstate = message
-        self._note_topic_seen("/carstate")
+        self._note_topic_seen(self._contract["topics"]["carstate"])
 
     def _cache_global_path(self, message: PathMsg) -> None:
         self._latest_global_path = message
-        self._note_topic_seen("/paths/global_path")
+        self._note_topic_seen(self._contract["topics"]["global_path"])
 
     def _note_topic_seen(self, topic_name: str) -> None:
         if topic_name in self._seen_topics:

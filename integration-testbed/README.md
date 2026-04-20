@@ -12,22 +12,77 @@ Dockerized scaffold for the PRISM integration testbed. It provides the base ROS 
 
 ```sh
 cp .env.example .env
-./sros2/generate_keystore.sh
-docker compose build
-docker compose up -d
-# unsecured debug path: docker compose -f docker-compose.yml up -d
-docker compose down -v
+./run_stack.sh --target all
+./run_stack.sh --stop-only
 ```
 
-First `docker compose build` is slow because the `zenohd` image compiles `zenoh-bridge-remote-api` from pinned sources.
+First build is slow because the `zenohd` image compiles `zenoh-bridge-remote-api` from pinned sources.
+
+## Runner Script
+
+[`run_stack.sh`](run_stack.sh) is the canonical entry point for local builds, stack startup, and the host-driven integration test path. It wraps the known-good compose builder settings for this repo:
+
+- `COMPOSE_BAKE=false`
+- `DOCKER_BUILDKIT=1`
+
+That combination matters because `mock-stack`, `adapter-node`, and `zenoh-cli` use compose `additional_contexts`, which require BuildKit, while the Bake path is currently unreliable in this project environment.
+
+Useful invocations:
+
+```sh
+./run_stack.sh                          # browser-focused stack: zenohd + mock-stack + adapter-node + viz-web
+./run_stack.sh --target all             # browser stack plus zenoh-cli
+./run_stack.sh --target testbed --test  # rebuild, start, and run pytest in unsecured mode
+./run_stack.sh --secured --test         # rebuild, start, and run pytest in secured mode
+./run_stack.sh --start-only --target browser
+./run_stack.sh --build-only --target all
+./run_stack.sh --stop-only
+```
+
+`run_viz_web.sh` remains as a thin compatibility wrapper around `./run_stack.sh --target browser`.
+
+## Local Browser Runner
+
+For the browser-based Zenoh validation path, use [`run_stack.sh`](run_stack.sh):
+
+```sh
+./run_stack.sh --target browser
+```
+
+The script:
+
+- rebuilds the required images in dependency order
+- tears down any old Compose state first
+- starts `zenohd`, `mock-stack`, `adapter-node`, and `viz-web`
+- waits for the stack to become healthy
+- prints the local browser URL for `viz-web`
+
+Useful modes:
+
+```sh
+./run_stack.sh --target browser --start-only
+./run_stack.sh --target browser --stop-only
+./run_stack.sh --help
+```
+
+- `--start-only` skips teardown and rebuild, then starts the existing stack
+- `--stop-only` stops and removes the Compose stack, then exits
+
+For local browser access, the stack publishes:
+
+- `http://localhost:8080` for `viz-web`
+- `ws://127.0.0.1:10000` for the Zenoh WebSocket endpoint
+
+![viz-web browser UI](viz-web.png)
 
 ## Current Scope
 
-- custom Docker images for `ros2-base`, `mock-stack`, `adapter-node`, and `zenohd`
-- Compose wiring for `zenohd`, `mock-stack`, and `adapter-node`
+- custom Docker images for `ros2-base`, `mock-stack`, `adapter-node`, `zenohd`, and `viz-web`
+- Compose wiring for `zenohd`, `mock-stack`, `adapter-node`, and `viz-web`
 - ROS 2 workspace packages `prism_msgs`, `prism_mock_stack`, and `prism_adapter_node`, with a synthetic stand-in for `/pure_pursuit_controller` running in `mock-stack`
 - Zenoh router configuration, session configuration, and provisional ACL scaffolding
 - `contracts/protocol.json` with the pinned Zenoh topic/service key expressions and request/reply framing metadata used by the CLI and tests
+- `viz-web/` browser viewer served by Compose; the page connects directly to the Zenoh remote API over WebSocket and can call adapter services from the browser
 
 ## Components
 
@@ -41,6 +96,7 @@ First `docker compose build` is slow because the `zenohd` image compiles `zenoh-
 | [`ros2_ws/src/prism_mock_stack/`](ros2_ws/src/prism_mock_stack/README.md) | Synthetic ROS 2 publisher and track-driven stand-in for the `/pure_pursuit_controller` backend |
 | [`ros2_ws/src/prism_adapter_node/`](ros2_ws/src/prism_adapter_node/README.md) | Adapter-facing ROS 2 parameter services with descriptor-backed request validation |
 | [`ros2_ws/src/prism_msgs/`](ros2_ws/src/prism_msgs/README.md) | Local ROS 2 message contracts for the testbed |
+| [`viz-web/`](viz-web/README.md) | Browser viewer served by Compose, with in-browser Zenoh subscriptions, adapter service calls, and D3 rendering |
 
 ## Troubleshooting
 
@@ -50,5 +106,6 @@ First `docker compose build` is slow because the `zenohd` image compiles `zenoh-
   must report `middleware name : rmw_zenoh_cpp`. If not, the `ros2-base`
   image build is stale — rebuild with `docker compose build ros2-base`.
 - **Adapter cannot reach the router.** `ZENOH_SESSION_CONFIG_URI` points at `zenoh/session-config.json5`, which lists `tcp/zenohd:7447` as the only endpoint. Host networking and multicast scouting are off by design.
+- **Compose build behavior differs by builder.** Use `run_stack.sh`, or set `COMPOSE_BAKE=false` and keep BuildKit enabled. `DOCKER_BUILDKIT=0` is not supported here because the compose file uses `additional_contexts`.
 
-All container ports are compose-internal. To publish any for external tooling, add `ports:` to the relevant service in a local override file rather than editing `docker-compose.yml`.
+For local browser testing, Compose publishes `viz-web` on `127.0.0.1:8080` and the Zenoh WebSocket on `127.0.0.1:10000`. Other ports remain compose-internal unless you add local overrides.

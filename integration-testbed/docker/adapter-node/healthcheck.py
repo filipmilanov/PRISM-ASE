@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import sys
 import time
+import json
+import os
+from pathlib import Path
 
 import rclpy
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
@@ -11,11 +14,6 @@ from rcl_interfaces.srv import DescribeParameters, GetParameters, SetParameters
 from rclpy.node import Node
 
 
-ADAPTER_SERVICES = {
-    "/prism/adapter/get_parameters",
-    "/prism/adapter/set_parameters",
-    "/prism/adapter/describe_parameters",
-}
 TARGET_PARAMETER_SERVICES = {
     "/pure_pursuit_controller/describe_parameters",
     "/pure_pursuit_controller/get_parameters",
@@ -26,12 +24,27 @@ CALL_TIMEOUT_SEC = 0.5
 RETRY_DELAY_SEC = 0.1
 
 
+def _load_contract() -> dict:
+    candidates: list[Path] = []
+    configured = os.environ.get("PRISM_PROTOCOL_CONTRACT_PATH")
+    if configured:
+        candidates.append(Path(configured))
+    candidates.append(Path("/opt/prism/contracts/protocol.json"))
+    candidates.append(Path(__file__).resolve().parents[2] / "contracts" / "protocol.json")
+    for path in candidates:
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8"))
+    tried = ", ".join(str(path) for path in candidates)
+    raise FileNotFoundError(f"Unable to locate protocol contract. Tried: {tried}")
+
+
 def main() -> int:
     deadline = time.monotonic() + PROBE_BUDGET_SEC
     rclpy.init()
     node = Node("prism_adapter_healthcheck")
+    contract = _load_contract()
     try:
-        _probe_until_ready(node, deadline)
+        _probe_until_ready(node, deadline, contract)
     except RuntimeError as exc:
         node.get_logger().error(str(exc))
         return 1
@@ -44,6 +57,7 @@ def main() -> int:
 def _probe_until_ready(
     node: Node,
     deadline: float,
+    contract: dict,
     *,
     clock=time.monotonic,
     sleeper=time.sleep,
@@ -51,7 +65,7 @@ def _probe_until_ready(
     last_error: RuntimeError | None = None
     while True:
         try:
-            _probe_once(node, deadline)
+            _probe_once(node, deadline, contract)
             return
         except RuntimeError as exc:
             last_error = exc
@@ -61,8 +75,8 @@ def _probe_until_ready(
             sleeper(min(RETRY_DELAY_SEC, remaining))
 
 
-def _probe_once(node: Node, deadline: float) -> None:
-    _assert_services_present(node, ADAPTER_SERVICES)
+def _probe_once(node: Node, deadline: float, contract: dict) -> None:
+    _assert_services_present(node, set(contract["services"].values()))
     _assert_services_present(node, TARGET_PARAMETER_SERVICES)
     lookahead_value = _call_get_parameters(node, deadline)
     _call_describe_parameters(node, deadline)

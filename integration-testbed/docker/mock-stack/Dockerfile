@@ -2,8 +2,8 @@ FROM ros2-base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update \
- && apt-get install -y --no-install-recommends \
+RUN apt-get -o Acquire::ForceIPv4=true update \
+ && apt-get -o Acquire::ForceIPv4=true install -y --no-install-recommends \
       python3-numpy \
       python3-scipy \
  && rm -rf /var/lib/apt/lists/*

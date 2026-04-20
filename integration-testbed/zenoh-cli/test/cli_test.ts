@@ -6,11 +6,67 @@ import {
   jsonReplacer,
   normalizeTopic,
   reasonCodeOf,
-  TOPIC_SCHEMA,
+  schemaNameForTopic,
   topicKeyExpr,
+  zenohKeyExprForTopic,
 } from "../src/cli-helpers.ts";
 import { authTokenForRequest } from "../src/cli.ts";
+import type { ProtocolContract } from "../src/contract.ts";
 import { parseLivelinessToken } from "../src/service-discovery.ts";
+
+const CONTRACT: ProtocolContract = {
+  auth_token_field: "auth_token",
+  interfaces: {
+    topics: {
+      cones: "prism_msgs/msg/ConeArray",
+      carstate: "prism_msgs/msg/CarState",
+      global_path: "nav_msgs/msg/Path",
+    },
+    services: {
+      get_parameters: "prism_msgs/srv/GetParameters",
+      set_parameters: "prism_msgs/srv/SetParameters",
+      describe_parameters: "prism_msgs/srv/DescribeParameters",
+    },
+  },
+  services: {
+    get_parameters: "/prism/adapter/get_parameters",
+    set_parameters: "/prism/adapter/set_parameters",
+    describe_parameters: "/prism/adapter/describe_parameters",
+  },
+  topics: {
+    cones: "/cones",
+    carstate: "/carstate",
+    global_path: "/paths/global_path",
+  },
+  cone_enums: {
+    color: { UNKNOWN: 0 },
+    source: { SENSOR: 0 },
+  },
+  zenoh: {
+    topics: {
+      cones: "42/cones/prism_msgs::msg::dds_::ConeArray_/RIHS01_" + "0".repeat(64),
+      carstate: "42/carstate/prism_msgs::msg::dds_::CarState_/RIHS01_" + "1".repeat(64),
+      global_path: "42/paths/global_path/nav_msgs::msg::dds_::Path_/RIHS01_" + "2".repeat(64),
+    },
+    services: {
+      get_parameters:
+        "42/prism/adapter/get_parameters/prism_msgs::srv::dds_::GetParameters_/RIHS01_" + "3".repeat(64),
+      set_parameters:
+        "42/prism/adapter/set_parameters/prism_msgs::srv::dds_::SetParameters_/RIHS01_" + "4".repeat(64),
+      describe_parameters:
+        "42/prism/adapter/describe_parameters/prism_msgs::srv::dds_::DescribeParameters_/RIHS01_" + "5".repeat(64),
+    },
+    reply_keyexpr_rule: "same_as_service_keyexpr",
+    request_framing: {
+      payload: "serialized ROS request body",
+      attachment: "zenoh ext serialization of sequence_number, source_timestamp, source_gid",
+    },
+    reply_framing: {
+      payload: "serialized ROS response body",
+      attachment: "zenoh ext serialization of sequence_number, source_timestamp, source_gid",
+    },
+  },
+};
 
 Deno.test("coerceValue produces a double ParameterValue", () => {
   const pv = coerceValue(3, "1.8");
@@ -106,10 +162,19 @@ Deno.test("parseLivelinessToken decodes current rmw_zenoh token layout", () => {
   });
 });
 
-Deno.test("TOPIC_SCHEMA covers the three published topics", () => {
-  assertEquals(TOPIC_SCHEMA["/cones"], "prism_msgs/ConeArray");
-  assertEquals(TOPIC_SCHEMA["/carstate"], "prism_msgs/CarState");
-  assertEquals(TOPIC_SCHEMA["/paths/global_path"], "nav_msgs/Path");
+Deno.test("schemaNameForTopic resolves schemas from the generated contract", () => {
+  assertEquals(schemaNameForTopic(CONTRACT, "/cones"), "prism_msgs/ConeArray");
+  assertEquals(schemaNameForTopic(CONTRACT, "/carstate"), "prism_msgs/CarState");
+  assertEquals(schemaNameForTopic(CONTRACT, "/paths/global_path"), "nav_msgs/Path");
+  assertEquals(schemaNameForTopic(CONTRACT, "/missing"), null);
+});
+
+Deno.test("zenohKeyExprForTopic resolves topic key expressions from the generated contract", () => {
+  assertEquals(
+    zenohKeyExprForTopic(CONTRACT, "/cones"),
+    CONTRACT.zenoh.topics.cones,
+  );
+  assertEquals(zenohKeyExprForTopic(CONTRACT, "/missing"), null);
 });
 
 Deno.test("reasonCodeOf extracts known reason code prefix", () => {

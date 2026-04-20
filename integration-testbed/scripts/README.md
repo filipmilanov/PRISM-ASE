@@ -6,7 +6,7 @@ Utility scripts that are run from the containerized integration-testbed environm
 
 `generate_protocol_contract.py` generates Zenoh contract data from the ROS interfaces installed in the `adapter-node` image.
 
-It is intended to run inside Docker so the generated type hashes and DDS type names come from the same ROS environment the testbed uses at runtime.
+It is intended to run inside Docker so the generated type hashes and DDS-form type names used in `rmw_zenoh` key expressions come from the same ROS environment the testbed uses at runtime.
 
 Run from `integration-testbed/`.
 
@@ -39,7 +39,7 @@ docker run --rm \
 The generator:
 
 - keeps the static contract fields owned by the repo
-- derives DDS type names from ROS interface identifiers
+- derives the DDS-form ROS type names embedded in `rmw_zenoh` key expressions from ROS interface identifiers
 - derives type hashes from the installed generated ROS interface metadata
 - writes the selected JSON artifact to the requested output path
 
@@ -60,7 +60,7 @@ See [zenoh-protocol-probe/README.md](./zenoh-protocol-probe/README.md).
 
 ## SROS2 Compatibility Gate
 
-`sros2_compatibility_gate.sh` exercises the Phase 6 secured-path gate:
+`sros2_compatibility_gate.sh` exercises the secured-path compatibility check:
 
 - regenerates the keystore from the committed policy
 - starts the secured compose stack

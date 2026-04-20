@@ -38,6 +38,18 @@ STATIC_CONTRACT = {
             "SYNTHETIC": 2,
         },
     },
+    "interfaces": {
+        "topics": {
+            "cones": "prism_msgs/msg/ConeArray",
+            "carstate": "prism_msgs/msg/CarState",
+            "global_path": "nav_msgs/msg/Path",
+        },
+        "services": {
+            "get_parameters": "prism_msgs/srv/GetParameters",
+            "set_parameters": "prism_msgs/srv/SetParameters",
+            "describe_parameters": "prism_msgs/srv/DescribeParameters",
+        },
+    },
 }
 
 PROFILES = {
@@ -285,6 +297,16 @@ def build_contract(profile: str, domain_id: int, ros_distro: str) -> dict:
     return {
         "profile": profile,
         "ros_domain_id": domain_id,
+        "interfaces": {
+            "topics": {
+                topic_name: topic_config["interface"]
+                for topic_name, topic_config in PROFILES[profile]["topics"].items()
+            },
+            "services": {
+                service_name: service_config["interface"]
+                for service_name, service_config in PROFILES[profile]["services"].items()
+            },
+        },
         "zenoh": build_zenoh_section(
             profile=profile, domain_id=domain_id, ros_distro=ros_distro
         ),

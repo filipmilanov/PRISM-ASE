@@ -1,7 +1,9 @@
-# Phase 0 Compatibility Spike — Decision Record
+# Initial Compatibility Spike — Decision Record
 
 **Date:** 2026-04-19
 **Status:** FAILED (reachability) → architecture revised
+
+Superseded note: this record captures the initial compatibility spike outcome on 2026-04-19. Later integration-testbed work established browser topic streaming and Deno-side service round-trips through the custom `zenohd` path, so this document should be read as historical context rather than the current feasibility verdict.
 **Scope:** Verify that `@eclipse-zenoh/zenoh-ts` can round-trip a ROS 2
 service call through a `zenohd` router equipped with
 `zenoh-plugin-remote-api`, preserving the three-container C4 topology.
@@ -58,7 +60,7 @@ application boundary.
 
 ---
 
-## Deferred to Phase 2 Compatibility Sub-Gate
+## Deferred Follow-Up Work
 
 The following remain unpinned and will be recorded in
 `docs/zenoh-protocol-pins.md` once the custom image boots:
@@ -71,9 +73,9 @@ The following remain unpinned and will be recorded in
 
 ---
 
-## Impact on Phase 1 Scaffolding
+## Impact on Existing Scaffolding
 
-Phase 1 artifacts (base image, `mock-stack`, `adapter-node`, compose skeleton,
+Existing artifacts (base image, `mock-stack`, `adapter-node`, compose skeleton,
 `.env.example`) remain valid. The `zenohd` service definition and the
-`zenoh-cli` base image must be updated per the revised architecture before
-Phase 2 starts.
+`zenoh-cli` base image had to be updated to match the revised architecture
+before the later protocol-pinning and integration work continued.

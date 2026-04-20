@@ -14,11 +14,20 @@ This directory contains the host-driven black-box pytest harness for the integra
 From `integration-testbed/`:
 
 ```sh
-python3 -m pytest tests/
-PRISM_ENABLE_SROS2=1 python3 -m pytest tests/
+./run_stack.sh --target testbed --test
+./run_stack.sh --secured --test
 ```
 
-The default path is unsecured and uses `docker compose -f docker-compose.yml ...`. Setting `PRISM_ENABLE_SROS2=1` uses the secured compose file set and generates `sros2/keystore/` on demand if it is missing.
+The default path is unsecured and uses `docker compose -f docker-compose.yml ...`. `--secured` uses the secured compose file set and generates `sros2/keystore/` on demand if it is missing.
+
+If you need to bypass the wrapper, the known-good builder settings for this repo are:
+
+```sh
+COMPOSE_BAKE=false python3 -m pytest tests/
+COMPOSE_BAKE=false PRISM_ENABLE_SROS2=1 python3 -m pytest tests/
+```
+
+Do not set `DOCKER_BUILDKIT=0`; this testbed uses compose `additional_contexts`, which require BuildKit.
 
 The first run is slower because the fixture may:
 
@@ -35,6 +44,7 @@ docker compose logs --no-color adapter-node
 docker compose logs --no-color mock-stack
 docker compose logs --no-color zenohd
 docker compose exec zenoh-cli /usr/local/bin/zenoh-cli get-param lookahead
+./run_stack.sh --stop-only
 ```
 
 When `PRISM_ENABLE_SROS2=1` is set, use `docker compose ...`. For the unsecured path, match the fixture and use `docker compose -f docker-compose.yml ...`.

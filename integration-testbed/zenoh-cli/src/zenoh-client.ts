@@ -10,6 +10,9 @@ import {
 import { Duration } from "typed-duration";
 
 const { milliseconds } = Duration;
+// Browser-side subscriber declarations on the pinned stack can take well over 15s
+// by the third sequential declareSubscriber() on the same session.
+export const DEFAULT_REMOTE_API_RESPONSE_TIMEOUT_MS = 30000;
 
 export interface MessageReader {
   readMessage(buffer: ArrayBufferView | ArrayBuffer): unknown;
@@ -27,7 +30,7 @@ export type SubscribeHandler<T> = (message: T) => void | Promise<void>;
 
 export async function openSession(routerUrl: string): Promise<Session> {
   const locator = routerUrl.replace(/^ws:\/\//, "ws/").replace(/^wss:\/\//, "wss/");
-  return await Session.open(new Config(locator));
+  return await Session.open(new Config(locator, DEFAULT_REMOTE_API_RESPONSE_TIMEOUT_MS));
 }
 
 export async function subscribe<T>(

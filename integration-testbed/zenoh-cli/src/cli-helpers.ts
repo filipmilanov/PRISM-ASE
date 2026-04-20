@@ -12,11 +12,7 @@ export const REASON_CODES = new Set([
   "backend_unavailable",
 ]);
 
-export const TOPIC_SCHEMA: Record<string, string> = {
-  "/cones": "prism_msgs/ConeArray",
-  "/carstate": "prism_msgs/CarState",
-  "/paths/global_path": "nav_msgs/Path",
-};
+import type { ProtocolContract } from "./contract.ts";
 
 export type Pv = {
   type: number;
@@ -137,4 +133,51 @@ export function reasonCodeOf(reason: string): string {
   const head = (reason.split(":")[0] ?? "").trim();
   if (REASON_CODES.has(head)) return head;
   return "rejected";
+}
+
+export function topicContractKeyForRosName(
+  contract: ProtocolContract,
+  rosName: string,
+): string | null {
+  const normalized = normalizeTopic(rosName);
+  for (const key of Object.keys(contract.topics) as Array<keyof ProtocolContract["topics"]>) {
+    if (contract.topics[key] === normalized) {
+      return key;
+    }
+  }
+  return null;
+}
+
+export function schemaNameForTopic(
+  contract: ProtocolContract,
+  rosName: string,
+): string | null {
+  const key = topicContractKeyForRosName(contract, rosName);
+  if (!key) {
+    return null;
+  }
+  const interfaceName = contract.interfaces.topics[key];
+  if (!interfaceName) {
+    return null;
+  }
+  return schemaRegistryNameForInterface(interfaceName);
+}
+
+export function zenohKeyExprForTopic(
+  contract: ProtocolContract,
+  rosName: string,
+): string | null {
+  const key = topicContractKeyForRosName(contract, rosName);
+  if (!key) {
+    return null;
+  }
+  return contract.zenoh.topics[key] ?? null;
+}
+
+function schemaRegistryNameForInterface(interfaceName: string): string {
+  const parts = interfaceName.split("/");
+  if (parts.length === 3 && (parts[1] === "msg" || parts[1] === "srv")) {
+    return `${parts[0]}/${parts[2]}`;
+  }
+  return interfaceName;
 }

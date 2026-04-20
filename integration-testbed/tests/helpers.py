@@ -13,6 +13,7 @@ TESTBED_DIR = TESTS_DIR.parent
 ENV_FILE = TESTBED_DIR / ".env"
 ENV_EXAMPLE_FILE = TESTBED_DIR / ".env.example"
 KEYSTORE_DIR = TESTBED_DIR / "sros2" / "keystore"
+CONTRACT_FILE = TESTBED_DIR / "contracts" / "protocol.json"
 
 
 def sros2_enabled_from_env() -> bool:
@@ -96,6 +97,18 @@ def ensure_env_file() -> None:
     if ENV_FILE.exists():
         return
     shutil.copyfile(ENV_EXAMPLE_FILE, ENV_FILE)
+
+
+def load_protocol_contract() -> dict:
+    return json.loads(CONTRACT_FILE.read_text(encoding="utf-8"))
+
+
+def protocol_topic(name: str) -> str:
+    return str(load_protocol_contract()["topics"][name])
+
+
+def protocol_service(name: str) -> str:
+    return str(load_protocol_contract()["services"][name])
 
 
 def wait_for_zenoh_cli(

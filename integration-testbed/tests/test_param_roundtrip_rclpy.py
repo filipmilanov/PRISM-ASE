@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from tests.helpers import compose_exec
+from tests.helpers import compose_exec, protocol_service
 
 
 def test_param_roundtrip_rclpy() -> None:
@@ -9,7 +9,7 @@ def test_param_roundtrip_rclpy() -> None:
         "ros2",
         "service",
         "call",
-        "/prism/adapter/set_parameters",
+        protocol_service("set_parameters"),
         "prism_msgs/srv/SetParameters",
         "{auth_token: '', parameters: [{name: 'lookahead', value: {type: 3, double_value: 1.8}}]}",
     )

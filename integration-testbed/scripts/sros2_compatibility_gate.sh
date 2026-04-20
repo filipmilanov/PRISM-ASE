@@ -5,6 +5,22 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NETWORK_NAME="integration-testbed_prism_net"
 LOOKAHEAD_VALUE="${LOOKAHEAD_VALUE:-1.8}"
 
+contract_value() {
+  local path="$1"
+  python3 - "$ROOT_DIR/contracts/protocol.json" "$path" <<'PY'
+import json
+import sys
+
+contract_path = sys.argv[1]
+path = sys.argv[2].split(".")
+with open(contract_path, "r", encoding="utf-8") as handle:
+    value = json.load(handle)
+for key in path:
+    value = value[key]
+print(value)
+PY
+}
+
 cleanup() {
   cd "$ROOT_DIR"
   docker compose down -v >/dev/null 2>&1 || true
@@ -27,17 +43,22 @@ require_log() {
 cd "$ROOT_DIR"
 trap cleanup EXIT
 
+TOPIC_CONES="$(contract_value topics.cones)"
+TOPIC_CARSTATE="$(contract_value topics.carstate)"
+TOPIC_GLOBAL_PATH="$(contract_value topics.global_path)"
+SERVICE_SET_PARAMETERS="$(contract_value services.set_parameters)"
+
 ./sros2/generate_keystore.sh
 docker compose build
 docker compose up -d --wait
 
-require_log "observed first sample on /cones"
-require_log "observed first sample on /carstate"
-require_log "observed first sample on /paths/global_path"
+require_log "observed first sample on $TOPIC_CONES"
+require_log "observed first sample on $TOPIC_CARSTATE"
+require_log "observed first sample on $TOPIC_GLOBAL_PATH"
 
 service_output="$(
   docker compose exec -T adapter-node \
-    ros2 service call /prism/adapter/set_parameters prism_msgs/srv/SetParameters \
+    ros2 service call "$SERVICE_SET_PARAMETERS" prism_msgs/srv/SetParameters \
     "{auth_token: '', parameters: [{name: 'lookahead', value: {type: 3, double_value: $LOOKAHEAD_VALUE}}]}"
 )"
 printf '%s\n' "$service_output"
@@ -93,7 +114,7 @@ from rclpy.node import Node
 
 rclpy.init(args=['--ros-args', '--enclave', '/rogue_talker'])
 node = Node('rogue_talker')
-publisher = node.create_publisher(ConeArray, '/cones', 10)
+publisher = node.create_publisher(ConeArray, '${TOPIC_CONES}', 10)
 publisher.publish(ConeArray())
 for _ in range(5):
     rclpy.spin_once(node, timeout_sec=0.1)

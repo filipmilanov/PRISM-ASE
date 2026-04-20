@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from statistics import mean
 
-from tests.helpers import decode_json_lines, wait_for_zenoh_cli
+from tests.helpers import decode_json_lines, protocol_topic, wait_for_zenoh_cli
 
 
 WINDOW_SIZE = 30
@@ -12,7 +12,7 @@ def sample_carstate(count: int) -> list[dict]:
     subscribe = wait_for_zenoh_cli(
         "subscribe",
         "--topic",
-        "/carstate",
+        protocol_topic("carstate"),
         "--count",
         str(count),
         timeout=60,

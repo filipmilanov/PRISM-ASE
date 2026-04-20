@@ -2,8 +2,8 @@ FROM ros:kilted-ros-base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update \
- && apt-get install -y --no-install-recommends \
+RUN apt-get -o Acquire::ForceIPv4=true update \
+ && apt-get -o Acquire::ForceIPv4=true install -y --no-install-recommends \
       ros-kilted-rmw-zenoh-cpp \
       ros-kilted-rosidl-generator-py \
       ros-kilted-sros2 \

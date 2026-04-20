@@ -6,6 +6,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "${ROOT_DIR}"
 
 SERVICES_TO_BUILD=(
+  ros2-base
   zenohd
   mock-stack
   adapter-node
@@ -21,11 +22,44 @@ SERVICES_TO_START=(
 
 COMPOSE_NETWORK="integration-testbed_prism_net"
 BUILD_LOG="$(mktemp -t run_viz_web_build.XXXXXX.log)"
+MODE="rebuild"
 
 cleanup() {
   rm -f "${BUILD_LOG}"
 }
 trap cleanup EXIT
+
+usage() {
+  cat <<'EOF'
+Usage: ./run_viz_web.sh [--start-only]
+
+Options:
+  --start-only  Skip teardown and rebuild. Start existing services only.
+  --stop-only   Stop and remove the compose stack, then exit.
+  -h, --help    Show this help text.
+EOF
+}
+
+while (( "$#" > 0 )); do
+  case "$1" in
+    --start-only)
+      MODE="start_only"
+      ;;
+    --stop-only)
+      MODE="stop_only"
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+  shift
+done
 
 wait_for_service() {
   local service="$1"
@@ -136,19 +170,35 @@ rebuild_images() {
   echo "[viz-web] Rebuilding fresh images..."
   : > "${BUILD_LOG}"
 
-  if docker compose build "${SERVICES_TO_BUILD[@]}" 2>&1 | tee "${BUILD_LOG}"; then
-    return 0
-  fi
+  local service
+  for service in "${SERVICES_TO_BUILD[@]}"; do
+    echo "[viz-web] Building ${service}..."
+    if ! COMPOSE_BAKE="${COMPOSE_BAKE:-false}" DOCKER_BUILDKIT=1 \
+      docker compose --progress=plain build "${service}" 2>&1 | tee -a "${BUILD_LOG}"; then
+      print_build_failure_hint
+      exit 1
+    fi
+  done
 
-  print_build_failure_hint
-  exit 1
+  return 0
 }
 
 echo "[viz-web] Stopping and removing old compose state..."
-docker compose down -v
-assert_network_gone_or_unused "${COMPOSE_NETWORK}"
+if [[ "${MODE}" == "rebuild" || "${MODE}" == "stop_only" ]]; then
+  docker compose down -v
+  assert_network_gone_or_unused "${COMPOSE_NETWORK}"
+fi
 
-rebuild_images
+if [[ "${MODE}" == "stop_only" ]]; then
+  echo "[viz-web] Stack has been stopped."
+  exit 0
+fi
+
+if [[ "${MODE}" == "rebuild" ]]; then
+  rebuild_images
+else
+  echo "[viz-web] Start-only mode: using existing images and containers."
+fi
 
 echo "[viz-web] Starting fresh stack..."
 docker compose up -d "${SERVICES_TO_START[@]}"

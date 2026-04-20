@@ -4,6 +4,8 @@ Browser viewer for the integration testbed.
 
 The `viz-web` container serves a browser UI that connects directly to the Zenoh remote API over WebSocket, subscribes to `/cones`, `/paths/global_path`, and `/carstate`, decodes the ROS payloads in-browser, and renders the track with D3/SVG.
 
+The same browser session can also call `/prism/adapter/get_parameters`, `/prism/adapter/set_parameters`, and `/prism/adapter/describe_parameters`. The current UI exposes this as a `velocity_desired` control so the browser can validate the full read/write adapter path without any application-side bridge.
+
 There is no application-side bridge in `viz-web`. The container only serves static assets on `:8080`; the browser opens the Zenoh WebSocket itself on `:10000`.
 
 ## Run
@@ -12,7 +14,7 @@ From `integration-testbed/`:
 
 ```sh
 docker compose build viz-web
-docker compose up -d zenohd mock-stack viz-web
+docker compose up -d zenohd mock-stack adapter-node viz-web
 ```
 
 Open:
@@ -26,6 +28,13 @@ The page defaults to `ws://localhost:10000`. Override the Zenoh endpoint with a 
 ```text
 http://localhost:8080/?zenoh=ws://127.0.0.1:10000
 ```
+
+For the adapter service controls:
+
+- leave the auth token field empty when `PRISM_API_KEY` is unset in debug mode
+- provide the matching token when `adapter-node` is running with `PRISM_API_KEY` configured
+- click `Refresh` to load the current `velocity_desired` value and descriptor range
+- click `Apply` to update `velocity_desired` and watch the live speed card follow `/carstate.velocity.linear.x`
 
 To emit browser console tracing for `openSession`, sequential topic subscriptions, and raw WebSocket
 frames from the real viewer path, add `trace=1`:

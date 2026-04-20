@@ -20,6 +20,8 @@ services:
       - ./zenoh/zenohd-config.json5:/etc/zenoh/zenohd-config.json5:ro
       - ./zenoh/acl.json5:/etc/zenoh/acl.json5:ro
     networks: [prism_net]
+    ports:
+      - "127.0.0.1:10000:10000"
     healthcheck:
       test:
         - "CMD"

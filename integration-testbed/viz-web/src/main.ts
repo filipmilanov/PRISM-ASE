@@ -1,6 +1,7 @@
 import { App } from "./app.ts";
 import { loadBrowserContract } from "./browser-contract.ts";
 import { LiveStream } from "./live-stream.ts";
+import { VelocityControl } from "./velocity-control.ts";
 import { zenohUrlFromLocation } from "./zenoh-url.ts";
 
 const root = document.getElementById("app");
@@ -27,12 +28,15 @@ const stream = new LiveStream(routerUrl, contract, {
     app.setCar(car);
   },
 });
+const velocityControl = new VelocityControl(app, stream, contract);
 
 try {
   await stream.start();
+  await velocityControl.refresh();
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   app.setStatus("error", `Failed to start browser Zenoh stream: ${message}`);
+  app.setVelocityControlMessage(`Velocity control unavailable: ${message}`, "error");
 }
 
 window.addEventListener("beforeunload", () => {

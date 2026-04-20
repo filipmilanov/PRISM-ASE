@@ -45,6 +45,10 @@ export class LiveStream {
     await this.disconnect();
   }
 
+  getSession() {
+    return this.session;
+  }
+
   private async connect(): Promise<void> {
     this.listeners.onStatus("connecting", `Connecting to ${this.routerUrl}`);
     try {

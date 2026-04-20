@@ -31,15 +31,15 @@ denoland/deno:debian (upstream)
 | `integration-testbed-zenohd` | `debian:bookworm-slim` | `zenoh-bridge-remote-api` compiled from pinned `eclipse-zenoh/zenoh-ts` sources | `zenohd` |
 | `integration-testbed-zenoh-cli` | `debian:bookworm-slim` | compiled `zenoh-cli` binary produced from the `denoland/deno:debian` builder stage | `zenoh-cli` |
 
-The three ROS images share the `ros2-base` builder stage via compose `additional_contexts: ros2-base: "service:ros2-base"`. This requires `COMPOSE_BAKE=true` in `.env` so compose generates a bake file that honors the cross-service reference.
+The three ROS images share the `ros2-base` builder stage via compose `additional_contexts: ros2-base: "service:ros2-base"`. That requires BuildKit-enabled compose builds. In this repo, the known-good combination is `COMPOSE_BAKE=false` with `DOCKER_BUILDKIT=1`, because the classic builder does not support `additional_contexts` and the Bake path is currently unreliable in this project environment.
 
 `mock-stack`, `adapter-node`, and `zenoh-cli` also consume the repository root as a named BuildKit context so they can copy the workspace files they need into the image during build time.
 
 ## Build
 
 ```sh
-docker compose build           # all images
-docker compose build zenohd    # single image
+COMPOSE_BAKE=false docker compose build           # all images
+COMPOSE_BAKE=false docker compose build zenohd    # single image
 ```
 
 Cold `zenohd` builds are slow because Cargo downloads the full `eclipse-zenoh/zenoh-ts` dependency tree and compiles in release mode. Subsequent builds reuse the BuildKit layer cache.

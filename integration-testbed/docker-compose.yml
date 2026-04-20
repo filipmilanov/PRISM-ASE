@@ -9,6 +9,7 @@ services:
     image: integration-testbed-ros2-base
     build:
       context: ./docker/ros2-base
+      network: host
     command: ["true"]
     restart: "no"
 
@@ -16,6 +17,7 @@ services:
     image: integration-testbed-zenohd
     build:
       context: ./docker/zenohd
+      network: host
     volumes:
       - ./zenoh/zenohd-config.json5:/etc/zenoh/zenohd-config.json5:ro
       - ./zenoh/acl.json5:/etc/zenoh/acl.json5:ro
@@ -37,6 +39,7 @@ services:
     image: integration-testbed-mock-stack
     build:
       context: ./docker/mock-stack
+      network: host
       additional_contexts:
         ros2-base: "service:ros2-base"
         testbed: .
@@ -59,6 +62,7 @@ services:
     image: integration-testbed-adapter-node
     build:
       context: ./docker/adapter-node
+      network: host
       additional_contexts:
         ros2-base: "service:ros2-base"
         testbed: .
@@ -90,6 +94,7 @@ services:
     image: integration-testbed-zenoh-cli
     build:
       context: ./docker/zenoh-cli
+      network: host
       additional_contexts:
         testbed: .
     depends_on:
@@ -109,6 +114,7 @@ services:
     build:
       context: .
       dockerfile: ./viz-web/Dockerfile
+      network: host
     depends_on:
       zenohd:
         condition: service_healthy

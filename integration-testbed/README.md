@@ -53,6 +53,8 @@ For local browser access, the stack publishes:
 - `http://localhost:8080` for `viz-web`
 - `ws://127.0.0.1:10000` for the Zenoh WebSocket endpoint
 
+![viz-web browser UI](viz-web.png)
+
 ## Current Scope
 
 - custom Docker images for `ros2-base`, `mock-stack`, `adapter-node`, `zenohd`, and `viz-web`

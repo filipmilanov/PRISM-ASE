@@ -101,3 +101,19 @@ services:
       PRISM_API_KEY: "${PRISM_API_KEY:-}"
       ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-42}"
     command: ["tail", "-f", "/dev/null"]
+
+  viz-web:
+    image: integration-testbed-viz-web
+    build:
+      context: .
+      dockerfile: ./viz-web/Dockerfile
+    depends_on:
+      zenohd:
+        condition: service_healthy
+      mock-stack:
+        condition: service_started
+    networks: [prism_net]
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      PORT: "8080"

@@ -28,6 +28,7 @@ First `docker compose build` is slow because the `zenohd` image compiles `zenoh-
 - ROS 2 workspace packages `prism_msgs`, `prism_mock_stack`, and `prism_adapter_node`, with a synthetic stand-in for `/pure_pursuit_controller` running in `mock-stack`
 - Zenoh router configuration, session configuration, and provisional ACL scaffolding
 - `contracts/protocol.json` with the pinned Zenoh topic/service key expressions and request/reply framing metadata used by the CLI and tests
+- `viz-web/` browser viewer served by Compose; the page connects directly to the Zenoh remote API over WebSocket
 
 ## Components
 
@@ -41,6 +42,7 @@ First `docker compose build` is slow because the `zenohd` image compiles `zenoh-
 | [`ros2_ws/src/prism_mock_stack/`](ros2_ws/src/prism_mock_stack/README.md) | Synthetic ROS 2 publisher and track-driven stand-in for the `/pure_pursuit_controller` backend |
 | [`ros2_ws/src/prism_adapter_node/`](ros2_ws/src/prism_adapter_node/README.md) | Adapter-facing ROS 2 parameter services with descriptor-backed request validation |
 | [`ros2_ws/src/prism_msgs/`](ros2_ws/src/prism_msgs/README.md) | Local ROS 2 message contracts for the testbed |
+| [`viz-web/`](viz-web/README.md) | Browser viewer served by Compose, with in-browser Zenoh subscriptions and D3 rendering |
 
 ## Troubleshooting
 

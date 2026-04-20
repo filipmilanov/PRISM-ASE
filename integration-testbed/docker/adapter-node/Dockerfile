@@ -14,4 +14,4 @@ ENV AMENT_PREFIX_PATH=/opt/prism/ros2_ws/install/prism_adapter_node:/opt/prism/r
     PATH=/opt/ros/kilted/bin:$PATH \
     PYTHONPATH=/opt/prism/ros2_ws/install/prism_adapter_node/lib/python3.12/site-packages:/opt/prism/ros2_ws/install/prism_msgs/lib/python3.12/site-packages:/opt/ros/kilted/lib/python3.12/site-packages
 
-CMD ["bash", "-lc", "source /opt/prism/ros2_ws/install/setup.bash && ros2 run prism_adapter_node adapter_node"]
+CMD ["bash", "-lc", "source /opt/prism/ros2_ws/install/setup.bash && exec ros2 run prism_adapter_node adapter_node"]

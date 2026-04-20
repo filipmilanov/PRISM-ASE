@@ -206,6 +206,29 @@ wait_for_service() {
   exit 1
 }
 
+service_wait_mode() {
+  local service="$1"
+  local preferred_mode="$2"
+  local container_id
+
+  container_id="$(compose_cmd ps -q "${service}")"
+  if [[ -z "${container_id}" ]]; then
+    echo "${preferred_mode}"
+    return
+  fi
+
+  if [[ "${preferred_mode}" == "healthy" ]]; then
+    local healthcheck_state
+    healthcheck_state="$(docker inspect -f '{{if .Config.Healthcheck}}present{{else}}missing{{end}}' "${container_id}")"
+    if [[ "${healthcheck_state}" == "missing" ]]; then
+      echo "running"
+      return
+    fi
+  fi
+
+  echo "${preferred_mode}"
+}
+
 assert_network_gone_or_unused() {
   local network_name="$1"
 
@@ -296,20 +319,20 @@ start_stack() {
   compose_cmd up -d "${services[@]}"
 
   echo "[run_stack] Waiting for services to become ready..."
-  wait_for_service zenohd healthy 180
+  wait_for_service zenohd "$(service_wait_mode zenohd healthy)" 180
   wait_for_service mock-stack running 180
-  wait_for_service adapter-node healthy 180
+  wait_for_service adapter-node "$(service_wait_mode adapter-node healthy)" 180
 
   case "${TARGET}" in
     browser)
-      wait_for_service viz-web healthy 180
+      wait_for_service viz-web "$(service_wait_mode viz-web healthy)" 180
       ;;
     testbed)
       wait_for_service zenoh-cli running 180
       ;;
     all)
       wait_for_service zenoh-cli running 180
-      wait_for_service viz-web healthy 180
+      wait_for_service viz-web "$(service_wait_mode viz-web healthy)" 180
       ;;
   esac
 }

@@ -1,4 +1,4 @@
-# Phase 0 Compatibility Spike — Decision Record
+# Initial Compatibility Spike — Decision Record
 
 **Date:** 2026-04-19
 **Status:** FAILED (reachability) → architecture revised
@@ -60,7 +60,7 @@ application boundary.
 
 ---
 
-## Deferred to Phase 2 Compatibility Sub-Gate
+## Deferred Follow-Up Work
 
 The following remain unpinned and will be recorded in
 `docs/zenoh-protocol-pins.md` once the custom image boots:
@@ -73,9 +73,9 @@ The following remain unpinned and will be recorded in
 
 ---
 
-## Impact on Phase 1 Scaffolding
+## Impact on Existing Scaffolding
 
-Phase 1 artifacts (base image, `mock-stack`, `adapter-node`, compose skeleton,
+Existing artifacts (base image, `mock-stack`, `adapter-node`, compose skeleton,
 `.env.example`) remain valid. The `zenohd` service definition and the
-`zenoh-cli` base image must be updated per the revised architecture before
-Phase 2 starts.
+`zenoh-cli` base image had to be updated to match the revised architecture
+before the later protocol-pinning and integration work continued.

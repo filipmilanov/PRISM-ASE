@@ -60,7 +60,7 @@ See [zenoh-protocol-probe/README.md](./zenoh-protocol-probe/README.md).
 
 ## SROS2 Compatibility Gate
 
-`sros2_compatibility_gate.sh` exercises the Phase 6 secured-path gate:
+`sros2_compatibility_gate.sh` exercises the secured-path compatibility check:
 
 - regenerates the keystore from the committed policy
 - starts the secured compose stack

@@ -4,7 +4,7 @@ Date: 2026-04-19
 
 ## Result
 
-The Phase 6 compatibility gate passed on the pinned integration-testbed stack.
+The secured compatibility check passed on the pinned integration-testbed stack.
 
 ## Verified Behavior
 

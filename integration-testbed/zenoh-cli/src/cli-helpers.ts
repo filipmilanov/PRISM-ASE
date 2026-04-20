@@ -156,7 +156,11 @@ export function schemaNameForTopic(
   if (!key) {
     return null;
   }
-  return contract.interfaces.topics[key] ?? null;
+  const interfaceName = contract.interfaces.topics[key];
+  if (!interfaceName) {
+    return null;
+  }
+  return schemaRegistryNameForInterface(interfaceName);
 }
 
 export function zenohKeyExprForTopic(
@@ -168,4 +172,12 @@ export function zenohKeyExprForTopic(
     return null;
   }
   return contract.zenoh.topics[key] ?? null;
+}
+
+function schemaRegistryNameForInterface(interfaceName: string): string {
+  const parts = interfaceName.split("/");
+  if (parts.length === 3 && (parts[1] === "msg" || parts[1] === "srv")) {
+    return `${parts[0]}/${parts[2]}`;
+  }
+  return interfaceName;
 }

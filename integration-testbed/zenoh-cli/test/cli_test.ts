@@ -163,9 +163,9 @@ Deno.test("parseLivelinessToken decodes current rmw_zenoh token layout", () => {
 });
 
 Deno.test("schemaNameForTopic resolves schemas from the generated contract", () => {
-  assertEquals(schemaNameForTopic(CONTRACT, "/cones"), "prism_msgs/msg/ConeArray");
-  assertEquals(schemaNameForTopic(CONTRACT, "/carstate"), "prism_msgs/msg/CarState");
-  assertEquals(schemaNameForTopic(CONTRACT, "/paths/global_path"), "nav_msgs/msg/Path");
+  assertEquals(schemaNameForTopic(CONTRACT, "/cones"), "prism_msgs/ConeArray");
+  assertEquals(schemaNameForTopic(CONTRACT, "/carstate"), "prism_msgs/CarState");
+  assertEquals(schemaNameForTopic(CONTRACT, "/paths/global_path"), "nav_msgs/Path");
   assertEquals(schemaNameForTopic(CONTRACT, "/missing"), null);
 });
 

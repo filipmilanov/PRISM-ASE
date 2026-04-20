@@ -16,7 +16,7 @@
   },
   "tasks": {
     "build": "deno run -A scripts/build.ts",
-    "check": "deno check src/main.ts src/live-stream.ts serve.ts tests/live-stream_integration_test.ts tests/live-stream_test.ts",
+    "check": "deno check src/main.ts src/live-stream.ts serve.ts tests/live-stream_integration_test.ts tests/normalize_test.ts tests/zenoh-url_test.ts",
     "test": "deno test -A"
   },
   "fmt": {

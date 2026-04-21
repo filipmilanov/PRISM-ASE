@@ -41,6 +41,19 @@ Useful invocations:
 
 `run_viz_web.sh` remains as a thin compatibility wrapper around `./run_stack.sh --target browser`.
 
+## Current Scope
+
+![C2 container topology](docs/diagrams/c2_containers.svg)
+
+The diagram shows the tested Topology B path across `mock-stack`, `adapter-node`, custom `zenohd`, `viz-web`, the browser session, and `zenoh-cli`.
+
+- custom Docker images for `ros2-base`, `mock-stack`, `adapter-node`, `zenohd`, and `viz-web`
+- Compose wiring for `zenohd`, `mock-stack`, `adapter-node`, and `viz-web`
+- ROS 2 workspace packages `prism_msgs`, `prism_mock_stack`, and `prism_adapter_node`, with a synthetic stand-in for `/pure_pursuit_controller` running in `mock-stack`
+- Zenoh router configuration, session configuration, and provisional ACL scaffolding
+- `contracts/protocol.json` with the pinned Zenoh topic/service key expressions and request/reply framing metadata used by the CLI and tests
+- `viz-web/` browser viewer served by Compose; the page connects directly to the Zenoh remote API over WebSocket and can call adapter services from the browser
+
 ## Local Browser Runner
 
 For the browser-based Zenoh validation path, use [`run_stack.sh`](run_stack.sh):
@@ -74,15 +87,6 @@ For local browser access, the stack publishes:
 - `ws://127.0.0.1:10000` for the Zenoh WebSocket endpoint
 
 ![viz-web browser UI](viz-web.png)
-
-## Current Scope
-
-- custom Docker images for `ros2-base`, `mock-stack`, `adapter-node`, `zenohd`, and `viz-web`
-- Compose wiring for `zenohd`, `mock-stack`, `adapter-node`, and `viz-web`
-- ROS 2 workspace packages `prism_msgs`, `prism_mock_stack`, and `prism_adapter_node`, with a synthetic stand-in for `/pure_pursuit_controller` running in `mock-stack`
-- Zenoh router configuration, session configuration, and provisional ACL scaffolding
-- `contracts/protocol.json` with the pinned Zenoh topic/service key expressions and request/reply framing metadata used by the CLI and tests
-- `viz-web/` browser viewer served by Compose; the page connects directly to the Zenoh remote API over WebSocket and can call adapter services from the browser
 
 ## Components
 

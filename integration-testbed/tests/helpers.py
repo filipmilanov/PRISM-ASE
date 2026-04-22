@@ -30,7 +30,8 @@ def compose_base_cmd(enable_sros2: bool | None) -> list[str]:
 
 def env_for_subprocess() -> dict[str, str]:
     env = os.environ.copy()
-    env.setdefault("COMPOSE_BAKE", "true")
+    env.setdefault("COMPOSE_BAKE", "false")
+    env.setdefault("DOCKER_BUILDKIT", "1")
     return env
 
 

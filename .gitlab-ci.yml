@@ -160,6 +160,16 @@ validate:frontend-lint:
     - npm run lint
     - echo "Checking code formatting"
     - npm run format
+    - echo "Auto-fixing formatting issues"
+    - npm run format:write
+    - echo "Verifying no formatting changes needed"
+    - |
+      if [ -n "$(git status --porcelain)" ]; then
+        echo "ERROR: Code formatting issues detected. Run 'npm run format:write' locally."
+        git diff
+        exit 1
+      fi
+    - echo "All formatting checks passed"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "master"'

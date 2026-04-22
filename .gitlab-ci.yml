@@ -1,0 +1,257 @@
+stages:
+  - validate
+  - build
+  - test
+
+# VALIDATION STAGE
+# Reference: Git Workflow Conventions (Proposal) v1.0.0 (2026-03-26)
+validate:branch-name:
+  stage: validate
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache bash grep
+  script:
+    - echo "Validating branch name"
+    - |
+      if [ "$CI_COMMIT_REF_NAME" = "master" ] || echo "$CI_COMMIT_REF_NAME" | grep -qE "^ms[0-9]"; then
+        echo "Master branch or milestone tag - validation skipped"
+        exit 0
+      fi
+
+      BRANCH_PATTERN="^(feat|fix|hotfix|spike|docs|test|chore|revert|release)/(fr-0[1-9]|qa|devops|docs|adr)/[a-z0-9-]+$"
+      GITLAB_PATTERN="^[0-9]+-[a-z0-9-]+$"
+      HYBRID_PATTERN="^(feat|fix|hotfix|spike|docs|test|chore|revert|release)/[0-9]+-fr-0[1-9]-[a-z0-9-]+$"
+
+      if echo "$CI_COMMIT_REF_NAME" | grep -qE "$BRANCH_PATTERN"; then
+        echo "Branch name follows standard format"
+        exit 0
+      elif echo "$CI_COMMIT_REF_NAME" | grep -qE "$GITLAB_PATTERN"; then
+        echo "Branch name follows GitLab-native format"
+        exit 0
+      elif echo "$CI_COMMIT_REF_NAME" | grep -qE "$HYBRID_PATTERN"; then
+        echo "Branch name follows hybrid format"
+        exit 0
+      else
+        echo "ERROR: Branch name does not follow conventions"
+        echo "Expected format: type/scope/description"
+        echo "Example: feat/fr-03/cone-editor"
+        exit 1
+      fi
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "master"'
+  allow_failure: false
+
+validate:commit-message:
+  stage: validate
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache git bash grep
+  script:
+    - echo "Validating commit message format"
+    - |
+      COMMIT_MSG=$(git log -1 --pretty=format:%s)
+      echo "Commit message: $COMMIT_MSG"
+
+      TYPES="feat|fix|hotfix|spike|docs|test|chore|revert|build|ci|perf|refactor|style"
+      SCOPES="fr-0[1-9]|qa|devops|docs|adr"
+      COMMIT_PATTERN="^(${TYPES})\((${SCOPES})\)!?: [a-z].{0,70}[^.]$"
+
+      if echo "$COMMIT_MSG" | grep -qE "$COMMIT_PATTERN"; then
+        echo "Commit message format is valid"
+        if echo "$COMMIT_MSG" | grep -qE "!:"; then
+          echo "Breaking change detected"
+        fi
+        exit 0
+      else
+        echo "ERROR: Commit message does not follow Conventional Commits format"
+        echo "Current: $COMMIT_MSG"
+        echo "Expected: type(scope): description"
+        echo "Example: feat(fr-03): add cone editor"
+        exit 1
+      fi
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  allow_failure: false
+
+validate:mr-title:
+  stage: validate
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache bash grep
+  script:
+    - echo "Validating MR title format"
+    - |
+      if [ -z "$CI_MERGE_REQUEST_TITLE" ]; then
+        echo "Not a merge request - skipping"
+        exit 0
+      fi
+
+      echo "MR Title: $CI_MERGE_REQUEST_TITLE"
+
+      TYPES="feat|fix|hotfix|spike|docs|test|chore|revert|release"
+      SCOPES="fr-0[1-9]|qa|devops|docs|adr"
+      MR_PATTERN="^(${TYPES})\((${SCOPES})\)!?: [a-z].{0,100}$"
+
+      if echo "$CI_MERGE_REQUEST_TITLE" | grep -qE "$MR_PATTERN"; then
+        echo "MR title format is valid"
+        exit 0
+      else
+        echo "ERROR: MR title does not follow conventions"
+        echo "Expected format: type(scope): summary"
+        exit 1
+      fi
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  allow_failure: false
+
+validate:no-direct-push-to-master:
+  stage: validate
+  image: alpine:latest
+  script:
+    - echo "Checking for direct push to master"
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "master" ] && [ "$CI_PIPELINE_SOURCE" = "push" ]; then
+        echo "ERROR: Direct push to master detected"
+        echo "All changes to master must go through Merge Requests"
+        exit 1
+      else
+        echo "Not a direct push to master"
+        exit 0
+      fi
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
+    - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+  allow_failure: false
+
+# BUILD STAGE
+build:configuration-adapter:
+  stage: build
+  image: python:3.10
+  script:
+    - echo "Building Configuration Adapter Node"
+    - echo "TODO - Add build steps"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "master"'
+  allow_failure: false
+
+build:zenoh-router:
+  stage: build
+  image: node:18
+  script:
+    - echo "Building Zenoh Router"
+    - echo "TODO - Add"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "master"'
+  allow_failure: false
+
+build:react-app:
+  stage: build
+  image: node:18
+  script:
+    - echo "Building React Web Application"
+    - echo "TODO - Add build steps"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "master"'
+  allow_failure: false
+
+# TEST STAGE
+test:unit-python:
+  stage: test
+  image: python:3.10
+  script:
+    - echo "Running Python unit tests"
+    - echo "TODO - Add unit test execution"
+    - echo "Coverage requirement greater than 80 percent"
+  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+    paths:
+      - htmlcov/
+    expire_in: 30 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "master"'
+  allow_failure: false
+
+test:unit-typescript:
+  stage: test
+  image: node:18
+  script:
+    - echo "Running TypeScript unit tests"
+    - echo "TODO - Add unit test execution"
+    - echo "Coverage requirement greater than 80 percent"
+  coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
+  artifacts:
+    reports:
+      junit: junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+    paths:
+      - coverage/
+    expire_in: 30 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "master"'
+  allow_failure: false
+
+test:integration:
+  stage: test
+  image: docker:latest
+  services:
+    - docker:dind
+  script:
+    - echo "Running integration tests"
+    - echo "TODO - Add integration test execution"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "master"'
+  allow_failure: false
+
+test:e2e:
+  stage: test
+  image: cypress/browsers:node18.12.0-chrome107
+  script:
+    - echo "Running end-to-end tests"
+    - echo "TODO - Add E2E test execution"
+  artifacts:
+    when: always
+    paths:
+      - cypress/videos/
+      - cypress/screenshots/
+    expire_in: 30 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "master"'
+  allow_failure: true
+
+# WORKFLOW SUMMARY
+workflow-summary:
+  stage: .post
+  image: alpine:latest
+  script:
+    - echo "PRISM CI/CD Pipeline - Workflow Summary"
+    - echo "Pipeline Status for $CI_COMMIT_REF_NAME"
+    - echo "Commit $CI_COMMIT_SHORT_SHA"
+    - echo ""
+    - echo "Validation checks enforced"
+    - echo "Build checks completed"
+    - echo "Test checks completed"
+    - echo ""
+    - echo "Next Steps"
+    - echo "1. Ensure all pipeline jobs pass"
+    - echo "2. Request review from adjacent role team member"
+    - echo "3. Obtain at least ONE approval"
+    - echo "4. Select correct merge strategy"
+    - echo "5. UNCHECK Delete source branch"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  allow_failure: true

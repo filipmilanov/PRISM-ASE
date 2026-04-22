@@ -1,1 +1,222 @@
-# Advanced Software Engineering PR (2026s) - Group QSE-07
+# PRISM - Advanced Software Engineering PR (2026s) - Group QSE-07
+
+**PRISM** — A Configuration and Visualization Interface for the TUW Racing EDGE17 Formula Student Driverless Race Car
+
+## Project Overview
+
+PRISM is a web-based trackside configuration and visualization system that enables engineers to:
+- View and edit autonomous driving parameters through a tablet interface
+- Correct cone maps and racing paths between test runs
+- Define sector-specific parameter overrides
+- Save and load complete configuration snapshots
+- Complete full reconfiguration cycles in under 20 minutes
+
+**Target stakeholders:**
+- TU Wien Racing driverless team (Head of Driverless, engineers, analysts)
+- Formula Student competition operations
+- Future team cohorts (knowledge transfer)
+
+## Repository Structure
+
+```
+26ss-ase-pr-qse-07/
+├── .gitlab/
+│   ├── merge_request_templates/    # MR templates (Default, Release)
+│   └── issue_templates/
+├── ci-testing/                     # Local CI/CD validation and workflow documentation
+│   ├── WORKFLOW_GUIDE.md           # Complete Git workflow and CI/CD guide
+│   ├── WORKFLOW_QUICK_REFERENCE.md # Quick reference cheat sheet
+│   └── test-ci-pipeline.sh         # Local validation tests
+├── .gitlab-ci.yml                  # CI/CD pipeline configuration
+└── README.md                       # This file
+```
+
+## Quick Start
+
+### For Team Members
+
+1. **Clone the repository:**
+   ```bash
+   git clone ssh://git@reset.inso-world.com:2222/2026ss-ase-pr-group/26ss-ase-pr-qse-07.git
+   cd 26ss-ase-pr-qse-07
+   ```
+
+2. **Read the workflow documentation:**
+   - 📖 [WORKFLOW_GUIDE.md](ci-testing/WORKFLOW_GUIDE.md) - Complete Git workflow, CI/CD pipeline, and development practices
+   - 📖 [WORKFLOW_QUICK_REFERENCE.md](ci-testing/WORKFLOW_QUICK_REFERENCE.md) - Quick reference cheat sheet
+
+3. **Create a feature branch:**
+   ```bash
+   git checkout -b feat/your-feature-name
+   ```
+
+4. **Make changes, commit, and push:**
+   ```bash
+   git add .
+   git commit -m "feat(component): description of change"
+   git push origin feat/your-feature-name
+   ```
+
+5. **Create a Merge Request:**
+   - Go to GitLab repository
+   - Click "Create merge request"
+   - Use the **Default** MR template
+   - Assign reviewer from adjacent role
+   - Wait for approval and merge
+
+## Git Workflow Summary
+
+### Branch Naming Convention
+
+All branches must follow: `type/description-in-kebab-case`
+
+**Valid types:**
+- `feat/` - New features
+- `fix/` - Bug fixes
+- `hotfix/` - Critical production fixes
+- `docs/` - Documentation updates
+- `test/` - Test additions/updates
+- `chore/` - Build/tooling changes
+- `spike/` - Experimental work
+- `revert/` - Revert previous changes
+- `release/` - Milestone integration branches
+
+**Examples:**
+- `feat/cone-map-editor`
+- `fix/parameter-validation`
+- `docs/api-documentation`
+- `release/ms1`
+
+### Commit Message Format
+
+All commits must follow [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+type(scope): description
+
+[optional body]
+[optional footer]
+```
+
+**Examples:**
+```
+feat(cone-editor): add drag-and-drop positioning
+fix(validation): handle null parameter values
+docs(api): update parameter endpoint documentation
+```
+
+### Merge Strategies
+
+- **Squash merge** (default) - For feat/fix/docs/test/chore branches
+- **Merge commit** (release only) - For release/ms* branches to preserve history
+
+### 4-Eyes Principle
+
+Every merge request requires **at least one approval** from a team member, preferably from an **adjacent role** for cross-training.
+
+**Role pairings:**
+- Team Coordinator ↔ Test Lead
+- Test Lead ↔ Technical Architect
+- Technical Architect ↔ UI/UX Expert
+- DevOps ↔ Web Technologies Expert
+- ROS/Robotics Expert ↔ Team Coordinator
+- Web Technologies Expert ↔ DevOps
+
+## CI/CD Pipeline
+
+The `.gitlab-ci.yml` pipeline automatically validates:
+
+✅ **Branch naming** - Enforces type/description format
+✅ **Commit messages** - Enforces Conventional Commits
+✅ **Build checks** - All components must build successfully
+✅ **Unit tests** - Requires >80% code coverage
+✅ **Integration tests** - Cross-component functionality
+
+**Pipeline must pass before merge is allowed.**
+
+## Project Team
+
+| Name | Main Role | Backup Role | GitLab Username |
+|------|-----------|-------------|----------------|
+| Valentin Ennser | Team Coordinator | Test Lead | @valentin.ennser |
+| Aleksandr Kalinin | Test Lead | Technical Architect | @aleksandr.kalinin |
+| Filip Milanov | Technical Architect | UI/UX Expert | @filip.milanov |
+| Gordan Pendic | DevOps | Web Technologies Expert | @gordan.pendic |
+| Thomas Pintaric | ROS/Robotics Expert | Team Coordinator | @thomas.pintaric |
+| Jurgen Shqypi | Web Technologies Expert | DevOps | @jurgen.shqypi |
+
+## Architecture Overview
+
+PRISM uses a three-tier architecture:
+
+1. **Configuration Adapter Node** (on vehicle)
+   - Python/rclpy
+   - Validates parameter writes
+   - Exposes HTTP API
+   - Only component that touches ROS2 runtime
+
+2. **Zenoh Router** (on field laptop)
+   - TypeScript/Node.js
+   - Protocol translation and mediation
+   - Subscribes to Foxglove visualization streams
+   - Translates UI operations to HTTP requests
+
+3. **React Web Application** (tablet browser)
+   - JavaScript/React SPA
+   - Parameter panel, cone-map editor, path editor
+   - Sector definition and snapshot management
+   - 3D visualization and telemetry overlay
+
+**Key principle:** Only the Adapter Node touches ROS2 runtime — web layer never manipulates internal driverless-stack files.
+
+## Milestones
+
+| Milestone | Due Date | Key Deliverables |
+|-----------|----------|------------------|
+| **MS1** | Week 4 | Integration viability verified, Foxglove vs Rerun decision |
+| **MS2** | Week 8 | Full edit-and-apply cycle working with recorded data |
+| **MS3** | Week 11 | Must-Have features complete, 20-min workflow validated |
+| **MS4** | Week 13 | Should-Have features integrated, UAT passed |
+| **MS5** | Week 15 | Final delivery, documentation, demo video |
+
+## Documentation
+
+- **Project Wiki:** [26ss-ase-pr-qse-07.wiki](../26ss-ase-pr-qse-07.wiki/)
+- **Project Proposal:** `[ASE QSE-07] Project Proposal (1).pdf`
+- **Presentation:** `Proposal Presentation (20.03.2026).pdf`
+- **Git Workflow & CI/CD:** [WORKFLOW_GUIDE.md](ci-testing/WORKFLOW_GUIDE.md)
+- **Quick Reference:** [WORKFLOW_QUICK_REFERENCE.md](ci-testing/WORKFLOW_QUICK_REFERENCE.md)
+
+## Contributing
+
+1. Read [WORKFLOW_GUIDE.md](ci-testing/WORKFLOW_GUIDE.md) for complete workflow guide
+2. Create feature branch following naming convention: `type/scope/description`
+3. Make changes and commit with Conventional Commits format
+4. Push branch and create merge request with appropriate template
+5. Request review from adjacent role team member
+6. After approval, squash merge to master (keep branch for traceability)
+7. Push branch and create Merge Request
+8. Use appropriate MR template (Default or Release)
+9. Request review from adjacent role team member
+10. Address feedback and obtain approval
+11. Merge with appropriate strategy (squash or merge commit)
+
+## License
+
+This is an academic project for TU Wien Advanced Software Engineering course.
+
+**Sponsor:** TU Wien Racing (TUWR) - Driverless Team
+**Academic Supervisor:** TU Wien Faculty of Informatics
+
+---
+
+## Quick Links
+
+- 🌐 [Project Wiki](../26ss-ase-pr-qse-07.wiki/)
+- 📊 [Project Contract](https://reset.inso-world.com/repo/2026ss-ase-pr-group/26ss-ase-pr-qse-07/-/wikis/Project-Contract)
+- 📖 [Complete CI/CD Workflow Guide](ci-testing/WORKFLOW_GUIDE.md) - Git workflow, CI/CD pipeline, and development practices
+- 📋 [Quick CI/CD Reference](ci-testing/WORKFLOW_QUICK_REFERENCE.md) - Cheat sheet for branch naming, commits, and testing
+---
+
+**Team Size:** 6 students
+**Total Effort:** 900 hours

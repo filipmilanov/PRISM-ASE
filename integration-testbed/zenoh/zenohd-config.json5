@@ -1,0 +1,69 @@
+{
+  mode: "router",
+  listen: {
+    endpoints: ["tcp/0.0.0.0:7447"],
+  },
+  scouting: {
+    multicast: {
+      enabled: false,
+    },
+  },
+  plugins: {
+    remote_api: {
+      websocket_port: "0.0.0.0:10000",
+      // secure_websocket: { certificate_path: "", private_key_path: "" },
+    },
+  },
+  // Mirrors zenoh/acl.json5. That file is the authoritative source; it is
+  // inlined here because zenoh-bridge-remote-api takes a single --config.
+  // Service request/reply key-expressions are pinned in
+  // docs/zenoh-protocol-pins.md. The current allowlist keeps the broader
+  // */prism/** namespace and leaves enforcement off in this testbed.
+  access_control: {
+    enabled: false,
+    default_permission: "deny",
+    rules: [
+      {
+        id: "prism-read",
+        permission: "allow",
+        flows: ["ingress", "egress"],
+        messages: [
+          "put",
+          "delete",
+          "declare_subscriber",
+          "query",
+          "reply",
+        ],
+        key_exprs: [
+          "*/cones",
+          "*/carstate",
+          "*/paths/global_path",
+        ],
+      },
+      {
+        id: "prism-write",
+        permission: "allow",
+        flows: ["ingress", "egress"],
+        messages: [
+          "put",
+          "delete",
+          "query",
+          "declare_queryable",
+          "reply",
+        ],
+        key_exprs: [
+          "*/prism/**",
+        ],
+      },
+    ],
+    subjects: [
+      { id: "any" },
+    ],
+    policies: [
+      {
+        rules: ["prism-read", "prism-write"],
+        subjects: ["any"],
+      },
+    ],
+  },
+}

@@ -1,0 +1,16 @@
+services:
+  mock-stack:
+    volumes:
+      - ./sros2/keystore:/sros2/keystore:ro
+    environment:
+      ROS_SECURITY_ENABLE: "true"
+      ROS_SECURITY_STRATEGY: Enforce
+      ROS_SECURITY_KEYSTORE: /sros2/keystore
+
+  adapter-node:
+    volumes:
+      - ./sros2/keystore:/sros2/keystore:ro
+    environment:
+      ROS_SECURITY_ENABLE: "true"
+      ROS_SECURITY_STRATEGY: Enforce
+      ROS_SECURITY_KEYSTORE: /sros2/keystore

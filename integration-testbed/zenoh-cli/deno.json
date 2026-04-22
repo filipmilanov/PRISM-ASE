@@ -1,0 +1,36 @@
+{
+  "name": "zenoh-cli",
+  "version": "0.1.0",
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitAny": true,
+    "noUncheckedIndexedAccess": true
+  },
+  "imports": {
+    "@eclipse-zenoh/zenoh-ts": "npm:@eclipse-zenoh/zenoh-ts@1.9.0",
+    "@foxglove/rosmsg": "npm:@foxglove/rosmsg@4.2.0",
+    "@foxglove/rosmsg2-serialization": "npm:@foxglove/rosmsg2-serialization@2.0.3",
+    "@foxglove/rosmsg-msgs-common": "npm:@foxglove/rosmsg-msgs-common@3.0.0",
+    "commander": "npm:commander@12.1.0",
+    "typed-duration": "npm:typed-duration@2.0.0"
+  },
+  "tasks": {
+    "collect-schemas": "deno run --allow-read --allow-write scripts/collect-schemas.ts",
+    "check": "deno check src/cli.ts",
+    "test": "deno test -A",
+    "build": "deno task collect-schemas && deno task check && deno task test && deno compile -A --output dist/zenoh-cli src/cli.ts",
+    "start": "deno run -A src/cli.ts"
+  },
+  "fmt": {
+    "lineWidth": 100,
+    "indentWidth": 2,
+    "semiColons": true,
+    "singleQuote": false
+  },
+  "lint": {
+    "rules": {
+      "tags": ["recommended"]
+    }
+  },
+  "exclude": ["dist/", "src/generated/"]
+}

@@ -7,9 +7,12 @@ WORKDIR /opt/prism
 COPY viz-web /opt/prism/viz-web
 COPY zenoh-cli /opt/prism/zenoh-cli
 COPY contracts /opt/prism/contracts
+COPY ros2_ws/src/prism_msgs /opt/prism/ros2_ws/src/prism_msgs
+
+WORKDIR /opt/prism/zenoh-cli
+RUN deno task collect-schemas
 
 WORKDIR /opt/prism/viz-web
-
 RUN deno task check
 RUN deno task test
 RUN deno task build

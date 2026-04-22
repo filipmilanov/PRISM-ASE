@@ -1,0 +1,60 @@
+{
+  "auth_token_field": "auth_token",
+  "interfaces": {
+    "topics": {
+      "cones": "prism_msgs/msg/ConeArray",
+      "carstate": "prism_msgs/msg/CarState",
+      "global_path": "nav_msgs/msg/Path"
+    },
+    "services": {
+      "get_parameters": "prism_msgs/srv/GetParameters",
+      "set_parameters": "prism_msgs/srv/SetParameters",
+      "describe_parameters": "prism_msgs/srv/DescribeParameters"
+    }
+  },
+  "services": {
+    "get_parameters": "/prism/adapter/get_parameters",
+    "set_parameters": "/prism/adapter/set_parameters",
+    "describe_parameters": "/prism/adapter/describe_parameters"
+  },
+  "topics": {
+    "cones": "/cones",
+    "carstate": "/carstate",
+    "global_path": "/paths/global_path"
+  },
+  "cone_enums": {
+    "color": {
+      "UNKNOWN": 0,
+      "YELLOW": 1,
+      "BLUE": 2,
+      "ORANGE_SMALL": 3,
+      "ORANGE_BIG": 4
+    },
+    "source": {
+      "SENSOR": 0,
+      "MANUAL": 1,
+      "SYNTHETIC": 2
+    }
+  },
+  "zenoh": {
+    "topics": {
+      "cones": "42/cones/prism_msgs::msg::dds_::ConeArray_/RIHS01_25959da822d74a91a7d4c8ad8178b599e2d0da93935893e14b184b1d26478537",
+      "carstate": "42/carstate/prism_msgs::msg::dds_::CarState_/RIHS01_e83bcebc471377f5142d5d764ad455a0cf12e2e90a13b6fcd19d47bc13299281",
+      "global_path": "42/paths/global_path/nav_msgs::msg::dds_::Path_/RIHS01_1957a5bb3cee5da65c4e52e52b65a93df227efce4c20f8458b36e73066ca334b"
+    },
+    "services": {
+      "get_parameters": "42/prism/adapter/get_parameters/prism_msgs::srv::dds_::GetParameters_/RIHS01_76f7c440a0777c43bb2338c4064215877e85fe0fccfe79f5bca1bc9ff0157f85",
+      "set_parameters": "42/prism/adapter/set_parameters/prism_msgs::srv::dds_::SetParameters_/RIHS01_1b223c4b658ab2a59b25529fdf770caf4492761eb6fd92c1645a45dedfa49161",
+      "describe_parameters": "42/prism/adapter/describe_parameters/prism_msgs::srv::dds_::DescribeParameters_/RIHS01_75ecf067effd6bce60eeaa1af126c20e3f6bcdda49a74669e0462692c2c82d60"
+    },
+    "reply_keyexpr_rule": "same_as_service_keyexpr",
+    "request_framing": {
+      "payload": "serialized ROS request body",
+      "attachment": "zenoh ext serialization of sequence_number, source_timestamp, source_gid"
+    },
+    "reply_framing": {
+      "payload": "serialized ROS response body",
+      "attachment": "zenoh ext serialization of sequence_number, source_timestamp, source_gid"
+    }
+  }
+}

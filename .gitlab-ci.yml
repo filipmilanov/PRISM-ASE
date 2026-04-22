@@ -151,7 +151,7 @@ validate:no-direct-push-to-master:
 
 validate:frontend-lint:
   stage: validate
-  image: node:18
+  image: node:20
   before_script:
     - cd frontend
     - npm ci
@@ -203,7 +203,7 @@ build:zenoh-router:
 
 build:react-app:
   stage: build
-  image: node:18
+  image: node:20
   before_script:
     - cd frontend
     - npm ci

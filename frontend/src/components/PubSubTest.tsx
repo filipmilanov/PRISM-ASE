@@ -15,7 +15,8 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
     null,
   )
 
-  const testKeyExpr = '/carstate'
+  // Zenoh key expression with ROS_DOMAIN_ID (42) and wildcard for DDS type suffix
+  const testKeyExpr = '42/carstate/**'
 
   const startSubscription = async () => {
     if (!session) {

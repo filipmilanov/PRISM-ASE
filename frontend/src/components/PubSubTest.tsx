@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
-import { Box, Button, Card, CardContent, Typography, TextField, Alert } from '@mui/material'
+import { Box, Button, Card, CardContent, Typography, Alert } from '@mui/material'
 
 interface PubSubTestProps {
   session: Session | null
@@ -8,7 +8,6 @@ interface PubSubTestProps {
 }
 
 export function PubSubTest({ session, connected }: PubSubTestProps) {
-  const [testMessage, setTestMessage] = useState('')
   const [receivedMessages, setReceivedMessages] = useState<string[]>([])
   const [isSubscribed, setIsSubscribed] = useState(false)
   const [status, setStatus] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(
@@ -17,8 +16,6 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
 
   // Zenoh key expression for subscribing (with wildcard for DDS type suffix)
   const subscribeKeyExpr = '42/carstate/**'
-  // Zenoh key expression for publishing (specific path without wildcard)
-  const publishKeyExpr = '42/test/smoke'
 
   const startSubscription = async () => {
     if (!session) {
@@ -53,32 +50,6 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
     }
   }
 
-  const publishMessage = async () => {
-    if (!session) {
-      setStatus({ type: 'error', text: 'No active session' })
-      return
-    }
-
-    if (!testMessage.trim()) {
-      setStatus({ type: 'error', text: 'Enter a message to publish' })
-      return
-    }
-
-    try {
-      console.info('[pubsub-test] Publishing to', publishKeyExpr, ':', testMessage)
-
-      await session.put(publishKeyExpr, testMessage)
-
-      setStatus({ type: 'success', text: `Published: "${testMessage}"` })
-      setTestMessage('')
-      console.info('[pubsub-test] Publish successful')
-    } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Publish failed'
-      console.error('[pubsub-test] Publish error:', errorMsg)
-      setStatus({ type: 'error', text: errorMsg })
-    }
-  }
-
   const clearMessages = () => {
     setReceivedMessages([])
     setStatus(null)
@@ -97,8 +68,17 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
           Pub-Sub Smoke Test
         </Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-          Subscribe to CarState messages ({subscribeKeyExpr}) or publish test messages (
-          {publishKeyExpr})
+          Subscribe to CarState messages on{' '}
+          <code
+            style={{
+              padding: '2px 6px',
+              backgroundColor: 'rgba(255, 111, 0, 0.1)',
+              borderRadius: '4px',
+              color: '#FF8C00',
+            }}
+          >
+            {subscribeKeyExpr}
+          </code>
         </Typography>
 
         {status && (
@@ -122,25 +102,6 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
             disabled={receivedMessages.length === 0}
           >
             Clear Messages
-          </Button>
-        </Box>
-
-        <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
-          <TextField
-            fullWidth
-            label="Test Message"
-            value={testMessage}
-            onChange={(e) => setTestMessage(e.target.value)}
-            placeholder="Hello Zenoh!"
-            disabled={!connected}
-            onKeyPress={(e) => {
-              if (e.key === 'Enter') {
-                publishMessage()
-              }
-            }}
-          />
-          <Button variant="contained" onClick={publishMessage} disabled={!connected}>
-            Publish
           </Button>
         </Box>
 
@@ -181,9 +142,8 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
         </Box>
 
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 2 }}>
-          💡 Tip: Subscribe to receive CarState messages from the integration testbed. Publish test
-          messages to verify pub-sub works (you won't receive your own test messages since they go
-          to a different topic).
+          💡 Tip: Subscribe to receive CarState messages published by the integration testbed when
+          the mock publisher is running.
         </Typography>
       </CardContent>
     </Card>

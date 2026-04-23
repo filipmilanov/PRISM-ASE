@@ -74,10 +74,6 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
         },
       })
 
-      // Store subscriber for cleanup (in real app, use useEffect cleanup)
-      const globalWindow = window as typeof window & { __testSubscriber?: unknown }
-      globalWindow.__testSubscriber = subscriber
-
       setIsSubscribed(true)
       setStatus({ type: 'success', text: `Subscribed to ${subscribeKeyExpr}` })
       console.info('[pubsub-test] Subscription active')

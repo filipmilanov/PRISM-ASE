@@ -82,27 +82,54 @@ export class ZenohQueryTransport implements ServiceTransport {
   }
 
   async call(keyExpr: string, requestBytes: Uint8Array): Promise<Uint8Array> {
+    const attachment = this.buildAttachment()
+    const seq = new DataView(attachment.buffer).getBigInt64(0, true)
+
+    console.info(
+      `[zenoh-service] → REQUEST to ${keyExpr}`,
+      `\n  Sequence: ${seq}`,
+      `\n  Payload size: ${requestBytes.byteLength} bytes`,
+      `\n  Timeout: ${this.timeoutMs}ms`,
+    )
+
     const receiver = await this.session.get(keyExpr, {
       payload: requestBytes,
-      attachment: this.buildAttachment(),
+      attachment,
       timeout: milliseconds.of(this.timeoutMs),
       target: QueryTarget.ALL_COMPLETE,
     })
+
     if (!receiver) {
+      console.error(`[zenoh-service] ✗ No receiver for ${keyExpr}`)
       throw new ServiceCallError(`session.get returned no receiver for ${keyExpr}`)
     }
+
+    console.info(`[zenoh-service] Waiting for reply from ${keyExpr}...`)
+
     for await (const reply of receiver) {
       const result = reply.result()
       if (result instanceof Sample) {
-        return result.payload().toBytes()
+        const responseBytes = result.payload().toBytes()
+        console.info(
+          `[zenoh-service] ← RESPONSE from ${keyExpr}`,
+          `\n  Payload size: ${responseBytes.byteLength} bytes`,
+          `\n  Round-trip complete`,
+        )
+        return responseBytes
       }
       if (result instanceof ReplyError) {
+        console.error(
+          `[zenoh-service] ✗ ERROR from ${keyExpr}`,
+          `\n  Error: ${result.payload().toString()}`,
+        )
         throw new ServiceCallError(
           `service ${keyExpr} returned error: ${result.payload().toString()}`,
           result.payload().toBytes(),
         )
       }
     }
+
+    console.error(`[zenoh-service] ✗ No reply received from ${keyExpr}`)
     throw new ServiceCallError(`no reply received for ${keyExpr}`)
   }
 }

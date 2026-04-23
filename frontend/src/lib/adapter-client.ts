@@ -112,6 +112,7 @@ export class AdapterClient {
   }
 
   async setVelocity(authToken: string, value: number): Promise<SetParametersResult> {
+    console.info(`[adapter-client] setVelocity(${value}) → ${VELOCITY_PARAMETER}`)
     const response = await this.call<SetParametersRequest, SetParametersResponse>(
       SERVICE_SET_PARAMETERS,
       'prism_msgs/SetParameters_Request',
@@ -141,10 +142,15 @@ export class AdapterClient {
     if (!result) {
       throw new Error('set_parameters returned no result for velocity_desired')
     }
+    console.info(
+      `[adapter-client] setVelocity result:`,
+      `successful=${result.successful}, reason="${result.reason || 'none'}"`,
+    )
     return result
   }
 
   private async getVelocity(authToken: string): Promise<number | null> {
+    console.info(`[adapter-client] getVelocity() → ${VELOCITY_PARAMETER}`)
     const response = await this.call<GetParametersRequest, GetParametersResponse>(
       SERVICE_GET_PARAMETERS,
       'prism_msgs/GetParameters_Request',
@@ -162,12 +168,15 @@ export class AdapterClient {
     if (!parameter || parameter.value.type !== PARAMETER_DOUBLE) {
       return null
     }
-    return parameter.value.double_value ?? null
+    const value = parameter.value.double_value ?? null
+    console.info(`[adapter-client] getVelocity result: ${value} m/s`)
+    return value
   }
 
   private async describeVelocity(
     authToken: string,
   ): Promise<{ minValue: number | null; maxValue: number | null }> {
+    console.info(`[adapter-client] describeVelocity() → ${VELOCITY_PARAMETER}`)
     const response = await this.call<DescribeParametersRequest, DescribeParametersResponse>(
       SERVICE_DESCRIBE_PARAMETERS,
       'prism_msgs/DescribeParameters_Request',
@@ -183,9 +192,12 @@ export class AdapterClient {
     }
     const descriptor = response.descriptors[0]
     const range = descriptor?.floating_point_range?.[0]
+    const minValue = range?.from_value ?? null
+    const maxValue = range?.to_value ?? null
+    console.info(`[adapter-client] describeVelocity result: range [${minValue}, ${maxValue}]`)
     return {
-      minValue: range?.from_value ?? null,
-      maxValue: range?.to_value ?? null,
+      minValue,
+      maxValue,
     }
   }
 

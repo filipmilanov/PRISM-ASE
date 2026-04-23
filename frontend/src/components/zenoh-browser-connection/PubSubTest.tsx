@@ -49,7 +49,7 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
     try {
       console.info('[pubsub-test] Subscribing to', subscribeKeyExpr)
 
-      const subscriber = await session.declareSubscriber(subscribeKeyExpr, {
+      await session.declareSubscriber(subscribeKeyExpr, {
         handler: (sample) => {
           try {
             // Get the CDR payload bytes

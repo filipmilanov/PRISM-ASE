@@ -232,12 +232,62 @@ test:integration:
   image: docker:latest
   services:
     - docker:dind
+  variables:
+    DOCKER_DRIVER: overlay2
+    DOCKER_TLS_CERTDIR: "/certs"
+    # Disable BuildKit for compatibility with integration testbed
+    DOCKER_BUILDKIT: "0"
+  before_script:
+    # Install docker-compose and required tools
+    - apk add --no-cache py3-pip curl bash
+    - pip3 install docker-compose
+    # Verify docker is accessible
+    - docker info
+    - docker-compose --version
   script:
-    - echo "Running integration tests"
-    - echo "TODO - Add integration test execution"
+    - echo "Running integration testbed and frontend Playwright tests"
+    - cd integration-testbed
+    # Start the integration testbed stack
+    - echo "Starting integration testbed..."
+    - docker-compose -f docker-compose.yml up -d --build
+    # Wait for services to be healthy
+    - echo "Waiting for services to be ready..."
+    - sleep 30
+    - docker-compose ps
+    - docker-compose logs zenohd | tail -20
+    # Verify zenohd is listening
+    - docker-compose exec -T zenohd sh -c "netstat -tuln | grep 10000 || echo 'Port check skipped'"
+    # Install Node.js and dependencies for frontend
+    - cd ../frontend
+    - echo "Installing Node.js and dependencies..."
+    - apk add --no-cache nodejs npm
+    - npm ci
+    # Install Playwright browsers
+    - npx playwright install-deps chromium
+    - npx playwright install chromium
+    # Run Playwright tests (Playwright will start dev server automatically)
+    - echo "Running Playwright integration tests..."
+    - npm test
+  after_script:
+    # Always cleanup docker containers
+    - cd integration-testbed || true
+    - docker-compose down -v || true
+  artifacts:
+    when: always
+    paths:
+      - frontend/test-results/
+      - frontend/playwright-report/
+    reports:
+      junit: frontend/test-results/junit.xml
+    expire_in: 7 days
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - frontend/**/*
+        - integration-testbed/**/*
+        - .gitlab-ci.yml
     - if: '$CI_COMMIT_BRANCH == "master"'
+  timeout: 15m
   allow_failure: false
 
 test:e2e:

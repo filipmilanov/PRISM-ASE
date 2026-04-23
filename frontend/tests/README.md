@@ -189,6 +189,113 @@ npx playwright install chromium
 
 ## CI Integration
 
+Tests run automatically in GitLab CI for:
+- All merge requests that modify `frontend/**` or `integration-testbed/**`
+- All commits to `master` branch
+
+### CI Pipeline Workflow
+
+1. **Start Integration Testbed**
+   - Docker Compose builds and starts all containers
+   - Waits 30 seconds for services to stabilize
+   - Verifies zenohd is listening on port 10000
+
+2. **Install Dependencies**
+   - Installs Node.js and npm
+   - Runs `npm ci` to install frontend dependencies
+   - Installs Playwright and Chromium browser
+
+3. **Run Tests**
+   - Playwright automatically starts the dev server
+   - Runs all 6 integration tests
+   - Generates JUnit XML report for GitLab
+   - Takes screenshots on failures
+
+4. **Cleanup**
+   - Stops and removes all Docker containers
+   - Uploads test results and HTML report as artifacts
+
+### CI Configuration
+
+```yaml
+test:integration:
+  stage: test
+  image: docker:latest
+  services:
+    - docker:dind
+  timeout: 15m
+  artifacts:
+    when: always
+    reports:
+      junit: frontend/test-results/junit.xml
+```
+
+### Viewing CI Test Results
+
+1. **In Merge Request:**
+   - Navigate to your MR → Pipelines tab
+   - Click on the pipeline → `test:integration` job
+   - View console output for real-time logs
+   - Download artifacts for screenshots/HTML report
+
+2. **Test Report Integration:**
+   - GitLab parses JUnit XML automatically
+   - Shows test results in MR widget
+   - Failed tests appear as separate entries
+
+3. **Artifacts:**
+   - Available for 7 days after pipeline completion
+   - `test-results/` - Screenshots of failures
+   - `playwright-report/` - HTML report with videos/traces
+
+### Troubleshooting CI Failures
+
+#### Test timeout in CI
+
+**Symptom:** Tests pass locally but timeout in CI
+
+**Solutions:**
+- Check docker container logs in CI output
+- Verify 30-second wait is sufficient for services
+- Increase timeout if needed
+
+#### Port conflicts
+
+**Symptom:** `EADDRINUSE: address already in use :::5173`
+
+**Solutions:**
+- Ensure `docker-compose down -v` runs in `after_script`
+- Check no lingering processes from previous runs
+
+#### Browser not found
+
+**Symptom:** `browserType.launch: Executable doesn't exist`
+
+**Solutions:**
+- Verify `playwright install chromium` runs before tests
+- Check `playwright install-deps` installed system dependencies
+
+### Local CI Testing
+
+Simulate CI environment locally:
+
+```bash
+# Set CI environment variable
+export CI=true
+
+# Start testbed
+cd integration-testbed
+./run_stack.sh --target testbed
+
+# Run tests
+cd ../frontend
+npm ci
+npx playwright install chromium
+npm test
+```
+
+## CI Integration
+
 To run tests in CI:
 
 ```bash

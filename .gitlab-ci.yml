@@ -235,11 +235,17 @@ test:integration:
   variables:
     DOCKER_DRIVER: overlay2
     DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_VERIFY: 1
+    DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
     # Disable BuildKit for compatibility with integration testbed
     DOCKER_BUILDKIT: "0"
   before_script:
     # Install docker-compose and required tools via apk
     - apk add --no-cache docker-cli-compose curl bash
+    # Wait for Docker daemon to be ready
+    - echo "Waiting for Docker daemon to start..."
+    - timeout 60 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done'
     # Verify docker is accessible
     - docker info
     - docker compose version

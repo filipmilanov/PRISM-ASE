@@ -142,11 +142,23 @@ To test with the actual Zenoh stack:
    ./run_stack.sh --target browser
    ```
 
+   In order to start the Integration testbed from scratch, you can run the following command:
+
+```bash
+cd ../integration-testbed
+cp .env.example .env
+./run_stack.sh --target all
+```
+
+Be aware you can also set the PRISM_API_KEY in the .env file to enable secured mode in the testbed, but make sure to use the same key in the frontend configuration.
+
 2. Configure router URL:
 
    ```bash
    export VITE_ZENOH_ROUTER_URL=ws://localhost:10000
    ```
+
+   Note that VITE_ZENOH_ROUTER_URL defaults to `ws://localhost:10000`, so if you are running the testbed locally with default settings, you can skip setting it.
 
 3. Run frontend:
    ```bash

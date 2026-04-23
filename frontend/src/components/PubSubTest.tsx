@@ -15,7 +15,7 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
     null,
   )
 
-  const testKeyExpr = '/prism/test/smoke'
+  const testKeyExpr = '/carstate'
 
   const startSubscription = async () => {
     if (!session) {
@@ -187,8 +187,8 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
         </Box>
 
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 2 }}>
-          💡 Tip: Start subscription, then publish a message. You should receive your own message if
-          the pub-sub works correctly.
+          💡 Tip: Subscribe to receive CarState messages published by the integration testbed, or
+          publish your own test messages.
         </Typography>
       </CardContent>
     </Card>

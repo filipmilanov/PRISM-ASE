@@ -268,9 +268,9 @@ test:integration:
     # Run Playwright tests (Playwright will start dev server automatically)
     - echo "Running Playwright integration tests..."
     - npm test
-  after_script:
-    # Always cleanup docker containers
-    - cd integration-testbed || true
+    # Cleanup containers before job ends
+    - echo "Cleaning up Docker containers..."
+    - cd ../integration-testbed
     - docker-compose down -v || true
   artifacts:
     when: always

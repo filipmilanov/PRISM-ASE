@@ -31,8 +31,8 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
     null,
   )
 
-  // Limit messages to prevent memory issues
-  const MAX_MESSAGES = 100
+  // Limit messages to prevent memory issues (FIFO - First In First Out)
+  const MAX_MESSAGES = 500
 
   // Zenoh key expression for subscribing (with wildcard for DDS type suffix)
   const subscribeKeyExpr = '42/carstate/**'

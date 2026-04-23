@@ -119,7 +119,7 @@ Real Zenoh-TS integration for Pure Pursuit parameter control:
 - ✅ Real-time validation against server-provided parameter constraints
 - ✅ Material-UI dark theme interface with orange accents
 
-See [ZENOH_PROTOTYPE.md](./ZENOH_PROTOTYPE.md) for implementation details.
+See [ZENOH_PROTOTYPE.md](docs/ZENOH_PROTOTYPE.md) for implementation details.
 
 ## Upcoming Features
 

@@ -28,3 +28,8 @@ dist-ssr
 # Lock files
 yarn.lock
 pnpm-lock.yaml
+
+# Playwright
+test-results/
+playwright-report/
+playwright/.cache/

@@ -1,0 +1,149 @@
+import { parse } from '@foxglove/rosmsg'
+import {
+  MessageReader as FoxgloveReader,
+  MessageWriter as FoxgloveWriter,
+} from '@foxglove/rosmsg2-serialization'
+
+import type { MessageReader, MessageWriter } from './zenoh-client'
+
+// Inline ROS2 message schemas for parameter services
+// These are the concatenated definitions with dependencies
+const SCHEMAS: Record<string, string> = {
+  'prism_msgs/GetParameters_Request': `string auth_token
+string[] names`,
+
+  'prism_msgs/GetParameters_Response': `rcl_interfaces/Parameter[] parameters
+string[] errors
+${'='.repeat(80)}
+MSG: rcl_interfaces/Parameter
+string name
+rcl_interfaces/ParameterValue value
+${'='.repeat(80)}
+MSG: rcl_interfaces/ParameterValue
+uint8 type
+bool bool_value
+int64 integer_value
+float64 double_value
+string string_value
+byte[] byte_array_value
+bool[] bool_array_value
+int64[] integer_array_value
+float64[] double_array_value
+string[] string_array_value`,
+
+  'prism_msgs/SetParameters_Request': `string auth_token
+rcl_interfaces/Parameter[] parameters
+${'='.repeat(80)}
+MSG: rcl_interfaces/Parameter
+string name
+rcl_interfaces/ParameterValue value
+${'='.repeat(80)}
+MSG: rcl_interfaces/ParameterValue
+uint8 type
+bool bool_value
+int64 integer_value
+float64 double_value
+string string_value
+byte[] byte_array_value
+bool[] bool_array_value
+int64[] integer_array_value
+float64[] double_array_value
+string[] string_array_value`,
+
+  'prism_msgs/SetParameters_Response': `rcl_interfaces/SetParametersResult[] results
+${'='.repeat(80)}
+MSG: rcl_interfaces/SetParametersResult
+bool successful
+string reason`,
+
+  'prism_msgs/DescribeParameters_Request': `string auth_token
+string[] names`,
+
+  'prism_msgs/DescribeParameters_Response': `rcl_interfaces/ParameterDescriptor[] descriptors
+string[] errors
+${'='.repeat(80)}
+MSG: rcl_interfaces/ParameterDescriptor
+string name
+uint8 type
+string description
+string additional_constraints
+bool read_only
+rcl_interfaces/FloatingPointRange[] floating_point_range
+rcl_interfaces/IntegerRange[] integer_range
+${'='.repeat(80)}
+MSG: rcl_interfaces/FloatingPointRange
+float64 from_value
+float64 to_value
+float64 step
+${'='.repeat(80)}
+MSG: rcl_interfaces/IntegerRange
+int64 from_value
+int64 to_value
+uint64 step`,
+
+  'prism_msgs/CarState': `std_msgs/Header header
+geometry_msgs/Pose pose
+geometry_msgs/Twist velocity
+float64 current_steering_angle
+${'='.repeat(80)}
+MSG: std_msgs/Header
+builtin_interfaces/Time stamp
+string frame_id
+${'='.repeat(80)}
+MSG: builtin_interfaces/Time
+int32 sec
+uint32 nanosec
+${'='.repeat(80)}
+MSG: geometry_msgs/Pose
+geometry_msgs/Point position
+geometry_msgs/Quaternion orientation
+${'='.repeat(80)}
+MSG: geometry_msgs/Point
+float64 x
+float64 y
+float64 z
+${'='.repeat(80)}
+MSG: geometry_msgs/Quaternion
+float64 x
+float64 y
+float64 z
+float64 w
+${'='.repeat(80)}
+MSG: geometry_msgs/Twist
+geometry_msgs/Vector3 linear
+geometry_msgs/Vector3 angular
+${'='.repeat(80)}
+MSG: geometry_msgs/Vector3
+float64 x
+float64 y
+float64 z`,
+}
+
+const readerCache = new Map<string, FoxgloveReader>()
+const writerCache = new Map<string, FoxgloveWriter>()
+
+function defsFor(typeName: string) {
+  const text = SCHEMAS[typeName]
+  if (!text) {
+    throw new Error(`no schema for '${typeName}'`)
+  }
+  return parse(text, { ros2: true })
+}
+
+export function getReader(typeName: string): MessageReader {
+  let r = readerCache.get(typeName)
+  if (!r) {
+    r = new FoxgloveReader(defsFor(typeName))
+    readerCache.set(typeName, r)
+  }
+  return r as unknown as MessageReader
+}
+
+export function getWriter(typeName: string): MessageWriter {
+  let w = writerCache.get(typeName)
+  if (!w) {
+    w = new FoxgloveWriter(defsFor(typeName))
+    writerCache.set(typeName, w)
+  }
+  return w as unknown as MessageWriter
+}

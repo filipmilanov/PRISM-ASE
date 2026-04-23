@@ -144,19 +144,53 @@ export function ParameterForm({ connected, routerUrl }: ParameterFormProps) {
   }, [connected, fetchParameter])
 
   return (
-    <Card>
-      <CardContent>
+    <Card
+      elevation={0}
+      sx={{
+        bgcolor: 'background.paper',
+        borderRadius: 2,
+      }}
+    >
+      <CardContent sx={{ p: 3 }}>
         <Box sx={{ mb: 2 }}>
-          <Typography variant="overline" color="text.secondary">
+          <Typography
+            variant="overline"
+            sx={{
+              color: 'text.secondary',
+              letterSpacing: 1.5,
+            }}
+          >
             Adapter Service Check
           </Typography>
-          <Typography variant="h5" gutterBottom>
+          <Typography variant="h5" gutterBottom sx={{ color: 'text.primary' }}>
             {VELOCITY_PARAMETER}
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
             Read and update the mock controller velocity through
-            <code style={{ margin: '0 4px' }}>/prism/adapter/get_parameters</code> and
-            <code style={{ margin: '0 4px' }}>/prism/adapter/set_parameters</code>.
+            <code
+              style={{
+                margin: '0 4px',
+                padding: '2px 6px',
+                backgroundColor: 'rgba(255, 111, 0, 0.1)',
+                borderRadius: '4px',
+                color: '#FF8C00',
+              }}
+            >
+              /prism/adapter/get_parameters
+            </code>{' '}
+            and
+            <code
+              style={{
+                margin: '0 4px',
+                padding: '2px 6px',
+                backgroundColor: 'rgba(255, 111, 0, 0.1)',
+                borderRadius: '4px',
+                color: '#FF8C00',
+              }}
+            >
+              /prism/adapter/set_parameters
+            </code>
+            .
           </Typography>
         </Box>
 

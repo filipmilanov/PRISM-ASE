@@ -1,6 +1,7 @@
 import { Container, Typography, Box, Paper } from '@mui/material'
 import { ConnectionStatusBadge } from './ConnectionStatusBadge'
 import { ParameterForm } from './ParameterForm'
+import { PubSubTest } from './PubSubTest'
 import { useZenohConnection } from '../hooks/useZenohConnection'
 
 // Default Zenoh router URL - can be configured via environment variable
@@ -108,6 +109,10 @@ export function ZenohParameterControl() {
           routerUrl={connection.routerUrl}
           session={connection.session}
         />
+
+        <Box sx={{ mt: 2 }}>
+          <PubSubTest connected={connection.status === 'connected'} session={connection.session} />
+        </Box>
 
         <Box
           sx={{

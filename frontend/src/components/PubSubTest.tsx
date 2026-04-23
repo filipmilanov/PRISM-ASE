@@ -14,6 +14,9 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
     null,
   )
 
+  // Limit messages to prevent memory issues
+  const MAX_MESSAGES = 100
+
   // Zenoh key expression for subscribing (with wildcard for DDS type suffix)
   const subscribeKeyExpr = '42/carstate/**'
 
@@ -32,7 +35,11 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
           const timestamp = new Date().toLocaleTimeString()
           const message = `[${timestamp}] ${payload}`
           // console.info('[pubsub-test] Received:', message)
-          setReceivedMessages((prev) => [...prev, message])
+          setReceivedMessages((prev) => {
+            const updated = [...prev, message]
+            // Keep only the last MAX_MESSAGES
+            return updated.slice(-MAX_MESSAGES)
+          })
         },
       })
 

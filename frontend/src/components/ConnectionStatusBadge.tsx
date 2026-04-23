@@ -37,9 +37,20 @@ export function ConnectionStatusBadge({ status, error, routerUrl }: ConnectionSt
   return (
     <Box>
       <Chip label={getStatusText()} color={getStatusColor()} size="small" sx={{ mb: 1 }} />
+      {error && (
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'error.main',
+            fontWeight: 'bold',
+            mb: 1,
+          }}
+        >
+          {error}
+        </Typography>
+      )}
       <Typography variant="body2" color="text.secondary">
-        {error ||
-          (status === 'connecting' ? 'Preparing browser session...' : `Router: ${routerUrl}`)}
+        {status === 'connecting' ? 'Preparing browser session...' : `Router: ${routerUrl}`}
       </Typography>
     </Box>
   )

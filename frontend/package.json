@@ -12,14 +12,17 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@eclipse-zenoh/zenoh-ts": "^1.9.0",
+    "@eclipse-zenoh/zenoh-ts": "^1.8.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
+    "@foxglove/rosmsg": "^4.2.0",
+    "@foxglove/rosmsg2-serialization": "^2.0.3",
     "@mui/icons-material": "^9.0.0",
     "@mui/material": "^9.0.0",
     "eslint-config-prettier": "^10.1.8",
     "react": "^19.2.4",
-    "react-dom": "^19.2.4"
+    "react-dom": "^19.2.4",
+    "typed-duration": "^2.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
@@ -34,6 +37,7 @@
     "prettier": "^3.8.2",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.0",
-    "vite": "^8.0.4"
+    "vite": "^8.0.10",
+    "vite-plugin-wasm": "^3.6.0"
   }
 }

@@ -74,11 +74,39 @@ export function ZenohParameterControl() {
             error={connection.error}
             routerUrl={connection.routerUrl}
           />
+          <Box
+            sx={{
+              mt: 2,
+              p: 2,
+              bgcolor: 'rgba(66, 66, 66, 0.3)',
+              borderRadius: 1,
+              border: '1px solid',
+              borderColor: 'divider',
+            }}
+          >
+            <Typography
+              variant="caption"
+              sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}
+            >
+              Router URL
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={{
+                color: '#FF8C00',
+                fontFamily: 'monospace',
+                wordBreak: 'break-all',
+              }}
+            >
+              {connection.routerUrl}
+            </Typography>
+          </Box>
         </Paper>
 
         <ParameterForm
           connected={connection.status === 'connected'}
           routerUrl={connection.routerUrl}
+          session={connection.session}
         />
 
         <Box

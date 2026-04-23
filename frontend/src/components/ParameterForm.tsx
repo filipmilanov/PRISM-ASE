@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import {
   Box,
   Card,
@@ -9,19 +10,17 @@ import {
   Alert,
   CircularProgress,
 } from '@mui/material'
-import type {
-  ParameterDescriptor,
-  GetParametersResponse,
-  SetParametersResponse,
-} from '../types/zenoh'
-import { PARAMETER_TYPE, VELOCITY_PARAMETER } from '../types/zenoh'
+import { AdapterClient } from '../lib/adapter-client'
+
+const VELOCITY_PARAMETER = 'velocity_desired'
 
 interface ParameterFormProps {
   connected: boolean
   routerUrl: string
+  session: Session | null
 }
 
-export function ParameterForm({ connected, routerUrl }: ParameterFormProps) {
+export function ParameterForm({ connected, routerUrl, session }: ParameterFormProps) {
   const [authToken, setAuthToken] = useState('')
   const [velocity, setVelocity] = useState<string>('')
   const [currentValue, setCurrentValue] = useState<number | null>(null)
@@ -29,66 +28,40 @@ export function ParameterForm({ connected, routerUrl }: ParameterFormProps) {
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
-  // Fetch current parameter value and descriptor
+  const adapterClient = useMemo(() => new AdapterClient(() => session), [session])
+
   const fetchParameter = useCallback(async () => {
-    if (!connected) return
+    if (!connected || !session) return
 
     setLoading(true)
     setMessage(null)
 
     try {
-      // Prototype: In production, this would call Zenoh services
-      // using @eclipse-zenoh/zenoh-ts and CDR serialization
-      // For now, we simulate the service call
+      console.info('[adapter] Fetching velocity parameter...')
+      const state = await adapterClient.readVelocityControl(authToken)
 
-      await new Promise((resolve) => setTimeout(resolve, 500))
-
-      // Simulated response from get_parameters service
-      const mockGetResponse: GetParametersResponse = {
-        values: [
-          {
-            type: PARAMETER_TYPE.DOUBLE,
-            double_value: 3.0,
-          },
-        ],
+      setCurrentValue(state.currentValue)
+      if (state.currentValue !== null) {
+        setVelocity(state.currentValue.toString())
       }
 
-      // Simulated response from describe_parameters service
-      const mockDescriptor: ParameterDescriptor = {
-        name: VELOCITY_PARAMETER,
-        read_only: false,
-        floating_point_range: [
-          {
-            from_value: 0.0,
-            to_value: 10.0,
-          },
-        ],
-      }
-
-      if (mockGetResponse.values[0]?.double_value !== undefined) {
-        setCurrentValue(mockGetResponse.values[0].double_value)
-        setVelocity(mockGetResponse.values[0].double_value.toString())
-      }
-
-      if (mockDescriptor.floating_point_range && mockDescriptor.floating_point_range.length > 0) {
-        const range = mockDescriptor.floating_point_range[0]
-        setAllowedRange({ min: range.from_value, max: range.to_value })
+      if (state.minValue !== null && state.maxValue !== null) {
+        setAllowedRange({ min: state.minValue, max: state.maxValue })
       }
 
       setMessage({ type: 'success', text: 'Parameter loaded successfully' })
+      console.info('[adapter] Parameter loaded:', state)
     } catch (err) {
-      setMessage({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to fetch parameter',
-      })
+      const errorMsg = err instanceof Error ? err.message : 'Failed to fetch parameter'
+      console.error('[adapter] Fetch failed:', errorMsg)
+      setMessage({ type: 'error', text: errorMsg })
     } finally {
       setLoading(false)
     }
-  }, [connected])
+  }, [connected, session, authToken, adapterClient])
 
-  // Apply new parameter value
   const applyParameter = async () => {
-    if (!connected) return
+    if (!connected || !session) return
 
     const velocityValue = parseFloat(velocity)
     if (isNaN(velocityValue)) {
@@ -108,30 +81,20 @@ export function ParameterForm({ connected, routerUrl }: ParameterFormProps) {
     setMessage(null)
 
     try {
-      // Prototype: In production, this would call set_parameters service
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      console.info('[adapter] Setting velocity to', velocityValue)
+      const result = await adapterClient.setVelocity(authToken, velocityValue)
 
-      // Simulated response from set_parameters service
-      const mockSetResponse: SetParametersResponse = {
-        results: [
-          {
-            successful: true,
-            reason: '',
-          },
-        ],
-      }
-
-      if (mockSetResponse.results[0]?.successful) {
+      if (result.successful) {
         setCurrentValue(velocityValue)
         setMessage({ type: 'success', text: 'Parameter updated successfully' })
+        console.info('[adapter] Parameter updated successfully')
       } else {
-        throw new Error(mockSetResponse.results[0]?.reason || 'Update failed')
+        throw new Error(result.reason || 'Update failed')
       }
     } catch (err) {
-      setMessage({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Failed to update parameter',
-      })
+      const errorMsg = err instanceof Error ? err.message : 'Failed to update parameter'
+      console.error('[adapter] Update failed:', errorMsg)
+      setMessage({ type: 'error', text: errorMsg })
     } finally {
       setLoading(false)
     }

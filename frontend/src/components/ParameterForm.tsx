@@ -84,16 +84,20 @@ export function ParameterForm({ connected, routerUrl, session }: ParameterFormPr
       console.info('[adapter] Setting velocity to', velocityValue)
       const result = await adapterClient.setVelocity(authToken, velocityValue)
 
+      console.info('[adapter] Set result:', result)
+
       if (result.successful) {
         setCurrentValue(velocityValue)
         setMessage({ type: 'success', text: 'Parameter updated successfully' })
         console.info('[adapter] Parameter updated successfully')
       } else {
-        throw new Error(result.reason || 'Update failed')
+        const reason = result.reason || 'Update failed'
+        console.error('[adapter] Update rejected:', reason)
+        throw new Error(reason)
       }
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Failed to update parameter'
-      console.error('[adapter] Update failed:', errorMsg)
+      console.error('[adapter] Update failed:', err)
       setMessage({ type: 'error', text: errorMsg })
     } finally {
       setLoading(false)

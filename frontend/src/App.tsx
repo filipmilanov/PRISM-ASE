@@ -1,8 +1,8 @@
-import { ZenohParameterControl } from './components/ZenohParameterControl'
+import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
 import './App.css'
 
 function App() {
-  return <ZenohParameterControl />
+  return <ZenohBrowserConnectionPrototype />
 }
 
 export default App

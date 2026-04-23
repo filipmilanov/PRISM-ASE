@@ -1,21 +1,22 @@
 import { Container, Typography, Box, Paper } from '@mui/material'
-import { ConnectionStatusBadge } from './ConnectionStatusBadge'
-import { ParameterForm } from './ParameterForm'
-import { PubSubTest } from './PubSubTest'
+import { ConnectionStatusBadge } from './zenoh-browser-connection/ConnectionStatusBadge'
+import { ParameterForm } from './zenoh-browser-connection/ParameterForm'
+import { PubSubTest } from './zenoh-browser-connection/PubSubTest'
 import { useZenohConnection } from '../hooks/useZenohConnection'
 
 // Default Zenoh router URL - can be configured via environment variable
 const ZENOH_ROUTER_URL = import.meta.env.VITE_ZENOH_ROUTER_URL || 'ws://localhost:10000'
 
 /**
- * ZenohParameterControl - FR-08 Zenoh-TS Browser Connection Prototype
+ * ZenohBrowserConnectionPrototype - FR-08 Zenoh-TS Browser Connection Prototype
  *
- * Schema-driven React form for Pure Pursuit parameter control demonstrating
- * browser-based Zenoh connection architecture.
+ * Browser-based Zenoh connection demonstrating:
+ * - Real-time parameter control via Zenoh services
+ * - Pub-sub smoke test for CarState messages
  *
  * Related to work item #104
  */
-export function ZenohParameterControl() {
+export function ZenohBrowserConnectionPrototype() {
   const connection = useZenohConnection(ZENOH_ROUTER_URL)
 
   return (

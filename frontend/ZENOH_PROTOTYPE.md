@@ -1,26 +1,35 @@
-# Zenoh-TS Browser Connection Prototype
+# Zenoh-TS Browser Connection
 
 **[MS1] FR-08 - Real-Time Telemetry Overlay**
 
-This is a prototype implementation demonstrating browser-based Zenoh connection for controlling Pure Pursuit parameters.
+Real Zenoh-TS browser connection for controlling Pure Pursuit parameters.
 
 ## Features
 
-- Schema-driven React form for `velocity_desired` parameter
-- Connection status monitoring
-- Parameter get/set/describe operations (simulated)
-- Material-UI components for professional UI
-- TypeScript types matching ROS2 parameter protocol
+- ✅ Real WebSocket connection to Zenoh router using `@eclipse-zenoh/zenoh-ts@1.8.0`
+- ✅ CDR serialization/deserialization for ROS2 messages
+- ✅ Actual parameter service calls to `/prism/adapter/*` endpoints
+- ✅ Connection status monitoring with automatic retry (every 5s)
+- ✅ Real-time parameter get/set/describe operations
+- ✅ Material-UI components for professional UI
+- ✅ TypeScript types matching ROS2 parameter protocol
 
 ## Architecture
 
 ### Components
 
-- `ParameterForm` - Main form for editing velocity parameter with validation
-- `ConnectionStatusBadge` - Visual connection status indicator
-- `useZenohConnection` - React hook for managing Zenoh session lifecycle
+- `ParameterForm` - Form for editing velocity parameter with real Zenoh calls
+- `ConnectionStatusBadge` - Visual connection status indicator with retry logic
+- `useZenohConnection` - React hook managing Zenoh session lifecycle with auto-reconnect
+- `ErrorBoundary` - Catches and displays React errors gracefully
 
-### Types
+### Backend Services
+
+- `AdapterClient` - High-level client for adapter parameter services
+- `ZenohQueryTransport` - Zenoh query/reply protocol with CDR serialization
+- `openSession` - WebSocket connection to Zenoh router
+
+### CDR Serialization
 
 Based on integration-testbed protocol contract:
 
@@ -35,6 +44,8 @@ Based on integration-testbed protocol contract:
 npm install
 npm run dev
 ```
+
+Access at **http://localhost:5173**
 
 ## Build
 
@@ -52,34 +63,44 @@ VITE_ZENOH_ROUTER_URL=ws://your-router:10000 npm run dev
 
 Default: `ws://localhost:10000`
 
-## Current Status
+## Technical Notes
 
-This is a **prototype** demonstrating the architecture. The following are simulated:
+### WASM Support
 
-- Zenoh session connection (shows "Connected" after 1s delay)
-- Parameter service calls (returns mock responses)
+The `@eclipse-zenoh/zenoh-ts` library includes WebAssembly modules that require special handling:
 
-## Next Steps
+- **Vite 8** with `vite-plugin-wasm` - Working ✅
+- **Plugin**: `vite-plugin-wasm` handles WASM module loading
+- **Version**: `@eclipse-zenoh/zenoh-ts@1.8.0` (1.9.0 has WASM init issues)
+- **Excluded from pre-bundling**: Zenoh must load directly in browser context
 
-Full implementation will include:
+### Connection Behavior
 
-1. Real Zenoh-TS WebSocket connection using `@eclipse-zenoh/zenoh-ts`
-2. CDR serialization/deserialization for ROS2 messages
-3. Actual parameter service calls to `/prism/adapter/*` endpoints
-4. Authentication token handling
-5. Real-time parameter updates
-6. Error handling and reconnection logic
+- **Initial connection**: 5-second timeout
+- **Auto-retry**: Reconnects every 5 seconds on failure
+- **Status updates**: Real-time connection state (connecting/connected/error)
+- **Error display**: Shows specific error messages (timeout, WebSocket failure, etc.)
 
 ## Integration with integration-testbed
 
 To test with the actual Zenoh stack:
 
-1. Start integration-testbed: `cd integration-testbed && ./run_stack.sh --target browser`
-2. Configure router URL: `VITE_ZENOH_ROUTER_URL=ws://localhost:10000`
-3. Run frontend: `npm run dev`
+1. Start integration testbed:
+
+   ```bash
+   cd ../integration-testbed
+   ./run_stack.sh --target browser
+   ```
+
+2. Start frontend:
+   ```bash
+   npm run dev
+   ```
+
+The UI will automatically connect when zenohd becomes available.
 
 ## References
 
 - Integration testbed: `/integration-testbed/viz-web/`
 - Protocol contract: `/integration-testbed/contracts/protocol.json`
-- Issue: https://reset.inso-world.com/repo/2026ss-ase-pr-group/26ss-ase-pr-qse-07/-/work_items/125
+- Issue: https://reset.inso-world.com/repo/2026ss-ase-pr-group/26ss-ase-pr-qse-07/-/work_items/104

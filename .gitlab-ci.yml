@@ -235,39 +235,29 @@ test:integration:
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_DRIVER: overlay2
-    # Disable BuildKit for compatibility with integration testbed
     DOCKER_BUILDKIT: "0"
   before_script:
-    # Install required tools
     - apk add --no-cache bash curl nodejs npm
-    # Wait for docker to be ready
     - sleep 5
     - docker version
     - docker-compose --version
   script:
     - echo "Running integration testbed and frontend Playwright tests"
     - cd integration-testbed
-    # Start the integration testbed stack
     - echo "Starting integration testbed..."
     - docker-compose -f docker-compose.yml up -d --build
-    # Wait for services to be healthy
     - echo "Waiting for services to be ready..."
     - sleep 30
     - docker-compose ps
     - docker-compose logs zenohd | tail -20
-    # Verify zenohd is listening
     - docker-compose exec -T zenohd sh -c "netstat -tuln | grep 10000 || echo 'Port check skipped'"
-    # Install Node.js dependencies for frontend
     - cd ../frontend
     - echo "Installing Node.js dependencies..."
     - npm ci
-    # Install Playwright browsers
-    - npx playwright install-deps chromium || echo "Warning: install-deps may not work in Alpine"
+    - npx playwright install-deps chromium || echo "Warning install-deps may not work in Alpine"
     - npx playwright install chromium
-    # Run Playwright tests (Playwright will start dev server automatically)
     - echo "Running Playwright integration tests..."
     - npm test
-    # Cleanup containers before job ends
     - echo "Cleaning up Docker containers..."
     - cd ../integration-testbed
     - docker-compose down -v || true
@@ -279,13 +269,6 @@ test:integration:
     reports:
       junit: frontend/test-results/junit.xml
     expire_in: 7 days
-  # rules:
-  #   - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  #     changes:
-  #       - frontend/**/*
-  #       - integration-testbed/**/*
-  #       - .gitlab-ci.yml
-  #   - if: '$CI_COMMIT_BRANCH == "master"'
   timeout: 15m
   allow_failure: false
 

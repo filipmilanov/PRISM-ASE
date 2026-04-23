@@ -15,8 +15,10 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
     null,
   )
 
-  // Zenoh key expression with ROS_DOMAIN_ID (42) and wildcard for DDS type suffix
-  const testKeyExpr = '42/carstate/**'
+  // Zenoh key expression for subscribing (with wildcard for DDS type suffix)
+  const subscribeKeyExpr = '42/carstate/**'
+  // Zenoh key expression for publishing (specific path without wildcard)
+  const publishKeyExpr = '42/test/smoke'
 
   const startSubscription = async () => {
     if (!session) {
@@ -25,9 +27,9 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
     }
 
     try {
-      console.info('[pubsub-test] Subscribing to', testKeyExpr)
+      console.info('[pubsub-test] Subscribing to', subscribeKeyExpr)
 
-      const subscriber = await session.declareSubscriber(testKeyExpr, {
+      const subscriber = await session.declareSubscriber(subscribeKeyExpr, {
         handler: (sample) => {
           const payload = sample.payload().toString()
           const timestamp = new Date().toLocaleTimeString()
@@ -42,7 +44,7 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
       globalWindow.__testSubscriber = subscriber
 
       setIsSubscribed(true)
-      setStatus({ type: 'success', text: `Subscribed to ${testKeyExpr}` })
+      setStatus({ type: 'success', text: `Subscribed to ${subscribeKeyExpr}` })
       console.info('[pubsub-test] Subscription active')
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Subscription failed'
@@ -63,9 +65,9 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
     }
 
     try {
-      console.info('[pubsub-test] Publishing to', testKeyExpr, ':', testMessage)
+      console.info('[pubsub-test] Publishing to', publishKeyExpr, ':', testMessage)
 
-      await session.put(testKeyExpr, testMessage)
+      await session.put(publishKeyExpr, testMessage)
 
       setStatus({ type: 'success', text: `Published: "${testMessage}"` })
       setTestMessage('')
@@ -95,17 +97,8 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
           Pub-Sub Smoke Test
         </Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-          Test Zenoh publish-subscribe on key expression:{' '}
-          <code
-            style={{
-              padding: '2px 6px',
-              backgroundColor: 'rgba(255, 111, 0, 0.1)',
-              borderRadius: '4px',
-              color: '#FF8C00',
-            }}
-          >
-            {testKeyExpr}
-          </code>
+          Subscribe to CarState messages ({subscribeKeyExpr}) or publish test messages (
+          {publishKeyExpr})
         </Typography>
 
         {status && (
@@ -188,8 +181,9 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
         </Box>
 
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 2 }}>
-          💡 Tip: Subscribe to receive CarState messages published by the integration testbed, or
-          publish your own test messages.
+          💡 Tip: Subscribe to receive CarState messages from the integration testbed. Publish test
+          messages to verify pub-sub works (you won't receive your own test messages since they go
+          to a different topic).
         </Typography>
       </CardContent>
     </Card>

@@ -229,38 +229,37 @@ test:unit-typescript:
 
 test:integration:
   stage: test
-  image: docker/compose:latest
+  image: docker:27-cli
   services:
-    - docker:dind
+    - docker:27-dind
   variables:
     DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
     DOCKER_DRIVER: overlay2
     DOCKER_BUILDKIT: "0"
   before_script:
-    - apk add --no-cache bash curl nodejs npm
-    - sleep 5
-    - docker version
-    - docker-compose --version
+    - apk add --no-cache docker-cli-compose bash curl nodejs npm
+    - sleep 10
+    - docker info
+    - docker compose version
   script:
     - echo "Running integration testbed and frontend Playwright tests"
     - cd integration-testbed
     - echo "Starting integration testbed..."
-    - docker-compose -f docker-compose.yml up -d --build
+    - docker compose -f docker-compose.yml up -d --build
     - echo "Waiting for services to be ready..."
     - sleep 30
-    - docker-compose ps
-    - docker-compose logs zenohd | tail -20
-    - docker-compose exec -T zenohd sh -c "netstat -tuln | grep 10000 || echo 'Port check skipped'"
+    - docker compose ps
+    - docker compose logs zenohd | tail -20
     - cd ../frontend
     - echo "Installing Node.js dependencies..."
     - npm ci
-    - npx playwright install-deps chromium || echo "Warning install-deps may not work in Alpine"
     - npx playwright install chromium
     - echo "Running Playwright integration tests..."
     - npm test
     - echo "Cleaning up Docker containers..."
     - cd ../integration-testbed
-    - docker-compose down -v || true
+    - docker compose down -v || true
   artifacts:
     when: always
     paths:

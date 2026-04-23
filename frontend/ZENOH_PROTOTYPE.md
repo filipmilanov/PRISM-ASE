@@ -65,6 +65,17 @@ Default: `ws://localhost:10000`
 
 ## Technical Notes
 
+### Protocol Contract Dependency
+
+The frontend uses hardcoded Zenoh key expressions from `integration-testbed/contracts/protocol.json`:
+
+- **Service key expressions**: `frontend/src/lib/adapter-client.ts` (lines 14-19)
+  - `get_parameters`, `set_parameters`, `describe_parameters`
+- **Topic key expressions**: `frontend/src/components/PubSubTest.tsx` (line 20)
+  - `carstate` subscription pattern
+
+**Important**: If `protocol.json` is regenerated (e.g., after ROS2 message definition changes), the frontend key expressions must be updated manually to match.
+
 ### WASM Support
 
 The `@eclipse-zenoh/zenoh-ts` library includes WebAssembly modules that require special handling:

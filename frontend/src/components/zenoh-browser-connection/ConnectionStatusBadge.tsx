@@ -1,5 +1,5 @@
 import { Box, Chip, Typography } from '@mui/material'
-import type { ConnectionStatus } from '../hooks/useZenohConnection'
+import type { ConnectionStatus } from '../../hooks/useZenohConnection'
 
 interface ConnectionStatusBadgeProps {
   status: ConnectionStatus

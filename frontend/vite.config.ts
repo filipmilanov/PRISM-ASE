@@ -11,16 +11,5 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
-    rollupOptions: {
-      onwarn(warning, warn) {
-        if (
-          warning.code === 'SOURCEMAP_ERROR' &&
-          warning.message.includes('@eclipse-zenoh/zenoh-ts')
-        ) {
-          return
-        }
-        warn(warning)
-      },
-    },
   },
 })

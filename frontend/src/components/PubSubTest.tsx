@@ -31,7 +31,7 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
           const payload = sample.payload().toString()
           const timestamp = new Date().toLocaleTimeString()
           const message = `[${timestamp}] ${payload}`
-          console.info('[pubsub-test] Received:', message)
+          // console.info('[pubsub-test] Received:', message)
           setReceivedMessages((prev) => [...prev, message])
         },
       })

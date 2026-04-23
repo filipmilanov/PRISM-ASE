@@ -23,6 +23,7 @@ This is a prototype implementation demonstrating browser-based Zenoh connection 
 ### Types
 
 Based on integration-testbed protocol contract:
+
 - `ParameterValue` - ROS2 parameter value types
 - `GetParametersRequest/Response` - Service request/response types
 - `SetParametersRequest/Response` - Parameter update types

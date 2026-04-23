@@ -11,43 +11,87 @@ function App() {
   const connection = useZenohConnection(ZENOH_ROUTER_URL)
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="overline" color="text.secondary">
-          [MS1] FR-08 PRISM Integration Testbed
-        </Typography>
-        <Typography variant="h3" gutterBottom>
-          Zenoh-TS Browser Connection Prototype
-        </Typography>
-        <Typography variant="subtitle1" color="text.secondary" sx={{ mb: 2 }}>
-          Schema-driven React form for Pure Pursuit primary group parameter control
-        </Typography>
-      </Box>
+    <Box
+      sx={{
+        minHeight: '100vh',
+        bgcolor: 'background.default',
+        py: 3,
+      }}
+    >
+      <Container maxWidth="md">
+        <Box sx={{ mb: 3 }}>
+          <Typography
+            variant="overline"
+            sx={{
+              color: 'text.secondary',
+              letterSpacing: 1.5,
+            }}
+          >
+            [MS1] FR-08 PRISM Integration Testbed
+          </Typography>
+          <Typography
+            variant="h3"
+            gutterBottom
+            sx={{
+              color: 'text.primary',
+              fontWeight: 500,
+            }}
+          >
+            Zenoh-TS Browser Connection Prototype
+          </Typography>
+          <Typography
+            variant="subtitle1"
+            sx={{
+              color: 'text.secondary',
+              mb: 2,
+            }}
+          >
+            Schema-driven React form for Pure Pursuit primary group parameter control
+          </Typography>
+        </Box>
 
-      <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
-        <Typography variant="h6" gutterBottom>
-          Connection Status
-        </Typography>
-        <ConnectionStatusBadge
-          status={connection.status}
-          error={connection.error}
+        <Paper
+          elevation={0}
+          sx={{
+            p: 3,
+            mb: 2,
+            bgcolor: 'background.paper',
+            borderRadius: 2,
+          }}
+        >
+          <Typography variant="h6" gutterBottom sx={{ color: 'text.primary' }}>
+            Connection Status
+          </Typography>
+          <ConnectionStatusBadge
+            status={connection.status}
+            error={connection.error}
+            routerUrl={connection.routerUrl}
+          />
+        </Paper>
+
+        <ParameterForm
+          connected={connection.status === 'connected'}
           routerUrl={connection.routerUrl}
         />
-      </Paper>
 
-      <ParameterForm
-        connected={connection.status === 'connected'}
-        routerUrl={connection.routerUrl}
-      />
-
-      <Box sx={{ mt: 4, p: 2, bgcolor: 'action.hover', borderRadius: 1 }}>
-        <Typography variant="caption" color="text.secondary">
-          <strong>Note:</strong> This is a prototype demonstrating the browser-based Zenoh
-          connection architecture. Full CDR serialization and Zenoh-TS integration will be
-          implemented in subsequent iterations.
-        </Typography>
-      </Box>
-    </Container>
+        <Box
+          sx={{
+            mt: 3,
+            p: 2,
+            bgcolor: 'rgba(255, 111, 0, 0.08)',
+            borderRadius: 2,
+            border: '1px solid',
+            borderColor: 'rgba(255, 111, 0, 0.2)',
+          }}
+        >
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            <strong style={{ color: '#FF6F00' }}>Note:</strong> This is a prototype demonstrating
+            the browser-based Zenoh connection architecture. Full CDR serialization and Zenoh-TS
+            integration will be implemented in subsequent iterations.
+          </Typography>
+        </Box>
+      </Container>
+    </Box>
   )
 }
 

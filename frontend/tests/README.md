@@ -2,6 +2,8 @@
 
 Automated browser-based integration tests using Playwright.
 
+**Status:** ✅ 6 tests passing in ~20 seconds
+
 ## Prerequisites
 
 Before running tests, ensure the integration testbed is running:

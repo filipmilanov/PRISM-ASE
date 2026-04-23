@@ -13,7 +13,6 @@ export interface ZenohConnection {
 
 const CONNECTION_TIMEOUT_MS = 5000 // 5 seconds
 const RETRY_DELAY_MS = 5000 // Retry every 5 seconds
-const HEALTH_CHECK_INTERVAL_MS = 10000 // Health check every 10 seconds
 
 export function useZenohConnection(routerUrl: string): ZenohConnection {
   const [status, setStatus] = useState<ConnectionStatus>('disconnected')
@@ -25,7 +24,6 @@ export function useZenohConnection(routerUrl: string): ZenohConnection {
     let currentSession: Session | null = null
     let timeoutId: ReturnType<typeof setTimeout> | null = null
     let retryTimeoutId: ReturnType<typeof setTimeout> | null = null
-    let healthCheckIntervalId: ReturnType<typeof setInterval> | null = null
 
     const connect = async () => {
       if (cancelled) return
@@ -59,30 +57,6 @@ export function useZenohConnection(routerUrl: string): ZenohConnection {
           setStatus('connected')
           setError(null)
           console.info('[zenoh] Connected successfully')
-
-          // Start health check
-          healthCheckIntervalId = setInterval(async () => {
-            try {
-              // Try a simple get operation as health check
-              await newSession.get('/__zenoh_health_check__')
-              // If we get here without error, connection is still alive
-            } catch (err) {
-              console.error('[zenoh] Health check failed:', err)
-              if (!cancelled) {
-                const message = 'Connection lost - attempting to reconnect'
-                setError(message)
-                setStatus('error')
-                // Clear interval and trigger reconnect
-                if (healthCheckIntervalId) {
-                  clearInterval(healthCheckIntervalId)
-                  healthCheckIntervalId = null
-                }
-                retryTimeoutId = setTimeout(() => {
-                  connect()
-                }, RETRY_DELAY_MS)
-              }
-            }
-          }, HEALTH_CHECK_INTERVAL_MS)
         } else {
           await newSession.close()
         }
@@ -116,9 +90,6 @@ export function useZenohConnection(routerUrl: string): ZenohConnection {
       }
       if (retryTimeoutId) {
         clearTimeout(retryTimeoutId)
-      }
-      if (healthCheckIntervalId) {
-        clearInterval(healthCheckIntervalId)
       }
       if (currentSession) {
         currentSession

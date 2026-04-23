@@ -240,7 +240,7 @@ test:integration:
   before_script:
     # Install docker-compose and required tools
     - apk add --no-cache py3-pip curl bash
-    - pip3 install docker-compose
+    - pip3 install --break-system-packages docker-compose
     # Verify docker is accessible
     - docker info
     - docker-compose --version

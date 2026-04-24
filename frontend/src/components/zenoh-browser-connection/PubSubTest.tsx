@@ -73,7 +73,7 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
           }
         },
       })
-
+        
       setIsSubscribed(true)
       setStatus({ type: 'success', text: `Subscribed to ${subscribeKeyExpr}` })
       console.info('[pubsub-test] Subscription active')

@@ -149,6 +149,35 @@ validate:no-direct-push-to-master:
     - if: '$CI_COMMIT_BRANCH == "master"'
   allow_failure: false
 
+validate:frontend-lint:
+  stage: validate
+  image: node:20
+  before_script:
+    - cd frontend
+    - npm ci
+  script:
+    - echo "Running frontend linting"
+    - npm run lint
+    - echo "Checking code formatting"
+    - npm run format
+    - echo "Auto-fixing formatting issues"
+    - npm run format:write
+    - echo "Checking if formatting changes were made"
+    - |
+      if [ -n "$(git status --porcelain)" ]; then
+        echo "⚠️  WARNING: Code formatting changes were applied automatically"
+        echo "The following files were reformatted:"
+        git status --short
+        echo ""
+        echo "💡 Tip: Run 'npm run format:write' locally before committing to avoid this."
+      else
+        echo "✅ All code is properly formatted"
+      fi
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "master"'
+  allow_failure: false
+
 # BUILD STAGE
 build:configuration-adapter:
   stage: build
@@ -174,10 +203,17 @@ build:zenoh-router:
 
 build:react-app:
   stage: build
-  image: node:18
+  image: node:20
+  before_script:
+    - cd frontend
+    - npm ci
   script:
     - echo "Building React Web Application"
-    - echo "TODO - Add build steps"
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist/
+    expire_in: 1 week
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "master"'

@@ -49,7 +49,7 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
     try {
       console.info('[pubsub-test] Subscribing to', subscribeKeyExpr)
 
-      const subscriber = await session.declareSubscriber(subscribeKeyExpr, {
+      void (await session.declareSubscriber(subscribeKeyExpr, {
         handler: (sample) => {
           try {
             // Get the CDR payload bytes
@@ -72,8 +72,8 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
             })
           }
         },
-      })
-        
+      }))
+
       setIsSubscribed(true)
       setStatus({ type: 'success', text: `Subscribed to ${subscribeKeyExpr}` })
       console.info('[pubsub-test] Subscription active')

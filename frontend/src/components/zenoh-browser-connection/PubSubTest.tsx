@@ -1,6 +1,23 @@
 import { useState } from 'react'
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import { Box, Button, Card, CardContent, Typography, Alert } from '@mui/material'
+import { getReader } from '../../lib/cdr'
+
+interface CarState {
+  header: {
+    stamp: { sec: number; nanosec: number }
+    frame_id: string
+  }
+  pose: {
+    position: { x: number; y: number; z: number }
+    orientation: { x: number; y: number; z: number; w: number }
+  }
+  velocity: {
+    linear: { x: number; y: number; z: number }
+    angular: { x: number; y: number; z: number }
+  }
+  current_steering_angle: number
+}
 
 interface PubSubTestProps {
   session: Session | null
@@ -8,17 +25,20 @@ interface PubSubTestProps {
 }
 
 export function PubSubTest({ session, connected }: PubSubTestProps) {
-  const [receivedMessages, setReceivedMessages] = useState<string[]>([])
+  const [receivedMessages, setReceivedMessages] = useState<CarState[]>([])
   const [isSubscribed, setIsSubscribed] = useState(false)
   const [status, setStatus] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(
     null,
   )
 
-  // Limit messages to prevent memory issues
-  const MAX_MESSAGES = 100
+  // Limit messages to prevent memory issues (FIFO - First In First Out)
+  const MAX_MESSAGES = 500
 
   // Zenoh key expression for subscribing (with wildcard for DDS type suffix)
   const subscribeKeyExpr = '42/carstate/**'
+
+  // CDR reader for CarState messages
+  const carStateReader = getReader('prism_msgs/CarState')
 
   const startSubscription = async () => {
     if (!session) {
@@ -29,23 +49,30 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
     try {
       console.info('[pubsub-test] Subscribing to', subscribeKeyExpr)
 
-      const subscriber = await session.declareSubscriber(subscribeKeyExpr, {
+      void (await session.declareSubscriber(subscribeKeyExpr, {
         handler: (sample) => {
-          const payload = sample.payload().toString()
-          const timestamp = new Date().toLocaleTimeString()
-          const message = `[${timestamp}] ${payload}`
-          // console.info('[pubsub-test] Received:', message)
-          setReceivedMessages((prev) => {
-            const updated = [...prev, message]
-            // Keep only the last MAX_MESSAGES
-            return updated.slice(-MAX_MESSAGES)
-          })
-        },
-      })
+          try {
+            // Get the CDR payload bytes
+            const payloadBytes = sample.payload().toBytes()
 
-      // Store subscriber for cleanup (in real app, use useEffect cleanup)
-      const globalWindow = window as typeof window & { __testSubscriber?: unknown }
-      globalWindow.__testSubscriber = subscriber
+            // Deserialize CarState message
+            const carState = carStateReader.readMessage(payloadBytes) as CarState
+
+            // console.info('[pubsub-test] Received CarState:', carState)
+            setReceivedMessages((prev) => {
+              const updated = [...prev, carState]
+              // Keep only the last MAX_MESSAGES
+              return updated.slice(-MAX_MESSAGES)
+            })
+          } catch (err) {
+            console.error('[pubsub-test] Failed to deserialize CarState:', err)
+            setStatus({
+              type: 'error',
+              text: `Deserialization error: ${err instanceof Error ? err.message : 'Unknown error'}`,
+            })
+          }
+        },
+      }))
 
       setIsSubscribed(true)
       setStatus({ type: 'success', text: `Subscribed to ${subscribeKeyExpr}` })
@@ -132,25 +159,81 @@ export function PubSubTest({ session, connected }: PubSubTestProps) {
               No messages received yet...
             </Typography>
           ) : (
-            receivedMessages.map((msg, idx) => (
-              <Typography
+            receivedMessages.map((carState, idx) => (
+              <Box
                 key={idx}
-                variant="body2"
                 sx={{
-                  color: '#FF8C00',
-                  fontFamily: 'monospace',
-                  mb: 0.5,
+                  mb: 1,
+                  p: 1,
+                  bgcolor: 'rgba(0, 0, 0, 0.2)',
+                  borderRadius: 1,
+                  borderLeft: '3px solid #FF8C00',
                 }}
               >
-                {msg}
-              </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: 'text.secondary',
+                    display: 'block',
+                    mb: 0.5,
+                  }}
+                >
+                  Message #{receivedMessages.length - idx} • Frame: {carState.header.frame_id}
+                </Typography>
+                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+                  <Box>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      Linear Velocity
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: '#FF8C00', fontFamily: 'monospace', fontSize: '0.75rem' }}
+                    >
+                      x: {carState.velocity.linear.x.toFixed(2)} m/s
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      Steering Angle
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: '#FF8C00', fontFamily: 'monospace', fontSize: '0.75rem' }}
+                    >
+                      {carState.current_steering_angle.toFixed(3)} rad
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      Position
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: '#FF8C00', fontFamily: 'monospace', fontSize: '0.75rem' }}
+                    >
+                      ({carState.pose.position.x.toFixed(2)}, {carState.pose.position.y.toFixed(2)})
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      Angular Vel (z)
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: '#FF8C00', fontFamily: 'monospace', fontSize: '0.75rem' }}
+                    >
+                      {carState.velocity.angular.z.toFixed(3)} rad/s
+                    </Typography>
+                  </Box>
+                </Box>
+              </Box>
             ))
           )}
         </Box>
 
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 2 }}>
-          💡 Tip: Subscribe to receive CarState messages published by the integration testbed when
-          the mock publisher is running.
+          💡 Tip: Subscribe to receive deserialized CarState messages from the integration testbed.
+          Shows linear velocity, steering angle, position, and angular velocity.
         </Typography>
       </CardContent>
     </Card>

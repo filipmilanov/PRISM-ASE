@@ -32,6 +32,7 @@ Useful invocations:
 ```sh
 ./run_stack.sh                          # browser-focused stack: zenohd + mock-stack + adapter-node + viz-web
 ./run_stack.sh --target all             # browser stack plus zenoh-cli
+./run_stack.sh --target rerun           # Rerun viewer stack on port 8081
 ./run_stack.sh --target testbed --test  # rebuild, start, and run pytest in unsecured mode
 ./run_stack.sh --secured --test         # rebuild, start, and run pytest in secured mode
 ./run_stack.sh --start-only --target browser
@@ -48,11 +49,12 @@ Useful invocations:
 The diagram shows the tested Topology B path across `mock-stack`, `adapter-node`, custom `zenohd`, `viz-web`, the browser session, and `zenoh-cli`.
 
 - custom Docker images for `ros2-base`, `mock-stack`, `adapter-node`, `zenohd`, and `viz-web`
-- Compose wiring for `zenohd`, `mock-stack`, `adapter-node`, and `viz-web`
+- Compose wiring for `zenohd`, `mock-stack`, `adapter-node`, `viz-web`, and `viz-rerun`
 - ROS 2 workspace packages `prism_msgs`, `prism_mock_stack`, and `prism_adapter_node`, with a synthetic stand-in for `/pure_pursuit_controller` running in `mock-stack`
 - Zenoh router configuration, session configuration, and provisional ACL scaffolding
 - `contracts/protocol.json` with the pinned Zenoh topic/service key expressions and request/reply framing metadata used by the CLI and tests
 - `viz-web/` browser viewer served by Compose; the page connects directly to the Zenoh remote API over WebSocket and can call adapter services from the browser
+- `viz-rerun/` browser viewer served by Compose; the page connects directly to Zenoh, normalizes the same live topics, embeds the Rerun WebViewer, and keeps Rerun encoding isolated behind a browser-only sink boundary
 
 ## Local Browser Runner
 
@@ -84,7 +86,32 @@ Useful modes:
 For local browser access, the stack publishes:
 
 - `http://localhost:8080` for `viz-web`
+- `http://localhost:8081` for `viz-rerun`
 - `ws://127.0.0.1:10000` for the Zenoh WebSocket endpoint
+
+## Rerun Browser Viewer
+
+`viz-rerun` is the embedded Rerun visualization path:
+
+```sh
+./run_stack.sh --target rerun
+```
+
+It subscribes in the browser through `zenoh-ts`, decodes the existing CDR topic payloads, and emits renderer-neutral scene events for cones, the global path centerline, and car telemetry. Rerun-specific mapping is isolated under `viz-rerun/src/rerun`.
+
+The Rerun viewer is available at:
+
+```text
+http://localhost:8081/?zenoh=ws://127.0.0.1:10000
+```
+
+Trace logging:
+
+```text
+http://localhost:8081/?zenoh=ws://127.0.0.1:10000&trace=1
+```
+
+The selected architecture keeps Zenoh as the upstream live transport. No Rerun sidecar, ingest service, ROS bridge, Foxglove bridge, or local Rerun proxy is used. The current Rerun npm package can receive RRD/table byte chunks through `WebViewer.open_channel`, but it does not provide a browser-side archetype encoder; this is documented in `viz-rerun/docs/browser-rerun-encoding-spike.md`. The app therefore exposes the Rerun boundary and fails that encoder path loudly until the planned Rust/WASM browser encoder is validated.
 
 ![viz-web browser UI](viz-web.png)
 
@@ -101,6 +128,7 @@ For local browser access, the stack publishes:
 | [`ros2_ws/src/prism_adapter_node/`](ros2_ws/src/prism_adapter_node/README.md) | Adapter-facing ROS 2 parameter services with descriptor-backed request validation |
 | [`ros2_ws/src/prism_msgs/`](ros2_ws/src/prism_msgs/README.md) | Local ROS 2 message contracts for the testbed |
 | [`viz-web/`](viz-web/README.md) | Browser viewer served by Compose, with in-browser Zenoh subscriptions, adapter service calls, and D3 rendering |
+| [`viz-rerun/`](viz-rerun/README.md) | Embedded Rerun viewer shell with in-browser Zenoh subscriptions and isolated browser-only Rerun encoding boundary |
 
 ## Troubleshooting
 
@@ -112,4 +140,4 @@ For local browser access, the stack publishes:
 - **Adapter cannot reach the router.** `ZENOH_SESSION_CONFIG_URI` points at `zenoh/session-config.json5`, which lists `tcp/zenohd:7447` as the only endpoint. Host networking and multicast scouting are off by design.
 - **Compose build behavior differs by builder.** Use `run_stack.sh`, or set `COMPOSE_BAKE=false` and keep BuildKit enabled. `DOCKER_BUILDKIT=0` is not supported here because the compose file uses `additional_contexts`.
 
-For local browser testing, Compose publishes `viz-web` on `127.0.0.1:8080` and the Zenoh WebSocket on `127.0.0.1:10000`. Other ports remain compose-internal unless you add local overrides.
+For local browser testing, Compose publishes `viz-web` on `127.0.0.1:8080`, `viz-rerun` on `127.0.0.1:8081`, and the Zenoh WebSocket on `127.0.0.1:10000`. Other ports remain compose-internal unless you add local overrides.

@@ -3,9 +3,10 @@ import { ThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
 import './index.css'
-import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
+import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
 
+import HubIcon from '@mui/icons-material/Hub'
 import Box from '@mui/material/Box'
 import Drawer from '@mui/material/Drawer'
 import AppBar from '@mui/material/AppBar'
@@ -14,9 +15,11 @@ import Typography from '@mui/material/Typography'
 import List from '@mui/material/List'
 import ListItemButton from '@mui/material/ListItemButton'
 import ListItemText from '@mui/material/ListItemText'
-import Divider from '@mui/material/Divider'
 
-const drawerWidth = 280
+import HomePage from './pages/HomePage.tsx'
+import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
+
+const drawerWidth = 220
 
 function Shell() {
   return (
@@ -25,18 +28,25 @@ function Shell() {
         position="fixed"
         sx={{
           zIndex: (t) => t.zIndex.drawer + 1,
+          marginBottom: '10px',
         }}
       >
         <Toolbar>
-          <Typography variant="h6" noWrap component="div">
+          {/* Header */}
+          <Typography variant="h5" noWrap component="div">
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Box component="img" src="/prism.svg" alt="Prism" sx={{ width: 22, height: 22 }} />
               <Box
-                component="span"
+                component={Link}
+                to="/home"
                 sx={{
                   color: (t) => t.palette.primary.main,
+                  textDecoration: 'none',
+                  gap: 1,
+                  display: 'flex',
+                  alignItems: 'center',
                 }}
               >
+                <Box component="img" src="/prism.svg" alt="Prism" sx={{ width: 22, height: 22 }} />
                 PRISM
               </Box>
             </Box>
@@ -56,28 +66,42 @@ function Shell() {
         }}
       >
         <Toolbar />
-
         <Box sx={{ overflow: 'auto' }}>
+          {/* Sidebar Tabs */}
           <List>
-            <ListItemButton selected>
-              <ListItemText primary="Cone Map" />
-            </ListItemButton>
-            <ListItemButton>
-              <ListItemText primary="Parameters" />
+            <ListItemButton
+              component={Link}
+              to="/zenoh"
+              sx={{ color: (t) => t.palette.text.primary }}
+            >
+              <HubIcon sx={{ marginRight: 1 }} />
+              <ListItemText primary="Zenoh Prototype" />
             </ListItemButton>
           </List>
+          {/*
           <Divider />
           <List>
             <ListItemButton>
               <ListItemText primary="About" />
             </ListItemButton>
           </List>
+          */}
+        </Box>
+
+        <Box sx={{ mt: 'auto', p: 2, display: 'flex', justifyContent: 'center' }}>
+          {/* Sidebar footer */}
+          <Typography variant="caption" color="text.secondary">
+            Powered by{' '}
+            <Box component="span" sx={{ color: (t) => t.palette.primary.main }}>
+              PRISM
+            </Box>
+          </Typography>
         </Box>
       </Drawer>
 
       <Box component="main" sx={{ flexGrow: 1, p: 2 }}>
         <Toolbar />
-        <App />
+        <Outlet />
       </Box>
     </Box>
   )
@@ -87,7 +111,15 @@ createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Shell />
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Shell />}>
+            <Route index element={<Navigate to="/home" replace />} />
+            <Route path="/home" element={<HomePage />} />
+            <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
     </ThemeProvider>
   </ErrorBoundary>,
 )

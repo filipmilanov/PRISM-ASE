@@ -1,0 +1,16 @@
+{
+  "testbed": {
+    "overline": "[MS1] FR-08 PRISM Integration Testbed"
+  },
+  "loader": {
+    "ariaLabel": "Loading"
+  },
+  "toast": {
+    "severity": {
+      "error": "Error",
+      "warning": "Warning",
+      "info": "Info",
+      "success": "Success"
+    }
+  }
+}

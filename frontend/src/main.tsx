@@ -21,7 +21,7 @@ import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnec
 
 const drawerWidth = 220
 
-function Shell() {
+export function Shell() {
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
       <AppBar

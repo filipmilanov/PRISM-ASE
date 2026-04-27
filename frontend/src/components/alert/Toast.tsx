@@ -12,7 +12,14 @@ interface ToastProps {
   autoHideDuration?: number
 }
 
-export function Toast({ open, severity, message, title, onClose, autoHideDuration = 4000 }: ToastProps) {
+export function Toast({
+  open,
+  severity,
+  message,
+  title,
+  onClose,
+  autoHideDuration = 4000,
+}: ToastProps) {
   const { t } = useTranslation()
   return (
     <Snackbar

@@ -1,4 +1,9 @@
 {
+  "homePage": {
+    "overline": "Willkommen",
+    "title": "Willkommen bei",
+    "subtitle": "PRISM ist ein webbasiertes Konfigurations- und Visualisierungssystem für das fahrerlose Fahrzeug des TU Wien Racing Teams, das Streckenoperatoren ermöglicht, autonome Fahrkonfigurationsdaten über einen Tablet- oder Laptop-Browser anzuzeigen, zu bearbeiten, zu validieren und zu deployen."
+  },
   "testbed": {
     "overline": "[MS1] FR-08 PRISM Integrationstestumgebung"
   },

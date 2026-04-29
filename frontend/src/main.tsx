@@ -19,6 +19,7 @@ import ListItemText from '@mui/material/ListItemText'
 
 import HomePage from './pages/HomePage.tsx'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
+import { LanguageSelector } from './components/language-selector/LanguageSelector'
 
 const drawerWidth = 220
 
@@ -52,6 +53,9 @@ export function Shell() {
               </Box>
             </Box>
           </Typography>
+          <Box sx={{ ml: 'auto' }}>
+            <LanguageSelector />
+          </Box>
         </Toolbar>
       </AppBar>
 

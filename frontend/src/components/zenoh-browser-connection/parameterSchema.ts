@@ -7,11 +7,30 @@ export type ParameterFieldSchema = {
     step?: number
 }
 
-export const purePursuitParameterSchema: ParameterFieldSchema[] = {
+export const purePursuitParameterSchema: ParameterFieldSchema[] = [
+  {
     name: 'velocity_desired',
-    label: 'Desired Velocity',
+    label: 'Desired velocity',
     unit: 'm/s',
-    type: number,
+    type: 'number',
     group: 'Pure Pursuit',
     step: 0.1,
-}
+  },
+  {
+    name: 'lookahead',
+    label: 'Lookahead',
+    unit: 'm',
+    type: 'number',
+    group: 'Pure Pursuit',
+    step: 0.1,
+  },
+  {
+    name: 'wheelbase',
+    label: 'Wheelbase',
+    unit: 'm',
+    type: 'number',
+    group: 'Pure Pursuit',
+    step: 0.01,
+  },
+]
+

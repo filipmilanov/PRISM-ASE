@@ -105,19 +105,19 @@ export class AdapterClient {
       'prism_msgs/SetParameters_Response',
       {
         auth_token: authToken,
-        parameters
+        parameters,
       },
     )
     const failed = response.results.find((result) => !result.successful)
     if (failed) {
-        console.warn('[AdapterClient] describeParameters errors', response.errors)
+      console.warn('[AdapterClient] describeParameters errors', response.errors)
       throw new Error(failed.reason || 'set_parameters failed')
     }
     return response
   }
 
-   async getParameters(authToken: string, names: string[]): Promise<GetParametersResponse> {
-         console.info('[AdapterClient] getParameters request', { authToken, names })
+  async getParameters(authToken: string, names: string[]): Promise<GetParametersResponse> {
+    console.info('[AdapterClient] getParameters request', { authToken, names })
     const response = await this.call<GetParametersRequest, GetParametersResponse>(
       SERVICE_GET_PARAMETERS,
       'prism_msgs/GetParameters_Request',
@@ -127,7 +127,7 @@ export class AdapterClient {
         names,
       },
     )
-  console.info('[AdapterClient] getParameters response', response)
+    console.info('[AdapterClient] getParameters response', response)
 
     const errors = response.errors?.filter((error) => error.trim() !== '') ?? []
 
@@ -137,7 +137,10 @@ export class AdapterClient {
     return response
   }
 
-   async describeParameters(authToken: string, names: string[]): Promise<DescribeParametersResponse> {
+  async describeParameters(
+    authToken: string,
+    names: string[],
+  ): Promise<DescribeParametersResponse> {
     const response = await this.call<DescribeParametersRequest, DescribeParametersResponse>(
       SERVICE_DESCRIBE_PARAMETERS,
       'prism_msgs/DescribeParameters_Request',
@@ -161,47 +164,45 @@ export class AdapterClient {
     responseType: string,
     request: Req,
   ): Promise<Resp> {
-      console.info('[AdapterClient] callService start', {
-          keyExpr,
-          requestType,
-          responseType,
-          request,
-        })
-
-
+    console.info('[AdapterClient] callService start', {
+      keyExpr,
+      requestType,
+      responseType,
+      request,
+    })
 
     const session = this.sessionProvider()
-            console.info('[AdapterClient] session exists:', Boolean(session))
+    console.info('[AdapterClient] session exists:', Boolean(session))
     if (!session) {
       throw new Error('Zenoh session is not connected')
     }
     const transport = new ZenohQueryTransport(session, this.transportOptions)
     try {
-        const response = await callService(
-          transport,
-          keyExpr,
-          getWriter(requestType),
-          getReader(responseType),
-          request,
-        )
+      const response = await callService(
+        transport,
+        keyExpr,
+        getWriter(requestType),
+        getReader(responseType),
+        request,
+      )
 
-        console.info('[AdapterClient] callService success', {
-          keyExpr,
-          response,
-        })
+      console.info('[AdapterClient] callService success', {
+        keyExpr,
+        response,
+      })
 
-        return response
-      } catch (error) {
-        console.error('[AdapterClient] callService failed', {
-          keyExpr,
-          error,
-        })
+      return response
+    } catch (error) {
+      console.error('[AdapterClient] callService failed', {
+        keyExpr,
+        error,
+      })
 
-        if (error instanceof ServiceCallError) {
-          throw new Error(error.message)
-        }
-
-        throw error
+      if (error instanceof ServiceCallError) {
+        throw new Error(error.message)
       }
+
+      throw error
+    }
   }
 }

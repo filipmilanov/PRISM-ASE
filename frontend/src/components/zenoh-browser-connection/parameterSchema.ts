@@ -1,10 +1,10 @@
 export type ParameterFieldSchema = {
-    name: string
-    label: string
-    unit?: string
-    type: 'number' | 'boolean' | 'string'
-    group: string
-    step?: number
+  name: string
+  label: string
+  unit?: string
+  type: 'number' | 'boolean' | 'string'
+  group: string
+  step?: number
 }
 
 export const purePursuitParameterSchema: ParameterFieldSchema[] = [
@@ -33,4 +33,3 @@ export const purePursuitParameterSchema: ParameterFieldSchema[] = [
     step: 0.01,
   },
 ]
-

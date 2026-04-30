@@ -34,28 +34,25 @@ export function ParameterForm({ connected, routerUrl, session }: ParameterFormPr
 
   const adapterClient = useMemo(() => new AdapterClient(() => session), [session])
 
-  const parameterNames = useMemo(
-    () => purePursuitParameterSchema.map((field) => field.name),
-    [],
-  )
+  const parameterNames = useMemo(() => purePursuitParameterSchema.map((field) => field.name), [])
 
   const fetchParameters = useCallback(async () => {
-      console.info('[ParameterForm] Refresh clicked', {
-          connected,
-          hasSession: Boolean(session),
-          authToken,
-          parameterNames,
-        })
+    console.info('[ParameterForm] Refresh clicked', {
+      connected,
+      hasSession: Boolean(session),
+      authToken,
+      parameterNames,
+    })
     if (!connected || !session) {
-        console.warn('[ParameterForm] Not fetching: not connected or no session')
-        return
+      console.warn('[ParameterForm] Not fetching: not connected or no session')
+      return
     }
 
     setLoading(true)
     setMessage(null)
 
     try {
-        console.info('[ParameterForm] Calling describe/get...')
+      console.info('[ParameterForm] Calling describe/get...')
       const [descriptionResponse, currentResponse] = await Promise.all([
         adapterClient.describeParameters(authToken, parameterNames),
         adapterClient.getParameters(authToken, parameterNames),
@@ -88,7 +85,7 @@ export function ParameterForm({ connected, routerUrl, session }: ParameterFormPr
         text: err instanceof Error ? err.message : 'Failed to fetch parameters',
       })
     } finally {
-        console.info('[ParameterForm] Fetch finished')
+      console.info('[ParameterForm] Fetch finished')
       setLoading(false)
     }
   }, [connected, session, authToken, adapterClient, parameterNames])
@@ -222,7 +219,8 @@ export function ParameterForm({ connected, routerUrl, session }: ParameterFormPr
               />
 
               <Typography variant="caption" color="text.secondary">
-                Current value: {currentValue !== undefined && currentValue !== null
+                Current value:{' '}
+                {currentValue !== undefined && currentValue !== null
                   ? `${currentValue}${field.unit ? ` ${field.unit}` : ''}`
                   : '-'}
                 {range ? ` | Range: ${range.from_value} - ${range.to_value}` : ''}

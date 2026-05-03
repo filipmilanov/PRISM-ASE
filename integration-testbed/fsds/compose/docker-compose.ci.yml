@@ -1,0 +1,7 @@
+services:
+  fsds-simulator:
+    environment:
+      FSDS_RPC_TIMEOUT_SEC: ${FSDS_RPC_TIMEOUT_SEC:-180}
+  fsds-bridge:
+    restart: on-failure:3
+

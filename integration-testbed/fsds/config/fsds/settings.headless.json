@@ -1,0 +1,29 @@
+{
+  "SettingsVersion": 1.2,
+  "SimMode": "Car",
+  "ClockSpeed": 1.0,
+  "ViewMode": "NoDisplay",
+  "Vehicles": {
+    "FSCar": {
+      "VehicleType": "PhysXCar",
+      "AutoCreate": true,
+      "Sensors": {
+        "Imu": {
+          "SensorType": 2,
+          "Enabled": true
+        },
+        "Gps": {
+          "SensorType": 3,
+          "Enabled": true
+        },
+        "Lidar1": {
+          "SensorType": 6,
+          "Enabled": true,
+          "NumberOfChannels": 16,
+          "PointsPerSecond": 100000,
+          "RotationsPerSecond": 10
+        }
+      }
+    }
+  }
+}

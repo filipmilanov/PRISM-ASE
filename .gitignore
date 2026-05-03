@@ -218,6 +218,10 @@ log/
 
 # ROS2 bags
 *.bag
+
+# FSDS local-only asset hydration cache. Large UE/LFS assets stay out of GitLab.
+integration-testbed/fsds/.asset-cache/
+integration-testbed/fsds/backup_repo_with_large_files.zip
 *.bag.active
 *.db3
 *.db3-shm

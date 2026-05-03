@@ -1,0 +1,104 @@
+diff --git a/Signalling/src/PlayerConnection.ts b/Signalling/src/PlayerConnection.ts
+index ef8a7ea..45ebdf2 100644
+--- a/Signalling/src/PlayerConnection.ts
++++ b/Signalling/src/PlayerConnection.ts
+@@ -13,6 +13,7 @@ import { IStreamer } from './StreamerRegistry';
+ import { Logger } from './Logger';
+ import * as LogUtils from './LoggingUtils';
+ import { SignallingServer } from './SignallingServer';
++import { sanitizeLegacyCompatibleOfferSdp } from './Utils';
+ 
+ /**
+  * A connection between the signalling server and a player connection.
+@@ -40,6 +41,7 @@ export class PlayerConnection implements IPlayer, LogUtils.IMessageLogger {
+     private server: SignallingServer;
+     private streamerIdChangeListener: (newId: string) => void;
+     private streamerDisconnectedListener: () => void;
++    private suppressPlayerConnectedMessages: boolean;
+ 
+     /**
+      * Initializes a new connection with given and sane values. Adds listeners for the
+@@ -48,13 +50,15 @@ export class PlayerConnection implements IPlayer, LogUtils.IMessageLogger {
+      * @param ws - The websocket coupled to this player connection.
+      * @param remoteAddress - The remote address of this connection. Only used as display.
+      */
+-    constructor(server: SignallingServer, ws: WebSocket, remoteAddress?: string) {
++    constructor(server: SignallingServer, ws: WebSocket, remoteAddress?: string, _requestUrl?: string) {
+         this.server = server;
+         this.playerId = '';
+         this.subscribedStreamer = null;
+         this.transport = new WebSocketTransportNJS(ws);
+         this.protocol = new SignallingProtocol(this.transport);
+         this.remoteAddress = remoteAddress;
++        this.suppressPlayerConnectedMessages =
++            typeof _requestUrl === 'string' && new URLSearchParams(_requestUrl.split('?')[1] ?? '').has('BrowserSendOffer');
+ 
+         this.transport.on('error', this.onTransportError.bind(this));
+         this.transport.on('close', this.onTransportClose.bind(this));
+@@ -136,10 +140,22 @@ export class PlayerConnection implements IPlayer, LogUtils.IMessageLogger {
+                 return;
+             } else {
+                 Logger.warn(`Subscribing to ${streamerId}`);
++                if (message.type === Messages.offer.typeName) {
++                    this.suppressPlayerConnectedMessages = true;
++                    Logger.debug(
++                        `Player ${this.playerId} is sending the initial offer before subscribing; suppressing playerConnected notification.`
++                    );
++                }
+                 this.subscribe(streamerId);
+             }
+         }
+ 
++        if (typeof (message as Messages.offer).sdp === 'string') {
++            const offer = message as Messages.offer;
++            offer.sdp = sanitizeLegacyCompatibleOfferSdp(offer.sdp);
++        }
++
++        this.subscribedStreamer!.setActivePlayer(this.playerId);
+         message.playerId = this.playerId;
+         LogUtils.logForward(this, this.subscribedStreamer!, message);
+         this.subscribedStreamer!.protocol.sendMessage(message);
+@@ -181,6 +197,13 @@ export class PlayerConnection implements IPlayer, LogUtils.IMessageLogger {
+         this.subscribedStreamer.on('id_changed', this.streamerIdChangeListener);
+         this.subscribedStreamer.on('disconnect', this.streamerDisconnectedListener);
+ 
++        if (this.suppressPlayerConnectedMessages) {
++            Logger.debug(
++                `Player ${this.playerId} is using BrowserSendOffer compatibility mode; skipping playerConnected notification.`
++            );
++            return;
++        }
++
+         const connectedMessage = MessageHelpers.createMessage(Messages.playerConnected, {
+             playerId: this.playerId,
+             dataChannel: true,
+@@ -195,6 +218,14 @@ export class PlayerConnection implements IPlayer, LogUtils.IMessageLogger {
+         }
+ 
+         this.subscribedStreamer.subscribers.delete(this.playerId);
++        this.subscribedStreamer.clearActivePlayer(this.playerId);
++
++        if (this.suppressPlayerConnectedMessages) {
++            this.subscribedStreamer.off('id_changed', this.streamerIdChangeListener);
++            this.subscribedStreamer.off('disconnect', this.streamerDisconnectedListener);
++            this.subscribedStreamer = null;
++            return;
++        }
+ 
+         const disconnectedMessage = MessageHelpers.createMessage(Messages.playerDisconnected, {
+             playerId: this.playerId
+@@ -219,8 +250,12 @@ export class PlayerConnection implements IPlayer, LogUtils.IMessageLogger {
+         Logger.error(`Player (${this.playerId}) transport error ${error.message}`);
+     }
+ 
+-    private onTransportClose(_event: CloseEvent): void {
+-        Logger.debug('PlayerConnection transport close.');
++    private onTransportClose(event: CloseEvent): void {
++        const closeDetails =
++            event.code || event.reason
++                ? ` code=${event.code}${event.reason ? ` reason=${event.reason}` : ''}`
++                : '';
++        Logger.debug(`PlayerConnection transport close.${closeDetails}`);
+         this.disconnect();
+     }
+ 

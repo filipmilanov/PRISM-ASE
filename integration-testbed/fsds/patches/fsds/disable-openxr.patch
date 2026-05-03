@@ -1,0 +1,21 @@
+diff --git a/UE4Project/FSOnline.uproject b/UE4Project/FSOnline.uproject
+index a483f89..b3b11a7 100644
+--- a/UE4Project/FSOnline.uproject
++++ b/UE4Project/FSOnline.uproject
+@@ -36,6 +36,14 @@
+ 				"Win64",
+ 				"Android"
+ 			]
++		},
++		{
++			"Name": "OpenXR",
++			"Enabled": false,
++			"SupportedTargetPlatforms": [
++				"Win64",
++				"Linux"
++			]
+ 		}
+ 	]
+-}
+\ No newline at end of file
++}

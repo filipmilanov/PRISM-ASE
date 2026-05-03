@@ -1,0 +1,17 @@
+name: distro-matrix
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ros_distro: [kilted, jazzy]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg ROS_DISTRO=${{ matrix.ros_distro }} -f docker/ros-bridge/Dockerfile -t fsds/ros-bridge:${{ matrix.ros_distro }} .
+

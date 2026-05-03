@@ -1,0 +1,4 @@
+**/node_modules/
+**/dist/
+**/*.tsbuildinfo
+viz-rerun/rerun-wasm-encoder/target/

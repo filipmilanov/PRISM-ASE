@@ -17,6 +17,7 @@ import {
   type ParameterDescriptor,
 } from '../../lib/adapter-client'
 import { purePursuitParameterSchema } from './parameterSchema'
+import { Slider } from '@mui/material'
 
 interface ParameterFormProps {
   connected: boolean
@@ -217,6 +218,28 @@ export function ParameterForm({ connected, routerUrl, session }: ParameterFormPr
                   },
                 }}
               />
+              <Slider
+                value={Number(inputValues[field.name] ?? 0)}
+                min={range?.from_value}
+                max={range?.to_value}
+                step={field.step ?? 0.1}
+                onChange={(_, value) =>
+                  setInputValues((prev) => ({
+                    ...prev,
+                    [field.name]: String(value),
+                  }))
+                }
+                disabled={!connected || loading || descriptor?.read_only}
+              />
+              <Button onClick={() =>
+                setInputValues(prev => ({
+                  ...prev,
+                  [field.name]: currentValue === null ? '' : String(currentValue),
+                }))
+              }>
+                Reset
+              </Button>
+
 
               <Typography variant="caption" color="text.secondary">
                 Current value:{' '}

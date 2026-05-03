@@ -108,10 +108,17 @@ export class AdapterClient {
         parameters,
       },
     )
-    const failed = response.results.find((result) => !result.successful)
-    if (failed) {
-      console.warn('[AdapterClient] describeParameters errors', response.errors)
-      throw new Error(failed.reason || 'set_parameters failed')
+    const failedResults = response.results.filter((r) => !r.successful)
+
+    if (failedResults.length > 0) {
+      console.warn('[AdapterClient] setParameters failures', failedResults)
+
+      const reasons = failedResults
+        .map((r) => r.reason)
+        .filter(Boolean)
+        .join(', ')
+
+      throw new Error(reasons || 'set_parameters failed')
     }
     return response
   }
@@ -191,7 +198,11 @@ export class AdapterClient {
         response,
       })
 
-      return response
+      if (!response || typeof response !== 'object') {
+        throw new Error('Invalid response from adapter')
+      }
+
+      return response as Resp
     } catch (error) {
       console.error('[AdapterClient] callService failed', {
         keyExpr,

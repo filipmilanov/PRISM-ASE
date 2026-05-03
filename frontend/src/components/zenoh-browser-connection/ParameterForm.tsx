@@ -231,15 +231,16 @@ export function ParameterForm({ connected, routerUrl, session }: ParameterFormPr
                 }
                 disabled={!connected || loading || descriptor?.read_only}
               />
-              <Button onClick={() =>
-                setInputValues(prev => ({
-                  ...prev,
-                  [field.name]: currentValue === null ? '' : String(currentValue),
-                }))
-              }>
+              <Button
+                onClick={() =>
+                  setInputValues((prev) => ({
+                    ...prev,
+                    [field.name]: currentValue === null ? '' : String(currentValue),
+                  }))
+                }
+              >
                 Reset
               </Button>
-
 
               <Typography variant="caption" color="text.secondary">
                 Current value:{' '}

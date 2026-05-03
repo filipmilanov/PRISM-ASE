@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client'
+import './i18n'
 import { ThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
@@ -18,6 +19,7 @@ import ListItemText from '@mui/material/ListItemText'
 
 import HomePage from './pages/HomePage.tsx'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
+import { LanguageSelector } from './components/language-selector/LanguageSelector'
 
 const drawerWidth = 220
 
@@ -51,6 +53,9 @@ export function Shell() {
               </Box>
             </Box>
           </Typography>
+          <Box sx={{ ml: 'auto' }}>
+            <LanguageSelector />
+          </Box>
         </Toolbar>
       </AppBar>
 

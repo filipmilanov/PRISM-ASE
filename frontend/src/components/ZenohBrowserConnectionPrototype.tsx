@@ -1,4 +1,5 @@
 import { Container, Typography, Box, Paper } from '@mui/material'
+import { useTranslation } from 'react-i18next'
 import { ConnectionStatusBadge } from './zenoh-browser-connection/ConnectionStatusBadge'
 import { ParameterForm } from './zenoh-browser-connection/ParameterForm'
 import { PubSubTest } from './zenoh-browser-connection/PubSubTest'
@@ -17,6 +18,7 @@ const ZENOH_ROUTER_URL = import.meta.env.VITE_ZENOH_ROUTER_URL || 'ws://localhos
  * Related to work item #104
  */
 export function ZenohBrowserConnectionPrototype() {
+  const { t } = useTranslation()
   const connection = useZenohConnection(ZENOH_ROUTER_URL)
 
   return (
@@ -36,7 +38,7 @@ export function ZenohBrowserConnectionPrototype() {
               letterSpacing: 1.5,
             }}
           >
-            [MS1] FR-08 PRISM Integration Testbed
+            {t('testbed.overline')}
           </Typography>
           <Typography
             variant="h3"

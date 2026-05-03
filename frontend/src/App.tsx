@@ -2,7 +2,11 @@ import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnec
 import './App.css'
 
 function App() {
-  return <ZenohBrowserConnectionPrototype />
+  return (
+    <>
+      <ZenohBrowserConnectionPrototype />
+    </>
+  )
 }
 
 export default App

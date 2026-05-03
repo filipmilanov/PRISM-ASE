@@ -236,6 +236,7 @@ keystore/
 
 # Docker files
 .dockerignore
+!integration-testbed/.dockerignore
 docker-compose.override.yml
 
 # Docker volumes

@@ -25,8 +25,9 @@ Usage: ./run_stack.sh [options]
 
 Targets:
   --target browser   Start zenohd, mock-stack, adapter-node, and viz-web.
+  --target rerun     Start zenohd, mock-stack, adapter-node, and viz-rerun.
   --target testbed   Start zenohd, mock-stack, adapter-node, and zenoh-cli.
-  --target all       Start zenohd, mock-stack, adapter-node, zenoh-cli, and viz-web.
+  --target all       Start zenohd, mock-stack, adapter-node, zenoh-cli, viz-web, and viz-rerun.
 
 Modes:
   --start-only       Skip teardown and rebuild. Start the selected services only.
@@ -44,6 +45,7 @@ Other:
 Examples:
   ./run_stack.sh
   ./run_stack.sh --target all
+  ./run_stack.sh --target rerun
   ./run_stack.sh --target testbed --test
   ./run_stack.sh --secured --test
   ./run_stack.sh --start-only --target browser
@@ -98,8 +100,8 @@ while (($# > 0)); do
   shift
 done
 
-if [[ "${TARGET}" != "browser" && "${TARGET}" != "testbed" && "${TARGET}" != "all" ]]; then
-  echo "Unsupported target '${TARGET}'. Expected: browser, testbed, or all." >&2
+if [[ "${TARGET}" != "browser" && "${TARGET}" != "rerun" && "${TARGET}" != "testbed" && "${TARGET}" != "all" ]]; then
+  echo "Unsupported target '${TARGET}'. Expected: browser, rerun, testbed, or all." >&2
   exit 1
 fi
 
@@ -140,11 +142,14 @@ target_build_services() {
     browser)
       printf '%s\n' ros2-base zenohd mock-stack adapter-node viz-web
       ;;
+    rerun)
+      printf '%s\n' ros2-base zenohd mock-stack adapter-node viz-rerun
+      ;;
     testbed)
       printf '%s\n' ros2-base zenohd mock-stack adapter-node zenoh-cli
       ;;
     all)
-      printf '%s\n' ros2-base zenohd mock-stack adapter-node zenoh-cli viz-web
+      printf '%s\n' ros2-base zenohd mock-stack adapter-node zenoh-cli viz-web viz-rerun
       ;;
   esac
 }
@@ -154,11 +159,14 @@ target_start_services() {
     browser)
       printf '%s\n' zenohd mock-stack adapter-node viz-web
       ;;
+    rerun)
+      printf '%s\n' zenohd mock-stack adapter-node viz-rerun
+      ;;
     testbed)
       printf '%s\n' zenohd mock-stack adapter-node zenoh-cli
       ;;
     all)
-      printf '%s\n' zenohd mock-stack adapter-node zenoh-cli viz-web
+      printf '%s\n' zenohd mock-stack adapter-node zenoh-cli viz-web viz-rerun
       ;;
   esac
 }
@@ -327,12 +335,16 @@ start_stack() {
     browser)
       wait_for_service viz-web "$(service_wait_mode viz-web healthy)" 180
       ;;
+    rerun)
+      wait_for_service viz-rerun "$(service_wait_mode viz-rerun healthy)" 180
+      ;;
     testbed)
       wait_for_service zenoh-cli running 180
       ;;
     all)
       wait_for_service zenoh-cli running 180
       wait_for_service viz-web "$(service_wait_mode viz-web healthy)" 180
+      wait_for_service viz-rerun "$(service_wait_mode viz-rerun healthy)" 180
       ;;
   esac
 }
@@ -344,16 +356,23 @@ stop_stack() {
 }
 
 print_browser_urls() {
-  if [[ "${TARGET}" != "browser" && "${TARGET}" != "all" ]]; then
-    return
+  if [[ "${TARGET}" == "browser" || "${TARGET}" == "all" ]]; then
+    echo
+    echo "[run_stack] Browser URL:"
+    echo "http://localhost:8080/?zenoh=ws://127.0.0.1:10000"
+    echo
+    echo "[run_stack] Optional trace URL:"
+    echo "http://localhost:8080/?zenoh=ws://127.0.0.1:10000&trace=1"
   fi
 
-  echo
-  echo "[run_stack] Browser URL:"
-  echo "http://localhost:8080/?zenoh=ws://127.0.0.1:10000"
-  echo
-  echo "[run_stack] Optional trace URL:"
-  echo "http://localhost:8080/?zenoh=ws://127.0.0.1:10000&trace=1"
+  if [[ "${TARGET}" == "rerun" || "${TARGET}" == "all" ]]; then
+    echo
+    echo "[run_stack] Rerun browser URL:"
+    echo "http://localhost:8081/?zenoh=ws://127.0.0.1:10000"
+    echo
+    echo "[run_stack] Rerun trace URL:"
+    echo "http://localhost:8081/?zenoh=ws://127.0.0.1:10000&trace=1"
+  fi
 }
 
 run_pytest() {

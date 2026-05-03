@@ -1,0 +1,21 @@
+{
+  "homePage": {
+    "overline": "Welcome",
+    "title": "Welcome to",
+    "subtitle": "PRISM is a web-based configuration and visualization system for the TU Wien Racing driverless car, designed to let trackside operators view, edit, validate, and deploy autonomous-driving configuration data from a tablet or laptop browser."
+  },
+  "testbed": {
+    "overline": "[MS1] FR-08 PRISM Integration Testbed"
+  },
+  "loader": {
+    "ariaLabel": "Loading"
+  },
+  "toast": {
+    "severity": {
+      "error": "Error",
+      "warning": "Warning",
+      "info": "Info",
+      "success": "Success"
+    }
+  }
+}

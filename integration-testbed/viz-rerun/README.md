@@ -86,3 +86,13 @@ npm run build
 The app imports CDR helpers from `../zenoh-cli/src`, so Vite allows filesystem access to the parent integration-testbed directory.
 
 The Vite config uses `vite-plugin-wasm` because `@eclipse-zenoh/zenoh-ts` imports its key-expression WASM module through the ESM integration path that Vite does not handle by default.
+
+## Troubleshooting
+
+- If the 3D view is blank, confirm that the browser is connected to the Zenoh
+  WebSocket and that live samples are being published.
+- If `npm run build` fails, regenerate the committed WASM bindings only after
+  installing the Rust toolchain, the `wasm32-unknown-unknown` target, and
+  `wasm-bindgen-cli`.
+- If the local browser workflow behaves differently from Docker, use
+  `./run_viz_rerun_local.sh` for the split backend/frontend setup.

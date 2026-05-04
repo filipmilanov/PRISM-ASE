@@ -8,6 +8,12 @@ The same browser session can also call `/prism/adapter/get_parameters`, `/prism/
 
 There is no application-side bridge in `viz-web`. The container only serves static assets on `:8080`; the browser opens the Zenoh WebSocket itself on `:10000`.
 
+## Screenshot
+
+The screenshot below shows the `viz-web` browser UI for the integration testbed.
+
+![viz-web browser UI](viz-web.png)
+
 ## Run
 
 From `integration-testbed/`:
@@ -63,3 +69,12 @@ To run the live subscription test against a running local stack:
 ```sh
 PRISM_VIZ_LIVE_TEST=1 deno test -A tests/live-stream_integration_test.ts
 ```
+
+## Troubleshooting
+
+- If the page never reaches `Live`, confirm that `zenohd`, `mock-stack`, and
+  `adapter-node` are running and that `ws://127.0.0.1:10000` is reachable.
+- If adapter actions fail, make sure the auth token matches the current
+  `PRISM_API_KEY` value or leave it empty in debug mode.
+- If the rendered track looks empty, verify that the backend is publishing
+  `/cones`, `/paths/global_path`, and `/carstate`.

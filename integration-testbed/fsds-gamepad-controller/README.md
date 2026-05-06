@@ -111,3 +111,13 @@ appropriate input group or a udev rule.
 
 Use `DRY_RUN=true` or `--dry-run --mock-joystick-file ...` to validate command
 mapping without a running FSDS stack.
+
+## Troubleshooting
+
+- If the controller reports no input, verify that the joystick device is
+  readable and that `JOYSTICK_DEVICE` points at the correct `/dev/input/js*`
+  path.
+- If the browser or controller cannot connect, confirm that the FSDS stack is
+  running and that `ZENOH_ROUTER_URL` matches the local WebSocket endpoint.
+- If manual driving behaves as expected in `DRY_RUN` but not on the live stack,
+  check the safety inputs and the published control topic in the contract file.

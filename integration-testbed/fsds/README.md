@@ -16,6 +16,16 @@ supported.
 If you want to drive the simulator manually, use the sibling
 `fsds-gamepad-controller` package.
 
+## Screenshots
+
+The first screenshot shows the local Pixel Streaming landing page in Chrome at
+`127.0.0.1:8080` before the stream starts. The second screenshot shows the
+3D simulator running through Pixel Streaming.
+
+![FSDS browser start screen](fsds-1.png)
+
+![FSDS 3D simulation via Pixel Streaming](fsds-2.png)
+
 ## Build
 
 ```bash

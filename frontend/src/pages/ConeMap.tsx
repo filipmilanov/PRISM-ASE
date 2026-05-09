@@ -13,10 +13,13 @@ import EditIcon from '@mui/icons-material/Edit'
 import { useZenohConnection } from '../hooks/useZenohConnection'
 import { zenohUrlFromLocation } from '../lib/zenohUrl'
 import { apply, initialHistory, redo, undo } from './cone-map/editorReducer'
-import type { ConeColor, ConeData } from './cone-map/types'
+import type { EditorCommand, HistoryState } from './cone-map/editorReducer'
+import type {ConeColor, ConeData} from './cone-map/types'
 import { ConeMapScene } from './cone-map/ConeMapScene'
 import { CONE_LABEL } from './cone-map/ConeModels'
 import {useZenohCones} from "../hooks/useZenohCones.ts";
+
+type HistoryAction = EditorCommand | { type: 'undo' } | { type: 'redo' }
 
 function randomId() {
     return `manual:${crypto.randomUUID()}`
@@ -28,7 +31,7 @@ export default function ConeMap() {
     const liveCones = useZenohCones(connection.session ?? null)
 
     const [history, dispatch] = useReducer(
-        (h: ReturnType<typeof initialHistory>, action: any) => {
+        (h: HistoryState, action: HistoryAction): HistoryState => {
             if (action.type === 'undo') return undo(h)
             if (action.type === 'redo') return redo(h)
             return apply(h, action)

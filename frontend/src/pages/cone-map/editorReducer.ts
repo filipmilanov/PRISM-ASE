@@ -87,4 +87,3 @@ export function apply(history: HistoryState, cmd: EditorCommand): HistoryState {
     }
   }
 }
-

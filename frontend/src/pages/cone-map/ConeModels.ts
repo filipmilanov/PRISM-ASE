@@ -15,4 +15,3 @@ export const CONE_LABEL: Record<ConeColor, string> = {
   3: 'Orange (small)',
   4: 'Orange (big)',
 }
-

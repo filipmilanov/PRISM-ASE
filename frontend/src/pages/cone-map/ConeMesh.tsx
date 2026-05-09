@@ -6,13 +6,17 @@ import { CONE_MODEL_URL } from './ConeModels'
 
 type GroupProps = ThreeElements['group']
 
-export function ConeMesh({ cone, selected, ...props }: { cone: ConeData; selected: boolean } & GroupProps) {
+export function ConeMesh({
+  cone,
+  selected,
+  ...props
+}: { cone: ConeData; selected: boolean } & GroupProps) {
   const url = CONE_MODEL_URL[cone.color as ConeColor]
   const gltf = useGLTF(url)
 
   const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene])
 
-  const uprightRotation: [number, number, number] = [-Math.PI / 2, 0, 0];
+  const uprightRotation: [number, number, number] = [-Math.PI / 2, 0, 0]
 
   return (
     <group {...props} rotation={uprightRotation}>

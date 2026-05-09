@@ -43,7 +43,7 @@ export function Shell() {
         }}
       >
         <Toolbar>
-            {/* Header */}
+          {/* Header */}
           <IconButton
             edge="start"
             color="inherit"
@@ -95,11 +95,19 @@ export function Shell() {
         <Box sx={{ overflow: 'auto' }}>
           {/* Sidebar Tabs */}
           <List>
-            <ListItemButton component={Link} to="/cone-map" sx={{ color: (t) => t.palette.text.primary }}>
+            <ListItemButton
+              component={Link}
+              to="/cone-map"
+              sx={{ color: (t) => t.palette.text.primary }}
+            >
               <MapIcon sx={{ marginRight: 1 }} />
               <ListItemText primary="Cone Map" />
             </ListItemButton>
-            <ListItemButton component={Link} to="/zenoh" sx={{ color: (t) => t.palette.text.primary }}>
+            <ListItemButton
+              component={Link}
+              to="/zenoh"
+              sx={{ color: (t) => t.palette.text.primary }}
+            >
               <HubIcon sx={{ marginRight: 1 }} />
               <ListItemText primary="Zenoh Prototype" />
             </ListItemButton>

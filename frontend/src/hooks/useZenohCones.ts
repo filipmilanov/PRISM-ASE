@@ -39,7 +39,7 @@ export function useZenohCones(session: Session | null) {
                 ...c,
                 x: c.x,
                 y: c.y,
-                z: (c.z ?? 0),
+                z: c.z ?? 0,
               })),
             )
           } catch (err) {

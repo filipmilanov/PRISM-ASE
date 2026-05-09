@@ -8,4 +8,3 @@ export type ConeData = {
   color: ConeColor
   source: 'live' | 'manual'
 }
-

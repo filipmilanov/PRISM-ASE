@@ -25,6 +25,7 @@ function randomId() {
 export default function ConeMap() {
     const routerUrl = useMemo(() => zenohUrlFromLocation(window.location), [])
     const connection = useZenohConnection(routerUrl)
+    const liveCones = useZenohCones(connection.session ?? null)
 
     const [history, dispatch] = useReducer(
         (h: ReturnType<typeof initialHistory>, action: any) => {
@@ -36,10 +37,7 @@ export default function ConeMap() {
         initialHistory,
     )
 
-    const liveCones = useZenohCones(connection.session ?? null)
-    console.log('session:', connection.session, 'liveCones:', liveCones)
-
-    // Use liveCones as the base, let editor dispatch override them
+    // Use liveCones as the base, rendered for each liveCones update
     useEffect(() => {
         if (liveCones.length > 0) {
             dispatch({ type: 'setFromLive', cones: liveCones })
@@ -70,7 +68,7 @@ export default function ConeMap() {
                 <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ position: 'absolute', inset: 0, minHeight: 0 }}>
                     <Paper sx={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' }}>
                         {/* Top-right edit button */}
-                        <Box sx={{ position: 'absolute', top: 8, right: 8, zIndex: 10 }}>
+                        <Box sx={{ position: 'absolute', top: 10, right: 10, zIndex: 10 }}>
                             <IconButton
                                 size="small"
                                 onClick={(e) => setEditAnchorEl(e.currentTarget)}

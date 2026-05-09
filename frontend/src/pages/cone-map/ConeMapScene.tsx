@@ -27,13 +27,15 @@ export function ConeMapScene(props: {
       <directionalLight intensity={0.8} position={[5, 10, 5]} />
 
       <Grid
-        args={[50, 50]}
-        sectionSize={1}
+        args={[300, 300]}
+        sectionSize={5}
         sectionThickness={1}
         cellSize={0.5}
-        cellThickness={0.5}
-        fadeDistance={30}
+        cellThickness={1.5}
+        fadeDistance={200}
         fadeStrength={1}
+        cellColor={'#1d3a2a'}
+        sectionColor={'#2f7a4f'}
       />
 
       {/* Invisible ground plane for adding/dragging */}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Session, Sample } from '@eclipse-zenoh/zenoh-ts'
 import type { ConeColor, ConeData } from '../pages/cone-map/types'
 import { getReader } from '../lib/cdr'
@@ -13,13 +13,9 @@ type ConeArrayMsg = {
   }>
 }
 
-const DISPLAY_SCALE_MULTIPLIER = 2
-
 export function useZenohCones(session: Session | null) {
   const [cones, setCones] = useState<ConeData[]>([])
   const reader = useMemo(() => getReader('prism_msgs/ConeArray'), [])
-
-  const scaleRef = useRef<number | null>(null)
 
   useEffect(() => {
     if (!session) return
@@ -38,18 +34,12 @@ export function useZenohCones(session: Session | null) {
             const msg = reader.readMessage(raw) as ConeArrayMsg
             const decoded = decodeConeArrayMessage(msg)
 
-            // Compute a scale from the live extent once, then keep it stable.
-            if (scaleRef.current == null) {
-              scaleRef.current = computeInitialScale(decoded)
-            }
-            const scale = (scaleRef.current ?? 1) * DISPLAY_SCALE_MULTIPLIER
-
             setCones(
               decoded.map((c) => ({
                 ...c,
-                x: c.x / scale,
-                y: c.y / scale,
-                z: (c.z ?? 0) / scale,
+                x: c.x,
+                y: c.y,
+                z: (c.z ?? 0),
               })),
             )
           } catch (err) {
@@ -63,7 +53,6 @@ export function useZenohCones(session: Session | null) {
 
     return () => {
       sub?.undeclare()
-      scaleRef.current = null
     }
   }, [session, reader])
 
@@ -97,35 +86,4 @@ function decodeConeArrayMessage(msg: ConeArrayMsg): ConeData[] {
       },
     ]
   })
-}
-
-function computeInitialScale(cones: ConeData[]): number {
-  const TARGET_EXTENT = 25
-  if (cones.length === 0) return 1
-
-  let minX = Infinity
-  let maxX = -Infinity
-  let minY = Infinity
-  let maxY = -Infinity
-
-  for (const c of cones) {
-    if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) continue
-    minX = Math.min(minX, c.x)
-    maxX = Math.max(maxX, c.x)
-    minY = Math.min(minY, c.y)
-    maxY = Math.max(maxY, c.y)
-  }
-
-  if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) {
-    return 1
-  }
-
-  const spanX = Math.max(1e-6, maxX - minX)
-  const spanY = Math.max(1e-6, maxY - minY)
-  const span = Math.max(spanX, spanY)
-
-  const paddedSpan = span * 1.2
-
-  const scale = paddedSpan / (2 * TARGET_EXTENT)
-  return Math.max(1, scale)
 }

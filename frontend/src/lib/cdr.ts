@@ -117,6 +117,39 @@ MSG: geometry_msgs/Vector3
 float64 x
 float64 y
 float64 z`,
+
+  // Cone array (used by ConeMap and viz-web)
+  'prism_msgs/ConeArray': `std_msgs/Header header
+prism_msgs/Cone[] cones
+${'='.repeat(80)}
+MSG: std_msgs/Header
+builtin_interfaces/Time stamp
+string frame_id
+${'='.repeat(80)}
+MSG: builtin_interfaces/Time
+int32 sec
+uint32 nanosec
+${'='.repeat(80)}
+MSG: prism_msgs/Cone
+geometry_msgs/Pose pose
+uint8 color
+uint8 source
+float32 confidence
+${'='.repeat(80)}
+MSG: geometry_msgs/Pose
+geometry_msgs/Point position
+geometry_msgs/Quaternion orientation
+${'='.repeat(80)}
+MSG: geometry_msgs/Point
+float64 x
+float64 y
+float64 z
+${'='.repeat(80)}
+MSG: geometry_msgs/Quaternion
+float64 x
+float64 y
+float64 z
+float64 w`,
 }
 
 const readerCache = new Map<string, FoxgloveReader>()

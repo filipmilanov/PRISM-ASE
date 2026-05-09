@@ -7,8 +7,11 @@ import './index.css'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
 
-import MapIcon from '@mui/icons-material/Map';
+import * as React from 'react'
+import MapIcon from '@mui/icons-material/Map'
 import HubIcon from '@mui/icons-material/Hub'
+import MenuIcon from '@mui/icons-material/Menu'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import Box from '@mui/material/Box'
 import Drawer from '@mui/material/Drawer'
 import AppBar from '@mui/material/AppBar'
@@ -17,16 +20,19 @@ import Typography from '@mui/material/Typography'
 import List from '@mui/material/List'
 import ListItemButton from '@mui/material/ListItemButton'
 import ListItemText from '@mui/material/ListItemText'
+import IconButton from '@mui/material/IconButton'
 
 import HomePage from './pages/HomePage.tsx'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
 import ConeMap from './pages/ConeMap.tsx'
-import PageNotFound from "./pages/PageNotFound.tsx";
+import PageNotFound from './pages/PageNotFound.tsx'
 
-const drawerWidth = 220
+const drawerWidth = 160
 
 export function Shell() {
+  const [drawerOpen, setDrawerOpen] = React.useState(true)
+
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
       <AppBar
@@ -37,7 +43,17 @@ export function Shell() {
         }}
       >
         <Toolbar>
-          {/* Header */}
+            {/* Header */}
+          <IconButton
+            edge="start"
+            color="inherit"
+            aria-label={drawerOpen ? 'collapse sidebar' : 'expand sidebar'}
+            onClick={() => setDrawerOpen((v) => !v)}
+            sx={{ mr: 1 }}
+          >
+            {drawerOpen ? <ChevronLeftIcon /> : <MenuIcon />}
+          </IconButton>
+
           <Typography variant="h5" noWrap component="div">
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Box
@@ -63,13 +79,15 @@ export function Shell() {
       </AppBar>
 
       <Drawer
-        variant="permanent"
+        variant="persistent"
+        open={drawerOpen}
         sx={{
-          width: drawerWidth,
+          width: drawerOpen ? drawerWidth : 0,
           flexShrink: 0,
           '& .MuiDrawer-paper': {
             width: drawerWidth,
             boxSizing: 'border-box',
+            overflowX: 'hidden',
           },
         }}
       >
@@ -77,31 +95,15 @@ export function Shell() {
         <Box sx={{ overflow: 'auto' }}>
           {/* Sidebar Tabs */}
           <List>
-              <ListItemButton
-                  component={Link}
-                  to="/cone-map"
-                  sx={{ color: (t) => t.palette.text.primary }}
-              >
-                  <MapIcon sx={{ marginRight: 1 }} />
-                  <ListItemText primary="Cone Map" />
-              </ListItemButton>
-            <ListItemButton
-              component={Link}
-              to="/zenoh"
-              sx={{ color: (t) => t.palette.text.primary }}
-            >
+            <ListItemButton component={Link} to="/cone-map" sx={{ color: (t) => t.palette.text.primary }}>
+              <MapIcon sx={{ marginRight: 1 }} />
+              <ListItemText primary="Cone Map" />
+            </ListItemButton>
+            <ListItemButton component={Link} to="/zenoh" sx={{ color: (t) => t.palette.text.primary }}>
               <HubIcon sx={{ marginRight: 1 }} />
               <ListItemText primary="Zenoh Prototype" />
             </ListItemButton>
           </List>
-          {/*
-          <Divider />
-          <List>
-            <ListItemButton>
-              <ListItemText primary="About" />
-            </ListItemButton>
-          </List>
-          */}
         </Box>
 
         <Box sx={{ mt: 'auto', p: 2, display: 'flex', justifyContent: 'center' }}>
@@ -134,7 +136,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/home" element={<HomePage />} />
             <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
             <Route path="/cone-map" element={<ConeMap />} />
-              <Route path="*" element={<PageNotFound />} />
+            <Route path="*" element={<PageNotFound />} />
           </Route>
         </Routes>
       </BrowserRouter>

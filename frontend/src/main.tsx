@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client'
+import './i18n'
 import { ThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
@@ -6,8 +7,8 @@ import './index.css'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
 
-import MapIcon from '@mui/icons-material/Map';
 import HubIcon from '@mui/icons-material/Hub'
+import MapIcon from '@mui/icons-material/Map'
 import Box from '@mui/material/Box'
 import Drawer from '@mui/material/Drawer'
 import AppBar from '@mui/material/AppBar'
@@ -19,7 +20,8 @@ import ListItemText from '@mui/material/ListItemText'
 
 import HomePage from './pages/HomePage.tsx'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
-import ConeMap from "./pages/ConeMap.tsx";
+import { LanguageSelector } from './components/language-selector/LanguageSelector'
+import ConeMap from './pages/ConeMap.tsx'
 import PageNotFound from "./pages/PageNotFound.tsx";
 
 const drawerWidth = 220
@@ -54,6 +56,9 @@ export function Shell() {
               </Box>
             </Box>
           </Typography>
+          <Box sx={{ ml: 'auto' }}>
+            <LanguageSelector />
+          </Box>
         </Toolbar>
       </AppBar>
 
@@ -72,14 +77,6 @@ export function Shell() {
         <Box sx={{ overflow: 'auto' }}>
           {/* Sidebar Tabs */}
           <List>
-              <ListItemButton
-                  component={Link}
-                  to="/cone-map"
-                  sx={{ color: (t) => t.palette.text.primary }}
-              >
-                  <MapIcon sx={{ marginRight: 1 }} />
-                  <ListItemText primary="Cone Map" />
-              </ListItemButton>
             <ListItemButton
               component={Link}
               to="/zenoh"
@@ -87,6 +84,14 @@ export function Shell() {
             >
               <HubIcon sx={{ marginRight: 1 }} />
               <ListItemText primary="Zenoh Prototype" />
+            </ListItemButton>
+            <ListItemButton
+              component={Link}
+              to="/cone-map"
+              sx={{ color: (t) => t.palette.text.primary }}
+            >
+              <MapIcon sx={{ marginRight: 1 }} />
+              <ListItemText primary="Cone Map" />
             </ListItemButton>
           </List>
           {/*
@@ -128,7 +133,7 @@ createRoot(document.getElementById('root')!).render(
             <Route index element={<Navigate to="/home" replace />} />
             <Route path="/home" element={<HomePage />} />
             <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
-              <Route path="/cone-map" element={<ConeMap />} />
+            <Route path="/cone-map" element={<ConeMap />} />
               <Route path="*" element={<PageNotFound />} />
           </Route>
         </Routes>

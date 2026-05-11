@@ -36,21 +36,34 @@ interface ParameterFormProps {
 // ─── LED indicator ────────────────────────────────────────────────────────────
 function Led({ on, warn }: { on: boolean; warn?: boolean }) {
   const color = !on ? '#4a1a1a' : warn ? '#f59e0b' : '#22c55e'
-  const glow  = !on ? 'none'    : warn ? '0 0 8px #f59e0b99' : '0 0 8px #22c55e99'
+  const glow = !on ? 'none' : warn ? '0 0 8px #f59e0b99' : '0 0 8px #22c55e99'
   return (
-    <div style={{
-      width: 10, height: 10, borderRadius: '50%',
-      background: color, boxShadow: glow, flexShrink: 0,
-      transition: 'background .3s, box-shadow .3s',
-    }} />
+    <div
+      style={{
+        width: 10,
+        height: 10,
+        borderRadius: '50%',
+        background: color,
+        boxShadow: glow,
+        flexShrink: 0,
+        transition: 'background .3s, box-shadow .3s',
+      }}
+    />
   )
 }
 
 // ─── Parameter card ───────────────────────────────────────────────────────────
 function ParamCard({
-  field, descriptor, inputValue, currentValue, connected, loading, onChange, onReset,
+  field,
+  descriptor,
+  inputValue,
+  currentValue,
+  connected,
+  loading,
+  onChange,
+  onReset,
 }: {
-  field: typeof purePursuitParameterSchema[number]
+  field: (typeof purePursuitParameterSchema)[number]
   descriptor?: ParameterDescriptor
   inputValue: string
   currentValue: number | null
@@ -59,17 +72,17 @@ function ParamCard({
   onChange: (val: string) => void
   onReset: () => void
 }) {
-  const range      = descriptor?.floating_point_range?.[0]
+  const range = descriptor?.floating_point_range?.[0]
   const isReadOnly = descriptor?.read_only ?? false
-  const disabled   = !connected || loading || isReadOnly
+  const disabled = !connected || loading || isReadOnly
 
   // Bounds always come from the server descriptor; 0/100 are safe pre-fetch fallbacks
   const min = range?.from_value ?? 0
-  const max = range?.to_value   ?? 100
+  const max = range?.to_value ?? 100
 
-  const numVal  = parseFloat(inputValue)
+  const numVal = parseFloat(inputValue)
   const safeVal = isNaN(numVal) ? min : Math.min(max, Math.max(min, numVal))
-  const pct     = ((safeVal - min) / (max - min)) * 100
+  const pct = ((safeVal - min) / (max - min)) * 100
   const decimals = (field.step ?? 0.1) < 0.1 ? 2 : 1
 
   const trackBg = (active: boolean) =>
@@ -78,21 +91,37 @@ function ParamCard({
     `#1e1e28 ${pct.toFixed(2)}%,#1e1e28 100%)`
 
   return (
-    <div style={{
-      background: '#111114',
-      border: `1px solid ${isReadOnly ? '#1c1c22' : '#222230'}`,
-      borderRadius: 8,
-      padding: '26px 28px',
-      opacity: isReadOnly ? 0.55 : 1,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 0,
-    }}>
-
+    <div
+      style={{
+        background: '#111114',
+        border: `1px solid ${isReadOnly ? '#1c1c22' : '#222230'}`,
+        borderRadius: 8,
+        padding: '26px 28px',
+        opacity: isReadOnly ? 0.55 : 1,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 0,
+      }}
+    >
       {/* Label + read-only badge */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          marginBottom: 14,
+        }}
+      >
         <div>
-          <div style={{ fontSize: 15, letterSpacing: 2, color: '#aaa', textTransform: 'uppercase', fontWeight: 600 }}>
+          <div
+            style={{
+              fontSize: 15,
+              letterSpacing: 2,
+              color: '#aaa',
+              textTransform: 'uppercase',
+              fontWeight: 600,
+            }}
+          >
             {field.label}
           </div>
           {field.unit && (
@@ -102,11 +131,18 @@ function ParamCard({
           )}
         </div>
         {isReadOnly && (
-          <div style={{
-            fontSize: 11, letterSpacing: 1.5, color: '#c07a4a',
-            background: '#1e1208', border: '1px solid #3a2010',
-            borderRadius: 3, padding: '4px 10px', textTransform: 'uppercase',
-          }}>
+          <div
+            style={{
+              fontSize: 11,
+              letterSpacing: 1.5,
+              color: '#c07a4a',
+              background: '#1e1208',
+              border: '1px solid #3a2010',
+              borderRadius: 3,
+              padding: '4px 10px',
+              textTransform: 'uppercase',
+            }}
+          >
             Read-only
           </div>
         )}
@@ -114,11 +150,17 @@ function ParamCard({
 
       {/* Big value + applied / range metadata */}
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, marginBottom: 20 }}>
-        <div style={{
-          fontSize: 52, fontWeight: 700, letterSpacing: -1,
-          color: '#ebebeb', lineHeight: 1, minWidth: 100,
-          fontVariantNumeric: 'tabular-nums',
-        }}>
+        <div
+          style={{
+            fontSize: 52,
+            fontWeight: 700,
+            letterSpacing: -1,
+            color: '#ebebeb',
+            lineHeight: 1,
+            minWidth: 100,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
           {isNaN(numVal) ? '—' : numVal.toFixed(decimals)}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5, paddingBottom: 5 }}>
@@ -147,7 +189,9 @@ function ParamCard({
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         style={{
-          width: '100%', height: 6, outline: 'none',
+          width: '100%',
+          height: 6,
+          outline: 'none',
           cursor: disabled ? 'default' : 'pointer',
           background: trackBg(!disabled),
           marginBottom: 14,
@@ -161,8 +205,12 @@ function ParamCard({
           onClick={onReset}
           disabled={disabled}
           style={{
-            background: 'none', border: 'none', padding: 0,
-            fontFamily: 'inherit', fontSize: 14, letterSpacing: 1.5,
+            background: 'none',
+            border: 'none',
+            padding: 0,
+            fontFamily: 'inherit',
+            fontSize: 14,
+            letterSpacing: 1.5,
             textTransform: 'uppercase',
             color: disabled ? '#333' : '#777',
             cursor: disabled ? 'default' : 'pointer',
@@ -171,10 +219,14 @@ function ParamCard({
         >
           Reset
         </button>
-        <div style={{
-          fontSize: 14, color: '#555', letterSpacing: 1,
-          fontVariantNumeric: 'tabular-nums',
-        }}>
+        <div
+          style={{
+            fontSize: 14,
+            color: '#555',
+            letterSpacing: 1,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
           {Math.round(pct)}%
         </div>
       </div>
@@ -184,7 +236,10 @@ function ParamCard({
 
 // ─── Footer action buttons ────────────────────────────────────────────────────
 function ActionButton({
-  onClick, disabled, variant, children,
+  onClick,
+  disabled,
+  variant,
+  children,
 }: {
   onClick: () => void
   disabled?: boolean
@@ -193,11 +248,15 @@ function ActionButton({
 }) {
   const shared: React.CSSProperties = {
     fontFamily: "'Courier New', monospace",
-    fontSize: 14, letterSpacing: 2, textTransform: 'uppercase',
-    borderRadius: 5, padding: '13px 24px',
+    fontSize: 14,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    borderRadius: 5,
+    padding: '13px 24px',
     cursor: disabled ? 'default' : 'pointer',
     opacity: disabled ? 0.3 : 1,
-    transition: 'opacity .15s', border: 'none',
+    transition: 'opacity .15s',
+    border: 'none',
   }
   return (
     <button
@@ -215,16 +274,21 @@ function ActionButton({
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
-export function ParameterForm({ connected, routerUrl, session, navbarWidth = 240 }: ParameterFormProps) {
-  const [authToken,     setAuthToken]     = useState('')
-  const [inputValues,   setInputValues]   = useState<Record<string, string>>({})
+export function ParameterForm({
+  connected,
+  routerUrl,
+  session,
+  navbarWidth = 240,
+}: ParameterFormProps) {
+  const [authToken, setAuthToken] = useState('')
+  const [inputValues, setInputValues] = useState<Record<string, string>>({})
   const [currentValues, setCurrentValues] = useState<Record<string, number | null>>({})
-  const [descriptors,   setDescriptors]   = useState<Record<string, ParameterDescriptor>>({})
-  const [loading,       setLoading]       = useState(false)
-  const [isApplying, setIsApplying]       = useState(false)
-  const [message,       setMessage]       = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [descriptors, setDescriptors] = useState<Record<string, ParameterDescriptor>>({})
+  const [loading, setLoading] = useState(false)
+  const [isApplying, setIsApplying] = useState(false)
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
-  const adapterClient  = useMemo(() => new AdapterClient(() => session), [session])
+  const adapterClient = useMemo(() => new AdapterClient(() => session), [session])
   const parameterNames = useMemo(() => purePursuitParameterSchema.map((f) => f.name), [])
 
   // Inject slider thumb CSS once on mount
@@ -232,52 +296,59 @@ export function ParameterForm({ connected, routerUrl, session, navbarWidth = 240
     const tag = document.createElement('style')
     tag.textContent = SLIDER_CSS
     document.head.appendChild(tag)
-    return () => { document.head.removeChild(tag) }
+    return () => {
+      document.head.removeChild(tag)
+    }
   }, [])
 
   // Match page background
   useEffect(() => {
     const prev = document.body.style.background
     document.body.style.background = '#080809'
-    return () => { document.body.style.background = prev }
+    return () => {
+      document.body.style.background = prev
+    }
   }, [])
 
-  const fetchParameters = useCallback(async (showLoading = true) => {
-    if (!connected || !session) return
-    if (showLoading) setLoading(true)
-    try {
-      const [descResp, curResp] = await Promise.all([
-        adapterClient.describeParameters(authToken, parameterNames),
-        adapterClient.getParameters(authToken, parameterNames),
-      ])
+  const fetchParameters = useCallback(
+    async (showLoading = true) => {
+      if (!connected || !session) return
+      if (showLoading) setLoading(true)
+      try {
+        const [descResp, curResp] = await Promise.all([
+          adapterClient.describeParameters(authToken, parameterNames),
+          adapterClient.getParameters(authToken, parameterNames),
+        ])
 
-      const descriptorMap: Record<string, ParameterDescriptor> = {}
-      for (const d of descResp.descriptors) descriptorMap[d.name] = d
+        const descriptorMap: Record<string, ParameterDescriptor> = {}
+        for (const d of descResp.descriptors) descriptorMap[d.name] = d
 
-      const currentValueMap: Record<string, number | null> = {}
-      const inputValueMap:   Record<string, string>        = {}
-      for (const p of curResp.parameters) {
-        const v = p.value.double_value ?? null
-        currentValueMap[p.name] = v
-        inputValueMap[p.name]   = v === null ? '' : String(v)
-      }
-
-      setDescriptors(descriptorMap)
-      setCurrentValues(currentValueMap)
-      setInputValues(inputValueMap)
-      setMessage((prev) => {
-        // only show "loaded" if there is no more important message
-        if (prev?.type === 'success' && prev.text.includes('applied')) {
-          return prev
+        const currentValueMap: Record<string, number | null> = {}
+        const inputValueMap: Record<string, string> = {}
+        for (const p of curResp.parameters) {
+          const v = p.value.double_value ?? null
+          currentValueMap[p.name] = v
+          inputValueMap[p.name] = v === null ? '' : String(v)
         }
-        return { type: 'success', text: 'Parameters loaded' }
-      })
-    } catch (err) {
-      setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Fetch failed' })
-    } finally {
-      if (showLoading) setLoading(false)
-    }
-  }, [connected, session, authToken, adapterClient, parameterNames])
+
+        setDescriptors(descriptorMap)
+        setCurrentValues(currentValueMap)
+        setInputValues(inputValueMap)
+        setMessage((prev) => {
+          // only show "loaded" if there is no more important message
+          if (prev?.type === 'success' && prev.text.includes('applied')) {
+            return prev
+          }
+          return { type: 'success', text: 'Parameters loaded' }
+        })
+      } catch (err) {
+        setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Fetch failed' })
+      } finally {
+        if (showLoading) setLoading(false)
+      }
+    },
+    [connected, session, authToken, adapterClient, parameterNames],
+  )
 
   const applyParameters = async () => {
     if (!connected || !session) return
@@ -305,11 +376,15 @@ export function ParameterForm({ connected, routerUrl, session, navbarWidth = 240
         name: field.name,
         value: {
           type: PARAMETER_DOUBLE,
-          bool_value: false, integer_value: 0,
+          bool_value: false,
+          integer_value: 0,
           double_value: num,
-          string_value: '', byte_array_value: [],
-          bool_array_value: [], integer_array_value: [],
-          double_array_value: [], string_array_value: [],
+          string_value: '',
+          byte_array_value: [],
+          bool_array_value: [],
+          integer_array_value: [],
+          double_array_value: [],
+          string_array_value: [],
         },
       })
     }
@@ -335,45 +410,59 @@ export function ParameterForm({ connected, routerUrl, session, navbarWidth = 240
     }
   }
 
-  useEffect(() => { if (connected) fetchParameters() }, [connected, fetchParameters])
+  useEffect(() => {
+    if (connected) fetchParameters()
+  }, [connected, fetchParameters])
 
   const font: React.CSSProperties = { fontFamily: "'Courier New', Courier, monospace" }
 
   return (
     // Offset left by navbar width so it doesn't sit under the sidebar
-    <div style={{
-      position: 'fixed',
-      top: 0, bottom: 0,
-      left: navbarWidth,
-      right: 0,
-      background: '#0c0c0e',
-      color: '#e0e0e0',
-      ...font,
-      display: 'flex',
-      flexDirection: 'column',
-      overflow: 'hidden',
-    }}>
-
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <div style={{
-        background: '#111114',
-        borderBottom: '1px solid #1e1a1a',
-        padding: '14px 28px',
+    <div
+      style={{
+        position: 'fixed',
+        top: 0,
+        bottom: 0,
+        left: navbarWidth,
+        right: 0,
+        background: '#0c0c0e',
+        color: '#e0e0e0',
+        ...font,
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexShrink: 0,
-      }}>
+        flexDirection: 'column',
+        overflow: 'hidden',
+      }}
+    >
+      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      <div
+        style={{
+          background: '#111114',
+          borderBottom: '1px solid #1e1a1a',
+          padding: '14px 28px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexShrink: 0,
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{ width: 4, height: 42, background: '#c0392b', flexShrink: 0 }} />
           <div>
-            <div style={{ fontSize: 13, letterSpacing: 3, color: '#888', textTransform: 'uppercase' }}>
+            <div
+              style={{ fontSize: 13, letterSpacing: 3, color: '#888', textTransform: 'uppercase' }}
+            >
               Autonomous Navigation
             </div>
-            <div style={{
-              fontSize: 24, letterSpacing: 2.5, color: '#e8e8e8',
-              fontWeight: 700, textTransform: 'uppercase', marginTop: 3,
-            }}>
+            <div
+              style={{
+                fontSize: 24,
+                letterSpacing: 2.5,
+                color: '#e8e8e8',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                marginTop: 3,
+              }}
+            >
               Pure Pursuit Control
             </div>
           </div>
@@ -382,62 +471,91 @@ export function ParameterForm({ connected, routerUrl, session, navbarWidth = 240
         <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
             <Led on={connected} warn={loading} />
-            <span style={{ fontSize: 14, letterSpacing: 2, color: '#888', textTransform: 'uppercase' }}>
+            <span
+              style={{ fontSize: 14, letterSpacing: 2, color: '#888', textTransform: 'uppercase' }}
+            >
               {loading ? 'Busy' : connected ? 'Live' : 'Offline'}
             </span>
           </div>
-          <div style={{
-            background: '#1a1a1d',
-            border: '1px solid #2a2a30',
-            borderRadius: 4,
-            padding: '6px 14px',
-            fontSize: 13,
-            letterSpacing: 1.5,
-            color: '#888',
-          }}>
+          <div
+            style={{
+              background: '#1a1a1d',
+              border: '1px solid #2a2a30',
+              borderRadius: 4,
+              padding: '6px 14px',
+              fontSize: 13,
+              letterSpacing: 1.5,
+              color: '#888',
+            }}
+          >
             {routerUrl.replace(/^.*?\/\//, '').toUpperCase()}
           </div>
         </div>
       </div>
 
       {/* ── Scrollable body ──────────────────────────────────────────────────── */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '20px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-
+      <div
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: '20px 28px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 20,
+        }}
+      >
         {/* Alert banner */}
         {message && (
-          <div style={{
-            padding: '10px 16px', borderRadius: 5,
-            fontSize: 15, letterSpacing: 1, flexShrink: 0,
-            background: message.type === 'success' ? '#0a1a0a' : '#1a0a0a',
-            border: `1px solid ${message.type === 'success' ? '#1a3a1a' : '#3a1a1a'}`,
-            color: message.type === 'success' ? '#4a8a4a' : '#8a4a4a',
-          }}>
-            {message.type === 'success' ? '✓  ' : '✗  '}{message.text}
+          <div
+            style={{
+              padding: '10px 16px',
+              borderRadius: 5,
+              fontSize: 15,
+              letterSpacing: 1,
+              flexShrink: 0,
+              background: message.type === 'success' ? '#0a1a0a' : '#1a0a0a',
+              border: `1px solid ${message.type === 'success' ? '#1a3a1a' : '#3a1a1a'}`,
+              color: message.type === 'success' ? '#4a8a4a' : '#8a4a4a',
+            }}
+          >
+            {message.type === 'success' ? '✓  ' : '✗  '}
+            {message.text}
           </div>
         )}
 
         {/* ── Unified grid: auth tile first, then parameter tiles ─────────── */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-          gap: 14,
-        }}>
-
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+            gap: 14,
+          }}
+        >
           {/* Auth tile — spans full row */}
-          <div style={{
-            gridColumn: '1 / -1',
-            background: '#111114',
-            border: '1px solid #2a2a3a',
-            borderRadius: 8,
-            padding: '16px 24px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 24,
-          }}>
+          <div
+            style={{
+              gridColumn: '1 / -1',
+              background: '#111114',
+              border: '1px solid #2a2a3a',
+              borderRadius: 8,
+              padding: '16px 24px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 24,
+            }}
+          >
             {/* Label */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
               <div style={{ width: 3, height: 18, background: '#ff6f00', flexShrink: 0 }} />
-              <div style={{ fontSize: 15, letterSpacing: 2, color: '#aaa', textTransform: 'uppercase', fontWeight: 600 }}>
+              <div
+                style={{
+                  fontSize: 15,
+                  letterSpacing: 2,
+                  color: '#aaa',
+                  textTransform: 'uppercase',
+                  fontWeight: 600,
+                }}
+              >
                 Session Auth
               </div>
             </div>
@@ -471,11 +589,14 @@ export function ParameterForm({ connected, routerUrl, session, navbarWidth = 240
             />
 
             {/* Status pill */}
-            <div style={{
-              flexShrink: 0,
-              fontSize: 13, letterSpacing: 1,
-              color: authToken ? '#ff6f00' : '#444',
-            }}>
+            <div
+              style={{
+                flexShrink: 0,
+                fontSize: 13,
+                letterSpacing: 1,
+                color: authToken ? '#ff6f00' : '#444',
+              }}
+            >
               {authToken ? '● Token set' : '○ Debug mode'}
             </div>
           </div>
@@ -502,7 +623,9 @@ export function ParameterForm({ connected, routerUrl, session, navbarWidth = 240
         {/* ── Divider ─────────────────────────────────────────────────────────────────── */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, margin: '8px 0' }}>
           <div style={{ flex: 1, height: 1, background: '#1a1a22' }} />
-          <div style={{ fontSize: 10, letterSpacing: 3, color: '#333', textTransform: 'uppercase' }}>
+          <div
+            style={{ fontSize: 10, letterSpacing: 3, color: '#333', textTransform: 'uppercase' }}
+          >
             Telemetry
           </div>
           <div style={{ flex: 1, height: 1, background: '#1a1a22' }} />
@@ -510,19 +633,20 @@ export function ParameterForm({ connected, routerUrl, session, navbarWidth = 240
 
         {/* ── Live telemetry ────────────────────────────────────────────────────────────── */}
         <PubSubTest session={session} connected={connected} />
-
       </div>
 
       {/* ── Footer ──────────────────────────────────────────────────────────── */}
-      <div style={{
-        padding: '14px 28px',
-        borderTop: '1px solid #1a1a1f',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        background: '#0e0e11',
-        flexShrink: 0,
-      }}>
+      <div
+        style={{
+          padding: '14px 28px',
+          borderTop: '1px solid #1a1a1f',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          background: '#0e0e11',
+          flexShrink: 0,
+        }}
+      >
         <ActionButton variant="refresh" onClick={fetchParameters} disabled={!connected || loading}>
           {loading ? '↺  Fetching…' : '↺  Refresh'}
         </ActionButton>

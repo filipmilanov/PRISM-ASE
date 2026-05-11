@@ -17,5 +17,53 @@
       "info": "Info",
       "success": "Success"
     }
+  },
+  "modal": {
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close"
+  },
+  "overrideList": {
+    "oldLabel": "Current",
+    "newLabel": "New",
+    "empty": "No changes"
+  },
+  "parameterEditor": {
+    "overline": "FR-02 Parameter Editor",
+    "title": "Parameter Editor",
+    "subtitle": "Edit Pure Pursuit parameters with schema-driven validation. Velocity is wired end-to-end against the integration mock.",
+    "connection": {
+      "title": "Connection Status"
+    },
+    "authToken": {
+      "label": "Auth Token",
+      "placeholder": "Leave blank in debug mode"
+    },
+    "actions": {
+      "refresh": "Refresh",
+      "apply": "Apply",
+      "revert": "Revert"
+    },
+    "status": {
+      "fixErrors": "Fix the highlighted errors before applying",
+      "noChanges": "No changes to apply",
+      "applySuccess": "Parameters updated successfully",
+      "applyPartial": "Some parameters were rejected — see highlighted fields",
+      "applyFailed": "All parameters were rejected"
+    },
+    "errors": {
+      "required": "This field is required",
+      "notANumber": "Must be a valid number",
+      "notAnInteger": "Must be a whole number",
+      "outOfRange": "Must be between {{min}} and {{max}}",
+      "serverRejected": "Rejected by adapter",
+      "resultLengthMismatch": "Adapter returned an unexpected number of results"
+    },
+    "confirm": {
+      "title": "Confirm parameter override",
+      "subtitle": "Review the changes below before sending them to the vehicle.",
+      "confirm": "Override",
+      "cancel": "Cancel"
+    }
   }
 }

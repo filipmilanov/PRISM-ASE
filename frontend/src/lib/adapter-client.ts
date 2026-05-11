@@ -31,12 +31,12 @@ type ParameterValue = {
   string_array_value: string[]
 }
 
-type Parameter = {
+export type Parameter = {
   name: string
   value: ParameterValue
 }
 
-type SetParametersResult = {
+export type SetParametersResult = {
   successful: boolean
   reason: string
 }

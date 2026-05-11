@@ -17,5 +17,53 @@
       "info": "Info",
       "success": "Erfolg"
     }
+  },
+  "modal": {
+    "cancel": "Abbrechen",
+    "confirm": "Bestätigen",
+    "close": "Schließen"
+  },
+  "overrideList": {
+    "oldLabel": "Aktuell",
+    "newLabel": "Neu",
+    "empty": "Keine Änderungen"
+  },
+  "parameterEditor": {
+    "overline": "FR-02 Parameter-Editor",
+    "title": "Parameter-Editor",
+    "subtitle": "Pure-Pursuit-Parameter mit schemagetriebener Validierung bearbeiten. Velocity ist Ende-zu-Ende mit dem Integrationsmock verbunden.",
+    "connection": {
+      "title": "Verbindungsstatus"
+    },
+    "authToken": {
+      "label": "Auth-Token",
+      "placeholder": "Im Debug-Modus leer lassen"
+    },
+    "actions": {
+      "refresh": "Aktualisieren",
+      "apply": "Übernehmen",
+      "revert": "Zurücksetzen"
+    },
+    "status": {
+      "fixErrors": "Fehler beheben, bevor übernommen wird",
+      "noChanges": "Keine Änderungen zu übernehmen",
+      "applySuccess": "Parameter erfolgreich aktualisiert",
+      "applyPartial": "Einige Parameter wurden abgelehnt — markierte Felder prüfen",
+      "applyFailed": "Alle Parameter wurden abgelehnt"
+    },
+    "errors": {
+      "required": "Dieses Feld ist erforderlich",
+      "notANumber": "Muss eine gültige Zahl sein",
+      "notAnInteger": "Muss eine ganze Zahl sein",
+      "outOfRange": "Muss zwischen {{min}} und {{max}} liegen",
+      "serverRejected": "Vom Adapter abgelehnt",
+      "resultLengthMismatch": "Adapter hat eine unerwartete Anzahl von Ergebnissen geliefert"
+    },
+    "confirm": {
+      "title": "Parameter-Überschreibung bestätigen",
+      "subtitle": "Überprüfe die Änderungen, bevor sie an das Fahrzeug gesendet werden.",
+      "confirm": "Überschreiben",
+      "cancel": "Abbrechen"
+    }
   }
 }

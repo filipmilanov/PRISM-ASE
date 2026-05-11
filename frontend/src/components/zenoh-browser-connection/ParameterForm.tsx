@@ -60,6 +60,7 @@ function ParamCard({
   currentValue,
   connected,
   loading,
+  isApplying,
   onChange,
   onReset,
 }: {
@@ -350,6 +351,60 @@ export function ParameterForm({
     [connected, session, authToken, adapterClient, parameterNames],
   )
 
+  const exportParameters = () => {
+    const data = {
+      version: 1,
+      timestamp: new Date().toISOString(),
+      parameters: inputValues,
+    }
+
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: 'application/json',
+    })
+
+    const url = URL.createObjectURL(blob)
+
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'zenoh-parameters.json'
+    a.click()
+
+    URL.revokeObjectURL(url)
+  }
+
+  const importParameters = (file: File) => {
+    const reader = new FileReader()
+
+    reader.onload = (e) => {
+      try {
+        const parsed = JSON.parse(e.target?.result as string)
+
+        if (!parsed.parameters) {
+          setMessage({ type: 'error', text: 'Invalid parameter file' })
+          return
+        }
+
+        setInputValues((prev) => ({
+          ...prev,
+          ...parsed.parameters,
+        }))
+
+        const timestampText = parsed.timestamp
+          ? ` (saved ${new Date(parsed.timestamp).toLocaleString()})`
+          : ''
+
+        setMessage({
+          type: 'success',
+          text: `Parameters imported ${timestampText}`,
+        })
+      } catch {
+        setMessage({ type: 'error', text: 'Failed to parse file' })
+      }
+    }
+
+    reader.readAsText(file)
+  }
+
   const applyParameters = async () => {
     if (!connected || !session) return
     const parameters: Parameter[] = []
@@ -612,6 +667,7 @@ export function ParameterForm({
               connected={connected}
               loading={loading}
               onChange={(val) => setInputValues((prev) => ({ ...prev, [field.name]: val }))}
+              isApplying={isApplying}
               onReset={() => {
                 const cv = currentValues[field.name]
                 setInputValues((prev) => ({ ...prev, [field.name]: cv == null ? '' : String(cv) }))
@@ -647,6 +703,16 @@ export function ParameterForm({
           flexShrink: 0,
         }}
       >
+        <input
+          type="file"
+          accept="application/json"
+          style={{ display: 'none' }}
+          id="import-file"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) importParameters(file)
+          }}
+        />
         <ActionButton
           variant="refresh"
           onClick={fetchParameters}
@@ -660,6 +726,17 @@ export function ParameterForm({
           disabled={!connected || loading || isApplying}
         >
           {loading ? '⏳  Applying…' : '▶  Apply Parameters'}
+        </ActionButton>
+        <ActionButton variant="refresh" onClick={exportParameters} disabled={!connected}>
+          Export
+        </ActionButton>
+
+        <ActionButton
+          variant="refresh"
+          onClick={() => document.getElementById('import-file')?.click()}
+          disabled={!connected}
+        >
+          Import
         </ActionButton>
         <span style={{ fontSize: 13, letterSpacing: 1, color: '#555', marginLeft: 'auto' }}>
           {routerUrl}

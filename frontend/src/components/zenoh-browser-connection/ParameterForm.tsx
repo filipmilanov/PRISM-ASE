@@ -74,7 +74,7 @@ function ParamCard({
 }) {
   const range = descriptor?.floating_point_range?.[0]
   const isReadOnly = descriptor?.read_only ?? false
-  const disabled = !connected || loading || isReadOnly
+  const disabled = !connected || loading || isApplying || isReadOnly
 
   // Bounds always come from the server descriptor; 0/100 are safe pre-fetch fallbacks
   const min = range?.from_value ?? 0
@@ -574,7 +574,7 @@ export function ParameterForm({
               value={authToken}
               onChange={(e) => setAuthToken(e.target.value)}
               placeholder="Leave blank in debug mode"
-              disabled={!connected || loading}
+              disabled={!connected || loading || isApplying}
               style={{
                 flex: 1,
                 background: '#0c0c0e',
@@ -647,10 +647,18 @@ export function ParameterForm({
           flexShrink: 0,
         }}
       >
-        <ActionButton variant="refresh" onClick={fetchParameters} disabled={!connected || loading}>
+        <ActionButton
+          variant="refresh"
+          onClick={fetchParameters}
+          disabled={!connected || loading || isApplying}
+        >
           {loading ? '↺  Fetching…' : '↺  Refresh'}
         </ActionButton>
-        <ActionButton variant="apply" onClick={applyParameters} disabled={!connected || loading}>
+        <ActionButton
+          variant="apply"
+          onClick={applyParameters}
+          disabled={!connected || loading || isApplying}
+        >
           {loading ? '⏳  Applying…' : '▶  Apply Parameters'}
         </ActionButton>
         <span style={{ fontSize: 13, letterSpacing: 1, color: '#555', marginLeft: 'auto' }}>

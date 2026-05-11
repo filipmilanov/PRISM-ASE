@@ -118,7 +118,7 @@ export class AdapterClient {
         .filter(Boolean)
         .join(', ')
 
-      throw new Error(reasons || 'set_parameters failed')
+      throw new Error(reasons || 'set_parameterss failed')
     }
     return response
   }

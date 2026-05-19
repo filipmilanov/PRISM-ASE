@@ -1,0 +1,124 @@
+diff --git a/AirSim/AirLib/src/api/RpcLibClientBase.cpp b/AirSim/AirLib/src/api/RpcLibClientBase.cpp
+index f0660db..94c3c93 100644
+--- a/AirSim/AirLib/src/api/RpcLibClientBase.cpp
++++ b/AirSim/AirLib/src/api/RpcLibClientBase.cpp
+@@ -26,13 +26,26 @@ STRICT_MODE_OFF
+ 
+ #include "common/common_utils/WindowsApisCommonPre.hpp"
+ #undef FLOAT
++#ifdef check
++#pragma push_macro("check")
+ #undef check
++#define AIRSIM_RESTORE_UE_CHECK
++#endif
+ #include "rpc/client.h"
+ //TODO: HACK: UE4 defines macro with stupid names like "check" that conflicts with msgpack library
+ #ifndef check
+ #define check(expr) (static_cast<void>((expr)))
++#define AIRSIM_DEFINED_DUMMY_CHECK
+ #endif
+ #include "common/common_utils/WindowsApisCommonPost.hpp"
++#ifdef AIRSIM_DEFINED_DUMMY_CHECK
++#undef check
++#undef AIRSIM_DEFINED_DUMMY_CHECK
++#endif
++#ifdef AIRSIM_RESTORE_UE_CHECK
++#pragma pop_macro("check")
++#undef AIRSIM_RESTORE_UE_CHECK
++#endif
+ 
+ #include "api/RpcLibAdapatorsBase.hpp"
+ 
+diff --git a/AirSim/AirLib/src/api/RpcLibServerBase.cpp b/AirSim/AirLib/src/api/RpcLibServerBase.cpp
+index fb709f3..2f23b7b 100644
+--- a/AirSim/AirLib/src/api/RpcLibServerBase.cpp
++++ b/AirSim/AirLib/src/api/RpcLibServerBase.cpp
+@@ -20,13 +20,26 @@ STRICT_MODE_OFF
+ 
+ #include "common/common_utils/WindowsApisCommonPre.hpp"
+ #undef FLOAT
++#ifdef check
++#pragma push_macro("check")
+ #undef check
++#define AIRSIM_RESTORE_UE_CHECK
++#endif
+ #include "rpc/server.h"
+ //TODO: HACK: UE4 defines macro with stupid names like "check" that conflicts with msgpack library
+ #ifndef check
+ #define check(expr) (static_cast<void>((expr)))
++#define AIRSIM_DEFINED_DUMMY_CHECK
+ #endif
+ #include "common/common_utils/WindowsApisCommonPost.hpp"
++#ifdef AIRSIM_DEFINED_DUMMY_CHECK
++#undef check
++#undef AIRSIM_DEFINED_DUMMY_CHECK
++#endif
++#ifdef AIRSIM_RESTORE_UE_CHECK
++#pragma pop_macro("check")
++#undef AIRSIM_RESTORE_UE_CHECK
++#endif
+ 
+ #include "api/RpcLibAdapatorsBase.hpp"
+ #include <functional>
+diff --git a/AirSim/AirLib/src/vehicles/car/api/CarRpcLibClient.cpp b/AirSim/AirLib/src/vehicles/car/api/CarRpcLibClient.cpp
+index 1a7fd0f..762d5b6 100644
+--- a/AirSim/AirLib/src/vehicles/car/api/CarRpcLibClient.cpp
++++ b/AirSim/AirLib/src/vehicles/car/api/CarRpcLibClient.cpp
+@@ -24,13 +24,26 @@ STRICT_MODE_OFF
+ 
+ #include "common/common_utils/WindowsApisCommonPre.hpp"
+ #undef FLOAT
++#ifdef check
++#pragma push_macro("check")
+ #undef check
++#define AIRSIM_RESTORE_UE_CHECK
++#endif
+ #include "rpc/client.h"
+ //TODO: HACK: UE4 defines macro with stupid names like "check" that conflicts with msgpack library
+ #ifndef check
+ #define check(expr) (static_cast<void>((expr)))
++#define AIRSIM_DEFINED_DUMMY_CHECK
+ #endif
+ #include "common/common_utils/WindowsApisCommonPost.hpp"
++#ifdef AIRSIM_DEFINED_DUMMY_CHECK
++#undef check
++#undef AIRSIM_DEFINED_DUMMY_CHECK
++#endif
++#ifdef AIRSIM_RESTORE_UE_CHECK
++#pragma pop_macro("check")
++#undef AIRSIM_RESTORE_UE_CHECK
++#endif
+ 
+ #include "vehicles/car/api/CarRpcLibAdapators.hpp"
+ 
+diff --git a/AirSim/AirLib/src/vehicles/car/api/CarRpcLibServer.cpp b/AirSim/AirLib/src/vehicles/car/api/CarRpcLibServer.cpp
+index 4df1749..d18668c 100644
+--- a/AirSim/AirLib/src/vehicles/car/api/CarRpcLibServer.cpp
++++ b/AirSim/AirLib/src/vehicles/car/api/CarRpcLibServer.cpp
+@@ -21,13 +21,26 @@ STRICT_MODE_OFF
+ 
+ #include "common/common_utils/WindowsApisCommonPre.hpp"
+ #undef FLOAT
++#ifdef check
++#pragma push_macro("check")
+ #undef check
++#define AIRSIM_RESTORE_UE_CHECK
++#endif
+ #include "rpc/server.h"
+ //TODO: HACK: UE4 defines macro with stupid names like "check" that conflicts with msgpack library
+ #ifndef check
+ #define check(expr) (static_cast<void>((expr)))
++#define AIRSIM_DEFINED_DUMMY_CHECK
+ #endif
+ #include "common/common_utils/WindowsApisCommonPost.hpp"
++#ifdef AIRSIM_DEFINED_DUMMY_CHECK
++#undef check
++#undef AIRSIM_DEFINED_DUMMY_CHECK
++#endif
++#ifdef AIRSIM_RESTORE_UE_CHECK
++#pragma pop_macro("check")
++#undef AIRSIM_RESTORE_UE_CHECK
++#endif
+ 
+ #include "vehicles/car/api/CarRpcLibAdapators.hpp"
+ 

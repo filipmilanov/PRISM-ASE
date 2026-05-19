@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+load_pins
+
+require_cmd docker
+fsds_root="${FSDS_SOURCE_DIR:-${REPO_ROOT}/third_party/fsds}"
+if [[ ! -d "${fsds_root}" ]]; then
+  die "${EX_PROPRIETARY}" "FSDS source missing at ${fsds_root}"
+fi
+
+mkdir -p "${REPO_ROOT}/artifacts/simulator"
+docker build \
+  --build-arg "UE_427_BUILDER_IMAGE=${UE_427_BUILDER_IMAGE}" \
+  --build-arg "VCS_REF=${FSDS_REF}" \
+  --build-arg "BUILD_DATE=$(date -Iseconds)" \
+  -f "${REPO_ROOT}/docker/simulator-builder/Dockerfile" \
+  -t fsds/simulator-builder:local \
+  "${REPO_ROOT}"
+
+uproject="$(find "${fsds_root}" -maxdepth 4 -name '*.uproject' -print -quit)"
+if [[ -z "${uproject}" ]]; then
+  die "${EX_PROPRIETARY}" "missing FSDS .uproject under ${fsds_root}"
+fi
+
+python3 - "${uproject}" <<'PY'
+import json
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+data = json.loads(path.read_text())
+plugins = data.setdefault("Plugins", [])
+for plugin in plugins:
+    if plugin.get("Name") == "PixelStreaming":
+        plugin["Enabled"] = True
+        break
+else:
+    plugins.append({"Name": "PixelStreaming", "Enabled": True})
+path.write_text(json.dumps(data, indent="\t") + "\n")
+PY
+
+airsim_header="${fsds_root}/UE4Project/Plugins/AirSim/Source/AirLib/include/common/AirSimSettings.hpp"
+if [[ ! -f "${airsim_header}" ]]; then
+  if [[ "${FSDS_FETCH_ASSETS:-1}" == "1" ]]; then
+    log "FSDS_ASSETS_MISSING: running scripts/fetch_fsds_assets.sh"
+    "${SCRIPT_DIR}/fetch_fsds_assets.sh"
+  else
+    die "${EX_PROPRIETARY}" "FSDS large assets are missing; run ./scripts/fetch_fsds_assets.sh or set FSDS_FETCH_ASSETS=1"
+  fi
+fi
+
+"${SCRIPT_DIR}/apply_fsds_patches.sh"
+
+builder_command="$(cat <<'BUILDER_COMMAND'
+set -euo pipefail
+
+chown -R ue4:ue4 /workspace/.ccache /workspace/.unreal-ddc
+
+runuser -u ue4 -- bash -lc '
+set -euo pipefail
+export UE_SharedDataCachePath=/workspace/.unreal-ddc
+
+disable_engine_vr_plugins() {
+  for plugin in \
+    /home/ue4/UnrealEngine/Engine/Plugins/Runtime/OpenXR/OpenXR.uplugin \
+    /home/ue4/UnrealEngine/Engine/Plugins/Runtime/OpenXREyeTracker/OpenXREyeTracker.uplugin \
+    /home/ue4/UnrealEngine/Engine/Plugins/Runtime/OpenXRHandTracking/OpenXRHandTracking.uplugin \
+    /home/ue4/UnrealEngine/Engine/Plugins/Runtime/OpenXRMsftHandInteraction/OpenXRMsftHandInteraction.uplugin \
+    /home/ue4/UnrealEngine/Engine/Plugins/Runtime/Oculus/OculusOpenXR/OculusOpenXR.uplugin \
+    /home/ue4/UnrealEngine/Engine/Plugins/Runtime/Oculus/OculusVR/OculusVR.uplugin \
+    /home/ue4/UnrealEngine/Engine/Plugins/Runtime/Steam/SteamVR/SteamVR.uplugin
+  do
+    if [[ -f "${plugin}" ]]; then
+      python3 - "${plugin}" <<'"'"'PY'"'"'
+import json
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+data = json.loads(path.read_text())
+data["EnabledByDefault"] = False
+path.write_text(json.dumps(data, indent=2) + "\n")
+PY
+    fi
+  done
+}
+
+disable_engine_vr_plugins
+find /workspace/fsds -path /workspace/fsds/.git -prune -o -name "*.sh" -type f -exec chmod +x {} +
+rm -rf /workspace/fsds/UE4Project/Plugins/AirSim/Source/AirLib
+cd /workspace/fsds/AirSim
+bash ./build.sh
+uat=/home/ue4/UnrealEngine/Engine/Build/BatchFiles/RunUAT.sh
+if [[ ! -x "${uat}" ]]; then
+  uat=$(command -v RunUAT.sh)
+fi
+env "UE-SharedDataCachePath=/workspace/.unreal-ddc" UE_SharedDataCachePath=/workspace/.unreal-ddc "${uat}" BuildCookRun -project="/workspace/fsds/__UPROJECT_REL__" -noP4 -platform=Linux -clientconfig=Shipping -serverconfig=Shipping -cook -allmaps -build -stage -pak -archive -archivedirectory=/workspace/out
+'
+BUILDER_COMMAND
+)"
+builder_command="${builder_command/__UPROJECT_REL__/${uproject#${fsds_root}/}}"
+
+docker run --rm \
+  -v "${fsds_root}:/workspace/fsds:rw" \
+  -v "${REPO_ROOT}/artifacts/simulator:/workspace/out:rw" \
+  -v fsds-simulator-ccache:/workspace/.ccache:rw \
+  -v fsds-unreal-ddc:/workspace/.unreal-ddc:rw \
+  fsds/simulator-builder:local \
+  bash -lc "${builder_command}"
+
+if ! find "${REPO_ROOT}/artifacts/simulator" -type f -perm -111 -print -quit | grep -q .; then
+  die "${EX_SOFTWARE}" "simulator packaging completed but no executable artifact was found"
+fi
+
+log "SIMULATOR_PACKAGED: ${REPO_ROOT}/artifacts/simulator"

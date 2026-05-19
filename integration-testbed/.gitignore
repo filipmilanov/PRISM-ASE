@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 /.env
+fsds/.runtime/
+fsds/third_party/
+

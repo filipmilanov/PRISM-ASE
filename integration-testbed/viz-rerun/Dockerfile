@@ -1,5 +1,16 @@
 # syntax=docker/dockerfile:1.6
 
+FROM denoland/deno:debian AS schemas
+
+WORKDIR /opt/prism
+
+COPY zenoh-cli /opt/prism/zenoh-cli
+COPY ros2_ws/src/prism_msgs /opt/prism/ros2_ws/src/prism_msgs
+
+WORKDIR /opt/prism/zenoh-cli
+RUN deno task collect-schemas
+
+
 FROM node:22-bookworm AS builder
 
 WORKDIR /opt/prism
@@ -11,6 +22,7 @@ RUN npm install
 WORKDIR /opt/prism
 COPY viz-rerun /opt/prism/viz-rerun
 COPY zenoh-cli /opt/prism/zenoh-cli
+COPY --from=schemas /opt/prism/zenoh-cli/src/generated /opt/prism/zenoh-cli/src/generated
 COPY contracts /opt/prism/contracts
 COPY ros2_ws/src/prism_msgs /opt/prism/ros2_ws/src/prism_msgs
 

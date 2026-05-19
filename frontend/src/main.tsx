@@ -1,10 +1,130 @@
-import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import './i18n'
+import { ThemeProvider } from '@mui/material/styles'
+import CssBaseline from '@mui/material/CssBaseline'
+import theme from './theme.ts'
 import './index.css'
-import App from './App.tsx'
+import { ErrorBoundary } from './components/ErrorBoundary.tsx'
+import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
+
+import HubIcon from '@mui/icons-material/Hub'
+import Box from '@mui/material/Box'
+import Drawer from '@mui/material/Drawer'
+import AppBar from '@mui/material/AppBar'
+import Toolbar from '@mui/material/Toolbar'
+import Typography from '@mui/material/Typography'
+import List from '@mui/material/List'
+import ListItemButton from '@mui/material/ListItemButton'
+import ListItemText from '@mui/material/ListItemText'
+
+import HomePage from './pages/HomePage.tsx'
+import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
+import { LanguageSelector } from './components/language-selector/LanguageSelector'
+
+const drawerWidth = 220
+
+export function Shell() {
+  return (
+    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+      <AppBar
+        position="fixed"
+        sx={{
+          zIndex: (t) => t.zIndex.drawer + 1,
+          marginBottom: '10px',
+        }}
+      >
+        <Toolbar>
+          {/* Header */}
+          <Typography variant="h5" noWrap component="div">
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box
+                component={Link}
+                to="/home"
+                sx={{
+                  color: (t) => t.palette.primary.main,
+                  textDecoration: 'none',
+                  gap: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
+                <Box component="img" src="/prism.svg" alt="Prism" sx={{ width: 22, height: 22 }} />
+                PRISM
+              </Box>
+            </Box>
+          </Typography>
+          <Box sx={{ ml: 'auto' }}>
+            <LanguageSelector />
+          </Box>
+        </Toolbar>
+      </AppBar>
+
+      <Drawer
+        variant="permanent"
+        sx={{
+          width: drawerWidth,
+          flexShrink: 0,
+          '& .MuiDrawer-paper': {
+            width: drawerWidth,
+            boxSizing: 'border-box',
+          },
+        }}
+      >
+        <Toolbar />
+        <Box sx={{ overflow: 'auto' }}>
+          {/* Sidebar Tabs */}
+          <List>
+            <ListItemButton
+              component={Link}
+              to="/zenoh"
+              sx={{ color: (t) => t.palette.text.primary }}
+            >
+              <HubIcon sx={{ marginRight: 1 }} />
+              <ListItemText primary="Zenoh Prototype" />
+            </ListItemButton>
+          </List>
+          {/*
+          <Divider />
+          <List>
+            <ListItemButton>
+              <ListItemText primary="About" />
+            </ListItemButton>
+          </List>
+          */}
+        </Box>
+
+        <Box sx={{ mt: 'auto', p: 2, display: 'flex', justifyContent: 'center' }}>
+          {/* Sidebar footer */}
+          <Typography variant="caption" color="text.secondary">
+            Powered by{' '}
+            <Box component="span" sx={{ color: (t) => t.palette.primary.main }}>
+              PRISM
+            </Box>
+          </Typography>
+        </Box>
+      </Drawer>
+
+      <Box component="main" sx={{ flexGrow: 1, p: 2 }}>
+        <Toolbar />
+        <Outlet />
+      </Box>
+    </Box>
+  )
+}
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+  <ErrorBoundary>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Shell />}>
+            <Route index element={<Navigate to="/home" replace />} />
+            <Route path="/home" element={<HomePage />} />
+            <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </ThemeProvider>
+  </ErrorBoundary>,
 )

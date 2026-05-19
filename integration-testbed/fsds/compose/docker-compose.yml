@@ -1,0 +1,175 @@
+name: ${COMPOSE_PROJECT_NAME:-fsds}
+
+x-common-env: &common-env
+  ROS_DISTRO: ${ROS_DISTRO:-kilted}
+  ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
+  RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_zenoh_cpp}
+  ZENOH_CONFIG_OVERRIDE: ${ZENOH_CONFIG_OVERRIDE:-transport/shared_memory/enabled=false}
+
+x-config-volume: &config-volume
+  - ../config:/config:ro
+
+x-artifact-volume: &artifact-volume
+  - fsds-artifacts:/artifacts
+
+services:
+  zenoh-router:
+    profiles: ["default", "local-dev", "headless", "ci", "debug"]
+    build:
+      context: ..
+      dockerfile: docker/zenoh-router/Dockerfile
+    image: fsds/zenoh-router:local
+    network_mode: host
+    environment:
+      <<: *common-env
+      ZENOH_ROUTER_CONFIG_URI: /config/zenoh/router.json5
+    volumes:
+      - ../config/zenoh:/config/zenoh:ro
+      - fsds-artifacts:/artifacts
+    healthcheck:
+      test: ["CMD", "/healthcheck_router.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  pixelstream-signalling:
+    profiles: ["default", "local-dev", "ci", "debug"]
+    build:
+      context: ../third_party/PixelStreamingInfrastructure
+      dockerfile: SignallingWebServer/Dockerfile
+    image: fsds/pixelstream-signalling:local
+    network_mode: host
+    command:
+      - --frontend-dir
+      - /SignallingWebServer/SignallingWebServer/www
+      - --
+      - --player_port
+      - "8080"
+      - --streamer_port
+      - "8888"
+      - --sfu_port
+      - "8889"
+      - --peer_options_file
+      - /config/pixelstreaming/peer_options.json
+    volumes:
+      - ../config/pixelstreaming:/config/pixelstreaming:ro
+      - fsds-artifacts:/artifacts
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+
+  coturn:
+    profiles: ["default", "ci"]
+    build:
+      context: ..
+      dockerfile: docker/coturn/Dockerfile
+    image: fsds/coturn:local
+    network_mode: host
+    volumes:
+      - ../config/pixelstreaming/turnserver.conf:/etc/coturn/turnserver.conf:ro
+
+  fsds-simulator:
+    profiles: ["default", "local-dev", "headless", "ci", "debug"]
+    build:
+      context: ..
+      dockerfile: docker/simulator-runtime/Dockerfile
+    image: fsds/simulator-runtime:local
+    network_mode: host
+    shm_size: "2gb"
+    runtime: nvidia
+    gpus: all
+    environment:
+      FSDS_MODE: ${FSDS_MODE:-pixelstreaming}
+      FSDS_SETTINGS_PATH: ${FSDS_SETTINGS_PATH:-/config/fsds/settings.default.json}
+      FSDS_RESOLUTION_X: ${FSDS_RESOLUTION_X:-1280}
+      FSDS_RESOLUTION_Y: ${FSDS_RESOLUTION_Y:-720}
+      FSDS_MAP: ${FSDS_MAP:-/Game/TrainingMap}
+      FSDS_RPC_TIMEOUT_SEC: ${FSDS_RPC_TIMEOUT_SEC:-120}
+      PS_IP: ${PS_IP:-127.0.0.1}
+      PS_PORT: ${PS_PORT:-8888}
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics,video
+    volumes:
+      - ../config:/config:ro
+      - fsds-artifacts:/artifacts
+      - fsds-simulator-run:/var/run/fsds-simulator
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "/opt/fsds/scripts/healthcheck_simulator.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+
+  fsds-bridge:
+    profiles: ["default", "local-dev", "headless", "ci", "debug"]
+    build:
+      context: ..
+      dockerfile: docker/ros-bridge/Dockerfile
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:-kilted}
+    image: fsds/ros-bridge:local
+    network_mode: host
+    shm_size: "2gb"
+    environment:
+      <<: *common-env
+      ZENOH_ROUTER_HOST: ${ZENOH_ROUTER_HOST:-localhost}
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}
+      FSDS_BRIDGE_NAMESPACE: ${FSDS_BRIDGE_NAMESPACE:-fsds}
+      FSDS_BRIDGE_RPC_HOST: ${FSDS_BRIDGE_RPC_HOST:-localhost}
+      FSDS_BRIDGE_RPC_PORT: ${FSDS_BRIDGE_RPC_PORT:-41451}
+      FSDS_BRIDGE_COMPETITION_MODE: ${FSDS_BRIDGE_COMPETITION_MODE:-false}
+      FSDS_RPC_TIMEOUT_SEC: ${FSDS_RPC_TIMEOUT_SEC:-120}
+    volumes:
+      - ../config:/config:ro
+      - fsds-artifacts:/artifacts
+      - fsds-bridge-run:/var/run/fsds-bridge
+    healthcheck:
+      test: ["CMD", "/opt/fsds/scripts/healthcheck_bridge.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+      fsds-simulator:
+        condition: service_started
+
+  autonomy-test-client:
+    profiles: ["ci"]
+    build:
+      context: ..
+      dockerfile: docker/autonomy-test-client/Dockerfile
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:-kilted}
+    image: fsds/autonomy-test-client:local
+    network_mode: host
+    shm_size: "2gb"
+    environment:
+      <<: *common-env
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}
+    volumes:
+      - ../config:/config:ro
+      - fsds-artifacts:/artifacts
+    command: ["/opt/fsds/scripts/test_smoke.sh"]
+
+  browser-test-client:
+    profiles: ["ci"]
+    build:
+      context: ..
+      dockerfile: docker/test-runner/Dockerfile
+    image: fsds/test-runner:local
+    network_mode: host
+    environment:
+      CIRRUS_HTTP_PORT: ${CIRRUS_HTTP_PORT:-8080}
+    volumes:
+      - fsds-artifacts:/artifacts
+    command: ["/opt/fsds/scripts/test_e2e.sh"]
+
+volumes:
+  fsds-artifacts:
+  fsds-simulator-run:
+  fsds-bridge-run:

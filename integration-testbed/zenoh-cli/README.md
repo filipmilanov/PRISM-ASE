@@ -82,3 +82,12 @@ are not published in `@foxglove/rosmsg-msgs-common`: `rcl_interfaces/*`, plus
 the `std_msgs`/`geometry_msgs`/`nav_msgs` subset actually referenced by
 `prism_msgs` and the published topics. They mirror the upstream ROS Kilted
 definitions verbatim.
+
+## Troubleshooting
+
+- If a command exits with `2`, check `ZENOH_ROUTER_URL`, `ROS_DOMAIN_ID`, and
+  `PRISM_PROTOCOL_CONTRACT_PATH`.
+- If a command exits with `3`, verify that `zenohd` is running and that the
+  WebSocket URL points at the `zenoh-plugin-remote-api` endpoint.
+- If a parameter update is rejected, inspect the `reason_code` field in the
+  JSON output.

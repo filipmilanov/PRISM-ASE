@@ -40,6 +40,7 @@ components/telemetry-view/
 ## Usage
 
 The TelemetryView is automatically mounted in the app shell and shown/hidden based on route:
+
 - Route: `/telemetry`
 - Always mounted to preserve state between tab switches
 - Hidden with CSS when not active

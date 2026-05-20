@@ -1,11 +1,11 @@
-import type { SceneSnapshot } from "./domain/sceneState";
+import type { SceneSnapshot } from './domain/sceneState'
 
 type Props = {
-  snapshot: SceneSnapshot;
-};
+  snapshot: SceneSnapshot
+}
 
 export function TelemetryCards({ snapshot }: Props) {
-  const car = snapshot.car;
+  const car = snapshot.car
   return (
     <section className="panel">
       <h2>Telemetry</h2>
@@ -22,11 +22,11 @@ export function TelemetryCards({ snapshot }: Props) {
       <dl className="metric-list">
         <div>
           <dt>ROS stamp</dt>
-          <dd>{car?.stampLabel ?? "n/a"}</dd>
+          <dd>{car?.stampLabel ?? 'n/a'}</dd>
         </div>
       </dl>
     </section>
-  );
+  )
 }
 
 function Metric({ label, value, unit }: { label: string; value: string; unit: string }) {
@@ -36,9 +36,9 @@ function Metric({ label, value, unit }: { label: string; value: string; unit: st
       <strong>{value}</strong>
       <small>{unit}</small>
     </div>
-  );
+  )
 }
 
 function formatNumber(value: number | undefined): string {
-  return value === undefined ? "n/a" : value.toFixed(2);
+  return value === undefined ? 'n/a' : value.toFixed(2)
 }

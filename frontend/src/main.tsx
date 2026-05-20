@@ -107,7 +107,9 @@ export function Shell() {
 
       <Box component="main" sx={{ flexGrow: 1, p: 0 }}>
         <Toolbar />
-        <Box sx={{ display: location.pathname === '/telemetry' ? 'block' : 'none', height: '100%' }}>
+        <Box
+          sx={{ display: location.pathname === '/telemetry' ? 'block' : 'none', height: '100%' }}
+        >
           <TelemetryView />
         </Box>
         {location.pathname !== '/telemetry' && <Outlet />}

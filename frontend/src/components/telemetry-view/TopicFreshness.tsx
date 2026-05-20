@@ -1,15 +1,15 @@
-import type { SceneSnapshot, TopicName } from "./domain/sceneState";
+import type { SceneSnapshot, TopicName } from './domain/sceneState'
 
 type Props = {
-  snapshot: SceneSnapshot;
-  nowMs: number;
-};
+  snapshot: SceneSnapshot
+  nowMs: number
+}
 
 const TOPICS: Array<[TopicName, string]> = [
-  ["cones", "/cones"],
-  ["centerline", "/paths/global_path"],
-  ["carstate", "/carstate"],
-];
+  ['cones', '/cones'],
+  ['centerline', '/paths/global_path'],
+  ['carstate', '/carstate'],
+]
 
 export function TopicFreshness({ snapshot, nowMs }: Props) {
   return (
@@ -24,12 +24,12 @@ export function TopicFreshness({ snapshot, nowMs }: Props) {
         ))}
       </dl>
     </section>
-  );
+  )
 }
 
 function formatAge(receivedAtMs: number | null, nowMs: number): string {
   if (receivedAtMs === null) {
-    return "waiting";
+    return 'waiting'
   }
-  return `${Math.max(0, (nowMs - receivedAtMs) / 1000).toFixed(1)}s ago`;
+  return `${Math.max(0, (nowMs - receivedAtMs) / 1000).toFixed(1)}s ago`
 }

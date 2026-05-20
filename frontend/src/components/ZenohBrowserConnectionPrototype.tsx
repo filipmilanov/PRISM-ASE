@@ -77,7 +77,11 @@ export function ZenohBrowserConnectionPrototype() {
             label="Zenoh Connection"
             status={connection.status}
             message={connection.error}
-            details={connection.status === 'connecting' ? 'Preparing browser session...' : `Router: ${connection.routerUrl}`}
+            details={
+              connection.status === 'connecting'
+                ? 'Preparing browser session...'
+                : `Router: ${connection.routerUrl}`
+            }
           />
           <Box
             sx={{

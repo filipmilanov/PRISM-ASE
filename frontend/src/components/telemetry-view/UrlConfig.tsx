@@ -1,9 +1,9 @@
 type Props = {
-  zenohUrl: string;
-  rerunEpochMs: number | null;
-  rerunEpochId: number;
-  rerunEpochRemainingMs: number | null;
-};
+  zenohUrl: string
+  rerunEpochMs: number | null
+  rerunEpochId: number
+  rerunEpochRemainingMs: number | null
+}
 
 export function UrlConfig({ rerunEpochId, rerunEpochMs, rerunEpochRemainingMs, zenohUrl }: Props) {
   return (
@@ -20,19 +20,21 @@ export function UrlConfig({ rerunEpochId, rerunEpochMs, rerunEpochRemainingMs, z
         </div>
         <div>
           <dt>Rerun Epoch</dt>
-          <dd className="wrap">{rerunEpochMs === null ? "disabled" : `${rerunEpochMs} ms`}</dd>
+          <dd className="wrap">{rerunEpochMs === null ? 'disabled' : `${rerunEpochMs} ms`}</dd>
         </div>
         <div>
           <dt>Current Epoch</dt>
-          <dd className="wrap">{rerunEpochMs === null ? "n/a" : `#${rerunEpochId}`}</dd>
+          <dd className="wrap">{rerunEpochMs === null ? 'n/a' : `#${rerunEpochId}`}</dd>
         </div>
         <div>
           <dt>Next Rotate</dt>
           <dd className="wrap">
-            {rerunEpochRemainingMs === null ? "n/a" : `${Math.ceil(rerunEpochRemainingMs / 1000)} s`}
+            {rerunEpochRemainingMs === null
+              ? 'n/a'
+              : `${Math.ceil(rerunEpochRemainingMs / 1000)} s`}
           </dd>
         </div>
       </dl>
     </section>
-  );
+  )
 }

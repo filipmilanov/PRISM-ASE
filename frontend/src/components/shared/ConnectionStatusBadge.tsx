@@ -9,7 +9,12 @@ interface ConnectionStatusBadgeProps {
   details?: string | null
 }
 
-export function ConnectionStatusBadge({ label, status, message, details }: ConnectionStatusBadgeProps) {
+export function ConnectionStatusBadge({
+  label,
+  status,
+  message,
+  details,
+}: ConnectionStatusBadgeProps) {
   const getStatusColor = (): 'default' | 'success' | 'error' | 'warning' => {
     switch (status) {
       case 'connected':

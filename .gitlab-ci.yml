@@ -18,9 +18,9 @@ validate:branch-name:
         exit 0
       fi
 
-      BRANCH_PATTERN="^(feat|fix|hotfix|spike|docs|test|chore|revert|release)/(fr-0[1-9]|qa|devops|docs|adr)/[a-z0-9-]+$"
-      GITLAB_PATTERN="^[0-9]+-[a-z0-9-]+$"
-      HYBRID_PATTERN="^(feat|fix|hotfix|spike|docs|test|chore|revert|release)/[0-9]+-fr-0[1-9]-[a-z0-9-]+$"
+      BRANCH_PATTERN="^(feat|fix|hotfix|spike|docs|test|chore|revert|release)/(fr-0[1-9]|qa|devops|docs|adr)/[a-zA-Z0-9-]+$"
+      GITLAB_PATTERN="^[0-9]+-[a-zA-Z0-9-]+$"
+      HYBRID_PATTERN="^(feat|fix|hotfix|spike|docs|test|chore|revert|release)/[0-9]+-fr-0[1-9]-[a-zA-Z0-9-]+$"
 
       if echo "$CI_COMMIT_REF_NAME" | grep -qE "$BRANCH_PATTERN"; then
         echo "Branch name follows standard format"

@@ -25,7 +25,7 @@ export default function TelemetryView() {
   const pauseBufferRef = useRef<SceneEvent[]>([])
   const streamPausedRef = useRef(false)
   const resumingRef = useRef(false)
-  const [snapshot, setSnapshot] = useState<SceneSnapshot>(() => sceneStateRef.current.getSnapshot())
+  const [snapshot, setSnapshot] = useState<SceneSnapshot>(new SceneState().getSnapshot())
   const [rerunStatus, setRerunStatus] = useState<RerunSinkStatus>({
     state: 'ready',
     message: 'Starting Rerun viewer',

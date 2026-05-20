@@ -1,5 +1,4 @@
 /* tslint:disable */
-/* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const __wbg_rerunwasmencoder_free: (a: number, b: number) => void;
 export const rerunwasmencoder_drain_initial_rrd: (a: number) => [number, number];

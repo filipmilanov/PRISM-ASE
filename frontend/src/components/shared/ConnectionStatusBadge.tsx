@@ -1,16 +1,19 @@
 import { Box, Chip, Typography } from '@mui/material'
-import type { ConnectionStatus } from '../../hooks/useZenohConnection'
+
+export type ConnectionStatusType = 'connected' | 'connecting' | 'disconnected' | 'error' | 'ready'
 
 interface ConnectionStatusBadgeProps {
-  status: ConnectionStatus
-  error: string | null
-  routerUrl: string
+  label: string
+  status: ConnectionStatusType
+  message?: string | null
+  details?: string | null
 }
 
-export function ConnectionStatusBadge({ status, error, routerUrl }: ConnectionStatusBadgeProps) {
+export function ConnectionStatusBadge({ label, status, message, details }: ConnectionStatusBadgeProps) {
   const getStatusColor = (): 'default' | 'success' | 'error' | 'warning' => {
     switch (status) {
       case 'connected':
+      case 'ready':
         return 'success'
       case 'connecting':
         return 'warning'
@@ -25,6 +28,8 @@ export function ConnectionStatusBadge({ status, error, routerUrl }: ConnectionSt
     switch (status) {
       case 'connected':
         return 'Connected'
+      case 'ready':
+        return 'Ready'
       case 'connecting':
         return 'Connecting'
       case 'error':
@@ -35,23 +40,27 @@ export function ConnectionStatusBadge({ status, error, routerUrl }: ConnectionSt
   }
 
   return (
-    <Box>
+    <Box sx={{ mb: 2 }}>
+      <Typography variant="subtitle2" sx={{ mb: 0.5, fontWeight: 600 }}>
+        {label}
+      </Typography>
       <Chip label={getStatusText()} color={getStatusColor()} size="small" sx={{ mb: 1 }} />
-      {error && (
+      {message && (
         <Typography
           variant="body2"
           sx={{
-            color: 'error.main',
-            fontWeight: 'bold',
-            mb: 1,
+            color: status === 'error' ? 'error.main' : 'text.secondary',
+            mb: details ? 0.5 : 0,
           }}
         >
-          {error}
+          {message}
         </Typography>
       )}
-      <Typography variant="body2" color="text.secondary">
-        {status === 'connecting' ? 'Preparing browser session...' : `Router: ${routerUrl}`}
-      </Typography>
+      {details && (
+        <Typography variant="caption" color="text.secondary">
+          {details}
+        </Typography>
+      )}
     </Box>
   )
 }

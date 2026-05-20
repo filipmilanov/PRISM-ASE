@@ -3,11 +3,11 @@ import './i18n'
 import { ThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
-import './index.css'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
 
 import HubIcon from '@mui/icons-material/Hub'
+import TimelineIcon from '@mui/icons-material/Timeline'
 import Box from '@mui/material/Box'
 import Drawer from '@mui/material/Drawer'
 import AppBar from '@mui/material/AppBar'
@@ -18,12 +18,16 @@ import ListItemButton from '@mui/material/ListItemButton'
 import ListItemText from '@mui/material/ListItemText'
 
 import HomePage from './pages/HomePage.tsx'
+import TelemetryView from './components/telemetry-view/TelemetryView.tsx'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
+import { useLocation } from 'react-router-dom'
 
 const drawerWidth = 220
 
 export function Shell() {
+  const location = useLocation()
+
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
       <AppBar
@@ -34,7 +38,6 @@ export function Shell() {
         }}
       >
         <Toolbar>
-          {/* Header */}
           <Typography variant="h5" noWrap component="div">
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Box
@@ -72,8 +75,15 @@ export function Shell() {
       >
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
-          {/* Sidebar Tabs */}
           <List>
+            <ListItemButton
+              component={Link}
+              to="/telemetry"
+              sx={{ color: (t) => t.palette.text.primary }}
+            >
+              <TimelineIcon sx={{ marginRight: 1 }} />
+              <ListItemText primary="Telemetry & Replay" />
+            </ListItemButton>
             <ListItemButton
               component={Link}
               to="/zenoh"
@@ -83,18 +93,9 @@ export function Shell() {
               <ListItemText primary="Zenoh Prototype" />
             </ListItemButton>
           </List>
-          {/*
-          <Divider />
-          <List>
-            <ListItemButton>
-              <ListItemText primary="About" />
-            </ListItemButton>
-          </List>
-          */}
         </Box>
 
         <Box sx={{ mt: 'auto', p: 2, display: 'flex', justifyContent: 'center' }}>
-          {/* Sidebar footer */}
           <Typography variant="caption" color="text.secondary">
             Powered by{' '}
             <Box component="span" sx={{ color: (t) => t.palette.primary.main }}>
@@ -104,9 +105,12 @@ export function Shell() {
         </Box>
       </Drawer>
 
-      <Box component="main" sx={{ flexGrow: 1, p: 2 }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 0 }}>
         <Toolbar />
-        <Outlet />
+        <Box sx={{ display: location.pathname === '/telemetry' ? 'block' : 'none', height: '100%' }}>
+          <TelemetryView />
+        </Box>
+        {location.pathname !== '/telemetry' && <Outlet />}
       </Box>
     </Box>
   )
@@ -121,6 +125,7 @@ createRoot(document.getElementById('root')!).render(
           <Route element={<Shell />}>
             <Route index element={<Navigate to="/home" replace />} />
             <Route path="/home" element={<HomePage />} />
+            <Route path="/telemetry" element={null} />
             <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
           </Route>
         </Routes>

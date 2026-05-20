@@ -12,22 +12,24 @@
     "lint": "eslint .",
     "format": "prettier . --check",
     "format:write": "prettier . --write",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "blueprint:build": "python3 public/blueprints/build_layout.py"
   },
   "dependencies": {
     "@eclipse-zenoh/zenoh-ts": "^1.8.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
-    "@foxglove/rosmsg": "^4.2.0",
-    "@foxglove/rosmsg2-serialization": "^2.0.3",
+    "@foxglove/rosmsg": "^5.0.5",
+    "@foxglove/rosmsg2-serialization": "^3.0.3",
     "@mui/icons-material": "^9.0.0",
     "@mui/material": "^9.0.0",
+    "@rerun-io/web-viewer": "^0.31.3",
     "eslint-config-prettier": "^10.1.8",
     "i18next": "^26.0.7",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-router-dom": "^7.14.2",
-    "typed-duration": "^2.0.0",
+    "typed-duration": "^1.0.1",
     "react-i18next": "^17.0.4"
   },
   "devDependencies": {

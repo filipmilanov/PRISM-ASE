@@ -1,6 +1,6 @@
 import { Container, Typography, Box, Paper } from '@mui/material'
 import { useTranslation } from 'react-i18next'
-import { ConnectionStatusBadge } from './zenoh-browser-connection/ConnectionStatusBadge'
+import { ConnectionStatusBadge } from './shared/ConnectionStatusBadge'
 import { ParameterForm } from './zenoh-browser-connection/ParameterForm'
 import { PubSubTest } from './zenoh-browser-connection/PubSubTest'
 import { useZenohConnection } from '../hooks/useZenohConnection'
@@ -74,9 +74,10 @@ export function ZenohBrowserConnectionPrototype() {
             Connection Status
           </Typography>
           <ConnectionStatusBadge
+            label="Zenoh Connection"
             status={connection.status}
-            error={connection.error}
-            routerUrl={connection.routerUrl}
+            message={connection.error}
+            details={connection.status === 'connecting' ? 'Preparing browser session...' : `Router: ${connection.routerUrl}`}
           />
           <Box
             sx={{

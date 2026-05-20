@@ -170,7 +170,7 @@ export default function TelemetryView() {
         </Box>
         <Paper sx={{ p: 2 }}>
           <Typography variant="h6" sx={{ mb: 2 }}>
-            Status
+            Connection Status
           </Typography>
           <ConnectionStatusBadge
             label="Zenoh"

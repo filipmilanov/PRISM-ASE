@@ -8,15 +8,22 @@ import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import IconButton from '@mui/material/IconButton'
 import Popover from '@mui/material/Popover'
+import Switch from '@mui/material/Switch'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import Dialog from '@mui/material/Dialog'
+import DialogTitle from '@mui/material/DialogTitle'
+import DialogContent from '@mui/material/DialogContent'
+import DialogContentText from '@mui/material/DialogContentText'
+import DialogActions from '@mui/material/DialogActions'
 import EditIcon from '@mui/icons-material/Edit'
 
 import { useZenohConnection } from '../hooks/useZenohConnection'
 import { zenohUrlFromLocation } from '../lib/zenohUrl'
-import { apply, initialHistory, redo, undo } from './cone-map/editorReducer'
-import type { EditorCommand, HistoryState } from './cone-map/editorReducer'
-import type { ConeColor, ConeData } from './cone-map/types'
-import { ConeMapScene } from './cone-map/ConeMapScene'
-import { CONE_LABEL } from './cone-map/ConeModels'
+import { apply, initialHistory, redo, undo } from '../components/cone-map/editorReducer'
+import type { EditorCommand, HistoryState } from '../components/cone-map/editorReducer'
+import type { ConeColor, ConeData } from '../components/cone-map/types'
+import { ConeMapScene } from '../components/cone-map/ConeMapScene'
+import { CONE_LABEL } from '../components/cone-map/ConeModels'
 import { useZenohCones } from '../hooks/useZenohCones.ts'
 
 type HistoryAction = EditorCommand | { type: 'undo' } | { type: 'redo' }
@@ -28,7 +35,7 @@ function randomId() {
 export default function ConeMap() {
   const routerUrl = useMemo(() => zenohUrlFromLocation(window.location), [])
   const connection = useZenohConnection(routerUrl)
-  const liveCones = useZenohCones(connection.session ?? null)
+  const { cones: liveCones, track } = useZenohCones(connection.session ?? null)
 
   const [history, dispatch] = useReducer(
     (h: HistoryState, action: HistoryAction): HistoryState => {
@@ -51,6 +58,9 @@ export default function ConeMap() {
 
   const [moveSelectedEnabled, setMoveSelectedEnabled] = useReducer((v) => !v, false)
   const [editAnchorEl, setEditAnchorEl] = useState<HTMLElement | null>(null)
+  const [showCones, setShowCones] = useState(true)
+  const [showTrack, setShowTrack] = useState(true)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const editOpen = Boolean(editAnchorEl)
 
   return (
@@ -95,6 +105,9 @@ export default function ConeMap() {
             <Box sx={{ width: '100%', height: '100%' }}>
               <ConeMapScene
                 cones={present.cones}
+                track={track}
+                showCones={showCones}
+                showTrack={showTrack}
                 selectedId={present.selectedId}
                 onSelect={(id) => dispatch({ type: 'select', id })}
                 onMove={(id, x, y) => {
@@ -161,6 +174,32 @@ export default function ConeMap() {
               </ToggleButtonGroup>
             </Box>
 
+            <Stack spacing={1}>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                Visibility
+              </Typography>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={showCones}
+                    onChange={(_e, value) => setShowCones(value)}
+                    size="small"
+                  />
+                }
+                label="Cones"
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={showTrack}
+                    onChange={(_e, value) => setShowTrack(value)}
+                    size="small"
+                  />
+                }
+                label="Track"
+              />
+            </Stack>
+
             <Stack direction="row" spacing={1}>
               <Button
                 variant="outlined"
@@ -179,6 +218,42 @@ export default function ConeMap() {
                 Redo
               </Button>
             </Stack>
+
+            <Stack direction="row" spacing={1}>
+              <Button
+                color="error"
+                variant="outlined"
+                onClick={() => setDeleteOpen(true)}
+                disabled={!present.selectedId}
+                fullWidth
+              >
+                Delete
+              </Button>
+            </Stack>
+
+            <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)}>
+              <DialogTitle>Delete selected cone?</DialogTitle>
+              <DialogContent>
+                <DialogContentText>
+                  This will permanently remove the selected cone from the map.
+                </DialogContentText>
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={() => setDeleteOpen(false)}>Cancel</Button>
+                <Button
+                  color="error"
+                  variant="contained"
+                  onClick={() => {
+                    if (present.selectedId) {
+                      dispatch({ type: 'removeCone', id: present.selectedId })
+                    }
+                    setDeleteOpen(false)
+                  }}
+                >
+                  Delete
+                </Button>
+              </DialogActions>
+            </Dialog>
 
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <Button

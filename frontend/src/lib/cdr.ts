@@ -150,6 +150,36 @@ float64 x
 float64 y
 float64 z
 float64 w`,
+
+  'nav_msgs/Path': `std_msgs/Header header
+geometry_msgs/PoseStamped[] poses
+${'='.repeat(80)}
+MSG: std_msgs/Header
+builtin_interfaces/Time stamp
+string frame_id
+${'='.repeat(80)}
+MSG: builtin_interfaces/Time
+int32 sec
+uint32 nanosec
+${'='.repeat(80)}
+MSG: geometry_msgs/PoseStamped
+std_msgs/Header header
+geometry_msgs/Pose pose
+${'='.repeat(80)}
+MSG: geometry_msgs/Pose
+geometry_msgs/Point position
+geometry_msgs/Quaternion orientation
+${'='.repeat(80)}
+MSG: geometry_msgs/Point
+float64 x
+float64 y
+float64 z
+${'='.repeat(80)}
+MSG: geometry_msgs/Quaternion
+float64 x
+float64 y
+float64 z
+float64 w`,
 }
 
 const readerCache = new Map<string, FoxgloveReader>()

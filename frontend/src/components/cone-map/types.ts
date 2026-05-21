@@ -8,3 +8,9 @@ export type ConeData = {
   color: ConeColor
   source: 'live' | 'manual'
 }
+
+export type TrackPoint = {
+  x: number
+  y: number
+  z?: number
+}

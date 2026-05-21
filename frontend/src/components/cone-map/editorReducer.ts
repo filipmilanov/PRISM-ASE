@@ -11,6 +11,7 @@ export type EditorCommand =
   | { type: 'select'; id: string | null }
   | { type: 'addCone'; cone: ConeData }
   | { type: 'moveCone'; id: string; x: number; y: number; z?: number }
+  | { type: 'removeCone'; id: string }
   | { type: 'setActiveColor'; color: ConeColor }
 
 export type HistoryState = {
@@ -62,7 +63,9 @@ export function apply(history: HistoryState, cmd: EditorCommand): HistoryState {
     case 'setFromLive': {
       const hasManual = s.cones.some((c) => c.source === 'manual')
       if (hasManual) return history
-      return push(history, { ...s, cones: cmd.cones, selectedId: null })
+      const nextSelectedId =
+        s.selectedId && cmd.cones.some((c) => c.id === s.selectedId) ? s.selectedId : null
+      return push(history, { ...s, cones: cmd.cones, selectedId: nextSelectedId })
     }
 
     case 'select':
@@ -84,6 +87,12 @@ export function apply(history: HistoryState, cmd: EditorCommand): HistoryState {
       const nextCones = [...s.cones]
       nextCones[idx] = moved
       return push(history, { ...s, cones: nextCones })
+    }
+
+    case 'removeCone': {
+      const nextCones = s.cones.filter((c) => c.id !== cmd.id)
+      if (nextCones.length === s.cones.length) return history
+      return push(history, { ...s, cones: nextCones, selectedId: null })
     }
   }
 }

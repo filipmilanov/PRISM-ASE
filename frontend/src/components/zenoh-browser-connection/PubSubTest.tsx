@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
-import { Box, Button, Card, CardContent, Typography, Alert } from '@mui/material'
 import { getReader } from '../../lib/cdr'
 
 interface CarState {
@@ -24,218 +23,363 @@ interface PubSubTestProps {
   connected: boolean
 }
 
-export function PubSubTest({ session, connected }: PubSubTestProps) {
-  const [receivedMessages, setReceivedMessages] = useState<CarState[]>([])
-  const [isSubscribed, setIsSubscribed] = useState(false)
-  const [status, setStatus] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(
-    null,
+const FONT = "'Courier New', Courier, monospace"
+const MAX_MESSAGES = 500
+const SUBSCRIBE_KEY = '42/carstate/**'
+
+// ─── Single live-value tile ───────────────────────────────────────────────────
+function LiveTile({
+  label,
+  value,
+  unit,
+  active,
+}: {
+  label: string
+  value: string
+  unit: string
+  active: boolean
+}) {
+  return (
+    <div
+      style={{
+        background: '#111114',
+        border: `1px solid ${active ? '#222230' : '#1c1c22'}`,
+        borderRadius: 8,
+        padding: '26px 28px',
+        display: 'flex',
+        flexDirection: 'column',
+        opacity: active ? 1 : 0.4,
+      }}
+    >
+      <div
+        style={{
+          fontSize: 15,
+          letterSpacing: 2,
+          color: '#aaa',
+          textTransform: 'uppercase',
+          fontWeight: 600,
+          marginBottom: 4,
+        }}
+      >
+        {label}
+      </div>
+      <div style={{ fontSize: 14, color: '#666', letterSpacing: 1, marginBottom: 20 }}>{unit}</div>
+      <div
+        style={{
+          fontSize: 52,
+          fontWeight: 700,
+          letterSpacing: -1,
+          color: active ? '#ebebeb' : '#444',
+          lineHeight: 1,
+          fontVariantNumeric: 'tabular-nums',
+          fontFamily: FONT,
+        }}
+      >
+        {value}
+      </div>
+    </div>
   )
+}
 
-  // Limit messages to prevent memory issues (FIFO - First In First Out)
-  const MAX_MESSAGES = 500
+// ─── Main component ───────────────────────────────────────────────────────────
+export function PubSubTest({ session, connected }: PubSubTestProps) {
+  const [messages, setMessages] = useState<CarState[]>([])
+  const [isSubscribed, setIsSubscribed] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [subscriber, setSubscriber] = useState<{ undeclare: () => Promise<void> } | null>(null)
 
-  // Zenoh key expression for subscribing (with wildcard for DDS type suffix)
-  const subscribeKeyExpr = '42/carstate/**'
-
-  // CDR reader for CarState messages
+  const latest = messages[messages.length - 1] ?? null
   const carStateReader = getReader('prism_msgs/CarState')
 
   const startSubscription = async () => {
     if (!session) {
-      setStatus({ type: 'error', text: 'No active session' })
+      setError('No active session')
       return
     }
-
     try {
-      console.info('[pubsub-test] Subscribing to', subscribeKeyExpr)
-
-      void (await session.declareSubscriber(subscribeKeyExpr, {
+      const sub = await session.declareSubscriber(SUBSCRIBE_KEY, {
         handler: (sample) => {
           try {
-            // Get the CDR payload bytes
-            const payloadBytes = sample.payload().toBytes()
-
-            // Deserialize CarState message
-            const carState = carStateReader.readMessage(payloadBytes) as CarState
-
-            // console.info('[pubsub-test] Received CarState:', carState)
-            setReceivedMessages((prev) => {
-              const updated = [...prev, carState]
-              // Keep only the last MAX_MESSAGES
-              return updated.slice(-MAX_MESSAGES)
-            })
+            const bytes = sample.payload().toBytes()
+            const carState = carStateReader.readMessage(bytes) as CarState
+            setMessages((prev) => [...prev, carState].slice(-MAX_MESSAGES))
+            setError(null)
           } catch (err) {
-            console.error('[pubsub-test] Failed to deserialize CarState:', err)
-            setStatus({
-              type: 'error',
-              text: `Deserialization error: ${err instanceof Error ? err.message : 'Unknown error'}`,
-            })
+            setError(`Deserialize error: ${err instanceof Error ? err.message : 'unknown'}`)
           }
         },
-      }))
-
+      })
+      setSubscriber(sub)
       setIsSubscribed(true)
-      setStatus({ type: 'success', text: `Subscribed to ${subscribeKeyExpr}` })
-      console.info('[pubsub-test] Subscription active')
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Subscription failed'
-      console.error('[pubsub-test] Subscribe error:', errorMsg)
-      setStatus({ type: 'error', text: errorMsg })
+      setError(err instanceof Error ? err.message : 'Subscription failed')
     }
   }
 
-  const clearMessages = () => {
-    setReceivedMessages([])
-    setStatus(null)
+  const stopSubscription = async () => {
+    try {
+      await subscriber?.undeclare()
+    } catch (err) {
+      console.warn('[PubSubTest] undeclare error', err)
+    }
+    setSubscriber(null)
+    setIsSubscribed(false)
   }
 
+  const clearMessages = () => setMessages([])
+
+  // Formatted live values (—— when no data yet)
+  const linVel = latest ? latest.velocity.linear.x.toFixed(2) : '——'
+  const steer = latest ? latest.current_steering_angle.toFixed(3) : '——'
+  const posX = latest ? latest.pose.position.x.toFixed(2) : '——'
+  const posY = latest ? latest.pose.position.y.toFixed(2) : '——'
+  const angVel = latest ? latest.velocity.angular.z.toFixed(3) : '——'
+  const frameId = latest ? latest.header.frame_id : '——'
+
   return (
-    <Card
-      elevation={0}
-      sx={{
-        bgcolor: 'background.paper',
-        borderRadius: 2,
-      }}
-    >
-      <CardContent sx={{ p: 3 }}>
-        <Typography variant="h6" gutterBottom sx={{ color: 'text.primary' }}>
-          Pub-Sub Smoke Test
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-          Subscribe to CarState messages on{' '}
-          <code
-            style={{
-              padding: '2px 6px',
-              backgroundColor: 'rgba(255, 111, 0, 0.1)',
-              borderRadius: '4px',
-              color: '#FF8C00',
-            }}
-          >
-            {subscribeKeyExpr}
-          </code>
-        </Typography>
+    <div style={{ fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* ── Section header ─────────────────────────────────────────────────── */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ width: 3, height: 28, background: '#ff6f00', flexShrink: 0 }} />
+          <div>
+            <div
+              style={{ fontSize: 11, letterSpacing: 3, color: '#666', textTransform: 'uppercase' }}
+            >
+              Live Telemetry
+            </div>
+            <div
+              style={{
+                fontSize: 18,
+                letterSpacing: 2,
+                color: '#e8e8e8',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                marginTop: 2,
+              }}
+            >
+              Car State
+            </div>
+          </div>
+        </div>
 
-        {status && (
-          <Alert severity={status.type} sx={{ mb: 2 }}>
-            {status.text}
-          </Alert>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {/* Message counter */}
+          {messages.length > 0 && (
+            <div
+              style={{
+                background: '#111114',
+                border: '1px solid #222230',
+                borderRadius: 4,
+                padding: '5px 12px',
+                fontSize: 13,
+                letterSpacing: 1,
+                color: '#888',
+              }}
+            >
+              {messages.length.toLocaleString()} msg
+            </div>
+          )}
 
-        <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
-          <Button
-            variant={isSubscribed ? 'contained' : 'outlined'}
+          {/* Frame ID chip */}
+          {latest && (
+            <div
+              style={{
+                background: '#1a1a1d',
+                border: '1px solid #2a2a30',
+                borderRadius: 4,
+                padding: '5px 12px',
+                fontSize: 13,
+                letterSpacing: 1.5,
+                color: '#888',
+              }}
+            >
+              {frameId.toUpperCase()}
+            </div>
+          )}
+
+          {/* Subscribe / Unsubscribe buttons */}
+          <button
             onClick={startSubscription}
             disabled={!connected || isSubscribed}
-            color={isSubscribed ? 'success' : 'primary'}
+            style={{
+              fontFamily: FONT,
+              fontSize: 14,
+              letterSpacing: 2,
+              textTransform: 'uppercase',
+              borderRadius: 5,
+              padding: '9px 18px',
+              border: 'none',
+              cursor: !connected || isSubscribed ? 'default' : 'pointer',
+              opacity: !connected || isSubscribed ? 0.35 : 1,
+              background: isSubscribed ? '#1a3a1a' : '#ff6f00',
+              color: isSubscribed ? '#4a8a4a' : '#fff',
+              fontWeight: 700,
+              transition: 'all .15s',
+            }}
           >
-            {isSubscribed ? 'Subscribed ✓' : 'Start Subscription'}
-          </Button>
-          <Button
-            variant="outlined"
-            onClick={clearMessages}
-            disabled={receivedMessages.length === 0}
-          >
-            Clear Messages
-          </Button>
-        </Box>
+            {isSubscribed ? '● Subscribed' : '▶ Subscribe'}
+          </button>
 
-        <Box
-          sx={{
-            mt: 2,
-            p: 2,
-            bgcolor: 'rgba(66, 66, 66, 0.3)',
-            borderRadius: 1,
-            border: '1px solid',
-            borderColor: 'divider',
-            maxHeight: 200,
-            overflowY: 'auto',
+          <button
+            onClick={stopSubscription}
+            disabled={!isSubscribed}
+            style={{
+              fontFamily: FONT,
+              fontSize: 14,
+              letterSpacing: 2,
+              textTransform: 'uppercase',
+              borderRadius: 5,
+              padding: '9px 18px',
+              background: 'transparent',
+              border: '1px solid #2a2a38',
+              color: '#888',
+              cursor: !isSubscribed ? 'default' : 'pointer',
+              opacity: !isSubscribed ? 0.3 : 1,
+              transition: 'opacity .15s',
+            }}
+          >
+            ■ Stop
+          </button>
+
+          <button
+            onClick={clearMessages}
+            disabled={messages.length === 0}
+            style={{
+              fontFamily: FONT,
+              fontSize: 14,
+              letterSpacing: 2,
+              textTransform: 'uppercase',
+              borderRadius: 5,
+              padding: '9px 18px',
+              background: 'transparent',
+              border: '1px solid #2a2a38',
+              color: '#666',
+              cursor: messages.length === 0 ? 'default' : 'pointer',
+              opacity: messages.length === 0 ? 0.3 : 1,
+              transition: 'opacity .15s',
+            }}
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+
+      {/* ── Error banner ───────────────────────────────────────────────────── */}
+      {error && (
+        <div
+          style={{
+            padding: '10px 16px',
+            borderRadius: 5,
+            fontSize: 15,
+            letterSpacing: 1,
+            background: '#1a0a0a',
+            border: '1px solid #3a1a1a',
+            color: '#8a4a4a',
           }}
         >
-          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 1 }}>
-            Received Messages ({receivedMessages.length})
-          </Typography>
-          {receivedMessages.length === 0 ? (
-            <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
-              No messages received yet...
-            </Typography>
-          ) : (
-            receivedMessages.map((carState, idx) => (
-              <Box
+          ✗ {error}
+        </div>
+      )}
+
+      {/* ── Live telemetry tiles ────────────────────────────────────────────── */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+          gap: 14,
+        }}
+      >
+        <LiveTile label="Linear Vel." unit="m/s" value={linVel} active={!!latest} />
+        <LiveTile label="Steering Angle" unit="rad" value={steer} active={!!latest} />
+        <LiveTile label="Position X" unit="m" value={posX} active={!!latest} />
+        <LiveTile label="Position Y" unit="m" value={posY} active={!!latest} />
+        <LiveTile label="Angular Vel. Z" unit="rad/s" value={angVel} active={!!latest} />
+      </div>
+
+      {/* ── Compact message history ─────────────────────────────────────────── */}
+      {messages.length > 0 && (
+        <div
+          style={{
+            background: '#0e0e11',
+            border: '1px solid #1a1a22',
+            borderRadius: 8,
+            overflow: 'hidden',
+          }}
+        >
+          {/* History header */}
+          <div
+            style={{
+              padding: '10px 20px',
+              borderBottom: '1px solid #1a1a22',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              background: '#0c0c0e',
+            }}
+          >
+            <div style={{ width: 2, height: 14, background: '#3a3a50', flexShrink: 0 }} />
+            <span
+              style={{ fontSize: 13, letterSpacing: 2, color: '#555', textTransform: 'uppercase' }}
+            >
+              Recent Messages
+            </span>
+          </div>
+
+          {/* Scrollable rows — most recent first */}
+          <div style={{ maxHeight: 220, overflowY: 'auto' }}>
+            {[...messages].reverse().map((msg, idx) => (
+              <div
                 key={idx}
-                sx={{
-                  mb: 1,
-                  p: 1,
-                  bgcolor: 'rgba(0, 0, 0, 0.2)',
-                  borderRadius: 1,
-                  borderLeft: '3px solid #FF8C00',
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '2fr 1fr 1fr 1fr 1fr',
+                  gap: 0,
+                  padding: '8px 20px',
+                  borderBottom: '1px solid #111118',
+                  alignItems: 'center',
                 }}
               >
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: 'text.secondary',
-                    display: 'block',
-                    mb: 0.5,
-                  }}
-                >
-                  Message #{receivedMessages.length - idx} • Frame: {carState.header.frame_id}
-                </Typography>
-                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
-                  <Box>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      Linear Velocity
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{ color: '#FF8C00', fontFamily: 'monospace', fontSize: '0.75rem' }}
-                    >
-                      x: {carState.velocity.linear.x.toFixed(2)} m/s
-                    </Typography>
-                  </Box>
-                  <Box>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      Steering Angle
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{ color: '#FF8C00', fontFamily: 'monospace', fontSize: '0.75rem' }}
-                    >
-                      {carState.current_steering_angle.toFixed(3)} rad
-                    </Typography>
-                  </Box>
-                  <Box>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      Position
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{ color: '#FF8C00', fontFamily: 'monospace', fontSize: '0.75rem' }}
-                    >
-                      ({carState.pose.position.x.toFixed(2)}, {carState.pose.position.y.toFixed(2)})
-                    </Typography>
-                  </Box>
-                  <Box>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      Angular Vel (z)
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{ color: '#FF8C00', fontFamily: 'monospace', fontSize: '0.75rem' }}
-                    >
-                      {carState.velocity.angular.z.toFixed(3)} rad/s
-                    </Typography>
-                  </Box>
-                </Box>
-              </Box>
-            ))
-          )}
-        </Box>
+                <div style={{ fontSize: 12, color: '#444', letterSpacing: 1 }}>
+                  #{messages.length - idx}&nbsp;&nbsp;
+                  <span style={{ color: '#333' }}>{msg.header.frame_id}</span>
+                </div>
+                <div style={{ fontSize: 13, color: '#777', fontVariantNumeric: 'tabular-nums' }}>
+                  {msg.velocity.linear.x.toFixed(2)}&nbsp;
+                  <span style={{ fontSize: 11, color: '#444' }}>m/s</span>
+                </div>
+                <div style={{ fontSize: 13, color: '#777', fontVariantNumeric: 'tabular-nums' }}>
+                  {msg.current_steering_angle.toFixed(3)}&nbsp;
+                  <span style={{ fontSize: 11, color: '#444' }}>rad</span>
+                </div>
+                <div style={{ fontSize: 13, color: '#777', fontVariantNumeric: 'tabular-nums' }}>
+                  ({msg.pose.position.x.toFixed(1)},&nbsp;{msg.pose.position.y.toFixed(1)})
+                </div>
+                <div style={{ fontSize: 13, color: '#777', fontVariantNumeric: 'tabular-nums' }}>
+                  {msg.velocity.angular.z.toFixed(3)}&nbsp;
+                  <span style={{ fontSize: 11, color: '#444' }}>r/s</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
-        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 2 }}>
-          💡 Tip: Subscribe to receive deserialized CarState messages from the integration testbed.
-          Shows linear velocity, steering angle, position, and angular velocity.
-        </Typography>
-      </CardContent>
-    </Card>
+      {/* ── Empty state ─────────────────────────────────────────────────────── */}
+      {!isSubscribed && messages.length === 0 && (
+        <div
+          style={{
+            padding: '32px 0',
+            textAlign: 'center',
+            fontSize: 14,
+            letterSpacing: 2,
+            color: '#333',
+            textTransform: 'uppercase',
+          }}
+        >
+          Press Subscribe to begin receiving CarState telemetry
+        </div>
+      )}
+    </div>
   )
 }

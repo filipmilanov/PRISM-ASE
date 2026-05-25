@@ -143,7 +143,7 @@ export default function TelemetryView() {
   return (
     <Box sx={{ height: 'calc(100vh - 64px)', p: 3 }}>
       <Box sx={{ display: 'flex', height: '100%', gap: 2 }}>
-        <Box sx={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'hidden' }}>
+        <Box sx={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'auto' }}>
           <RerunPanel
             rotationToken={rerunEpochId}
             onSinkReady={handleSinkReady}

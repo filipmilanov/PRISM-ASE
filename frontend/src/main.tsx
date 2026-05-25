@@ -90,9 +90,14 @@ export function Shell() {
               <ListItemButton
                 component={Link}
                 to="/telemetry"
-                sx={{ color: (t) => t.palette.text.primary, justifyContent: drawerHovered ? 'initial' : 'center' }}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
               >
-                <ListItemIcon sx={{ minWidth: drawerHovered ? 40 : 'auto', justifyContent: 'center' }}>
+                <ListItemIcon
+                  sx={{ minWidth: drawerHovered ? 40 : 'auto', justifyContent: 'center' }}
+                >
                   <TimelineIcon />
                 </ListItemIcon>
                 {drawerHovered && <ListItemText primary="Telemetry & Replay" />}
@@ -102,9 +107,14 @@ export function Shell() {
               <ListItemButton
                 component={Link}
                 to="/zenoh"
-                sx={{ color: (t) => t.palette.text.primary, justifyContent: drawerHovered ? 'initial' : 'center' }}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
               >
-                <ListItemIcon sx={{ minWidth: drawerHovered ? 40 : 'auto', justifyContent: 'center' }}>
+                <ListItemIcon
+                  sx={{ minWidth: drawerHovered ? 40 : 'auto', justifyContent: 'center' }}
+                >
                   <HubIcon />
                 </ListItemIcon>
                 {drawerHovered && <ListItemText primary="Zenoh Prototype" />}

@@ -5,9 +5,12 @@ import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
+import { useState } from 'react'
 
 import HubIcon from '@mui/icons-material/Hub'
 import TimelineIcon from '@mui/icons-material/Timeline'
+import MenuIcon from '@mui/icons-material/Menu'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import Box from '@mui/material/Box'
 import Drawer from '@mui/material/Drawer'
 import AppBar from '@mui/material/AppBar'
@@ -16,6 +19,9 @@ import Typography from '@mui/material/Typography'
 import List from '@mui/material/List'
 import ListItemButton from '@mui/material/ListItemButton'
 import ListItemText from '@mui/material/ListItemText'
+import ListItemIcon from '@mui/material/ListItemIcon'
+import IconButton from '@mui/material/IconButton'
+import Tooltip from '@mui/material/Tooltip'
 
 import HomePage from './pages/HomePage.tsx'
 import TelemetryView from './components/telemetry-view/TelemetryView.tsx'
@@ -24,9 +30,11 @@ import { LanguageSelector } from './components/language-selector/LanguageSelecto
 import { useLocation } from 'react-router-dom'
 
 const drawerWidth = 220
+const drawerWidthCollapsed = 64
 
 export function Shell() {
   const location = useLocation()
+  const [drawerOpen, setDrawerOpen] = useState(true)
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
@@ -38,6 +46,14 @@ export function Shell() {
         }}
       >
         <Toolbar>
+          <IconButton
+            color="inherit"
+            onClick={() => setDrawerOpen(!drawerOpen)}
+            edge="start"
+            sx={{ mr: 2 }}
+          >
+            {drawerOpen ? <ChevronLeftIcon /> : <MenuIcon />}
+          </IconButton>
           <Typography variant="h5" noWrap component="div">
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Box
@@ -65,44 +81,57 @@ export function Shell() {
       <Drawer
         variant="permanent"
         sx={{
-          width: drawerWidth,
+          width: drawerOpen ? drawerWidth : drawerWidthCollapsed,
           flexShrink: 0,
+          transition: 'width 0.3s ease',
           '& .MuiDrawer-paper': {
-            width: drawerWidth,
+            width: drawerOpen ? drawerWidth : drawerWidthCollapsed,
             boxSizing: 'border-box',
+            transition: 'width 0.3s ease',
+            overflowX: 'hidden',
           },
         }}
       >
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
           <List>
-            <ListItemButton
-              component={Link}
-              to="/telemetry"
-              sx={{ color: (t) => t.palette.text.primary }}
-            >
-              <TimelineIcon sx={{ marginRight: 1 }} />
-              <ListItemText primary="Telemetry & Replay" />
-            </ListItemButton>
-            <ListItemButton
-              component={Link}
-              to="/zenoh"
-              sx={{ color: (t) => t.palette.text.primary }}
-            >
-              <HubIcon sx={{ marginRight: 1 }} />
-              <ListItemText primary="Zenoh Prototype" />
-            </ListItemButton>
+            <Tooltip title={!drawerOpen ? 'Telemetry & Replay' : ''} placement="right">
+              <ListItemButton
+                component={Link}
+                to="/telemetry"
+                sx={{ color: (t) => t.palette.text.primary, justifyContent: drawerOpen ? 'initial' : 'center' }}
+              >
+                <ListItemIcon sx={{ minWidth: drawerOpen ? 40 : 'auto', justifyContent: 'center' }}>
+                  <TimelineIcon />
+                </ListItemIcon>
+                {drawerOpen && <ListItemText primary="Telemetry & Replay" />}
+              </ListItemButton>
+            </Tooltip>
+            <Tooltip title={!drawerOpen ? 'Zenoh Prototype' : ''} placement="right">
+              <ListItemButton
+                component={Link}
+                to="/zenoh"
+                sx={{ color: (t) => t.palette.text.primary, justifyContent: drawerOpen ? 'initial' : 'center' }}
+              >
+                <ListItemIcon sx={{ minWidth: drawerOpen ? 40 : 'auto', justifyContent: 'center' }}>
+                  <HubIcon />
+                </ListItemIcon>
+                {drawerOpen && <ListItemText primary="Zenoh Prototype" />}
+              </ListItemButton>
+            </Tooltip>
           </List>
         </Box>
 
-        <Box sx={{ mt: 'auto', p: 2, display: 'flex', justifyContent: 'center' }}>
-          <Typography variant="caption" color="text.secondary">
-            Powered by{' '}
-            <Box component="span" sx={{ color: (t) => t.palette.primary.main }}>
-              PRISM
-            </Box>
-          </Typography>
-        </Box>
+        {drawerOpen && (
+          <Box sx={{ mt: 'auto', p: 2, display: 'flex', justifyContent: 'center' }}>
+            <Typography variant="caption" color="text.secondary">
+              Powered by{' '}
+              <Box component="span" sx={{ color: (t) => t.palette.primary.main }}>
+                PRISM
+              </Box>
+            </Typography>
+          </Box>
+        )}
       </Drawer>
 
       <Box component="main" sx={{ flexGrow: 1, p: 0 }}>

@@ -3,6 +3,9 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
+import IconButton from '@mui/material/IconButton'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 
 import { ConnectionStatusBadge, type ConnectionStatusType } from '../shared/ConnectionStatusBadge'
 import { TelemetryCards } from './TelemetryCards'
@@ -35,6 +38,7 @@ export default function TelemetryView() {
   const [rerunEpochId, setRerunEpochId] = useState(0)
   const [rerunEpochStartedAtMs, setRerunEpochStartedAtMs] = useState<number | null>(null)
   const [transitionFrame, setTransitionFrame] = useState<string | null>(null)
+  const [panelCollapsed, setPanelCollapsed] = useState(false)
   const rerunEpochRemainingMs =
     rerunEpochMs !== null && rerunEpochStartedAtMs !== null
       ? Math.max(0, rerunEpochMs - (nowMs - rerunEpochStartedAtMs))
@@ -139,7 +143,7 @@ export default function TelemetryView() {
   }, [handleSceneEvent, zenohUrl])
 
   return (
-    <Box sx={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 2 }}>
+    <Box sx={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 2, position: 'relative' }}>
       <Box sx={{ flex: 1, position: 'relative', minWidth: 0 }}>
         <RerunPanel
           rotationToken={rerunEpochId}
@@ -155,12 +159,15 @@ export default function TelemetryView() {
       </Box>
       <Box
         sx={{
-          width: 320,
+          width: panelCollapsed ? 0 : 320,
           flexShrink: 0,
           display: 'flex',
           flexDirection: 'column',
           gap: 2,
           overflowY: 'auto',
+          overflowX: 'hidden',
+          transition: 'width 0.3s ease',
+          position: 'relative',
         }}
       >
         <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -192,6 +199,25 @@ export default function TelemetryView() {
           zenohUrl={zenohUrl}
         />
       </Box>
+      <IconButton
+        onClick={() => setPanelCollapsed(!panelCollapsed)}
+        sx={{
+          position: 'absolute',
+          right: panelCollapsed ? 8 : 328,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          bgcolor: 'background.paper',
+          border: 1,
+          borderColor: 'divider',
+          transition: 'right 0.3s ease',
+          '&:hover': {
+            bgcolor: 'action.hover',
+          },
+          zIndex: 1,
+        }}
+      >
+        {panelCollapsed ? <ChevronLeftIcon /> : <ChevronRightIcon />}
+      </IconButton>
     </Box>
   )
 }

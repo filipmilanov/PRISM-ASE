@@ -161,7 +161,7 @@ export default function TelemetryView() {
         sx={{
           width: panelCollapsed ? 0 : 320,
           flexShrink: 0,
-          display: 'flex',
+          display: panelCollapsed ? 'none' : 'flex',
           flexDirection: 'column',
           gap: 2,
           overflowY: 'auto',

@@ -3,6 +3,8 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
+import PauseIcon from '@mui/icons-material/Pause'
+import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 
 import { ConnectionStatusBadge, type ConnectionStatusType } from '../shared/ConnectionStatusBadge'
 import { TelemetryCards } from './TelemetryCards'
@@ -139,8 +141,8 @@ export default function TelemetryView() {
   }, [handleSceneEvent, zenohUrl])
 
   return (
-    <Box sx={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 2 }}>
-      <Box sx={{ flex: 1, position: 'relative', minWidth: 0 }}>
+    <Box sx={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 2, p: 2 }}>
+      <Box sx={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'hidden' }}>
         <RerunPanel
           rotationToken={rerunEpochId}
           onSinkReady={handleSinkReady}
@@ -161,13 +163,28 @@ export default function TelemetryView() {
           flexDirection: 'column',
           gap: 2,
           overflowY: 'auto',
+          pr: 1,
         }}
       >
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button variant="contained" onClick={streamPaused ? resumeStream : pauseStream}>
-            {streamPaused ? 'Resume' : 'Pause'}
+        <Paper sx={{ p: 2 }}>
+          <Typography variant="h6" sx={{ mb: 2 }}>
+            Stream Control
+          </Typography>
+          <Button
+            fullWidth
+            variant="contained"
+            onClick={streamPaused ? resumeStream : pauseStream}
+            startIcon={streamPaused ? <PlayArrowIcon /> : <PauseIcon />}
+            color={streamPaused ? 'success' : 'warning'}
+          >
+            {streamPaused ? 'Resume Data Stream' : 'Pause Data Stream'}
           </Button>
-        </Box>
+          <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+            {streamPaused
+              ? 'Data stream is paused. Click to resume receiving telemetry data.'
+              : 'Currently receiving live telemetry data. Click to pause.'}
+          </Typography>
+        </Paper>
         <Paper sx={{ p: 2 }}>
           <Typography variant="h6" sx={{ mb: 2 }}>
             Connection Status

@@ -158,7 +158,7 @@ export default function TelemetryView() {
         </Box>
         <Box
           sx={{
-            width: 320,
+            width: 280,
             flexShrink: 0,
             display: 'flex',
             flexDirection: 'column',

@@ -141,72 +141,74 @@ export default function TelemetryView() {
   }, [handleSceneEvent, zenohUrl])
 
   return (
-    <Box sx={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 2, p: 3 }}>
-      <Box sx={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'hidden' }}>
-        <RerunPanel
-          rotationToken={rerunEpochId}
-          onSinkReady={handleSinkReady}
-          onStatus={handleRerunStatus}
-          onTransitionFrame={setTransitionFrame}
-        />
-        {transitionFrame !== null ? (
-          <div className="rerun-transition-overlay">
-            <img alt="" className="rerun-transition-frame" src={transitionFrame} />
-          </div>
-        ) : null}
-      </Box>
-      <Box
-        sx={{
-          width: 320,
-          flexShrink: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 2,
-          overflowY: 'auto',
-        }}
-      >
-        <Paper sx={{ p: 2 }}>
-          <Typography variant="h6" sx={{ mb: 2 }}>
-            Stream Control
-          </Typography>
-          <Button
-            fullWidth
-            variant="contained"
-            onClick={streamPaused ? resumeStream : pauseStream}
-            startIcon={streamPaused ? <PlayArrowIcon /> : <PauseIcon />}
-            color={streamPaused ? 'success' : 'warning'}
-          >
-            {streamPaused ? 'Resume Data Stream' : 'Pause Data Stream'}
-          </Button>
-          <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-            {streamPaused
-              ? 'Data stream is paused. Click to resume receiving telemetry data.'
-              : 'Currently receiving live telemetry data. Click to pause.'}
-          </Typography>
-        </Paper>
-        <Paper sx={{ p: 2 }}>
-          <Typography variant="h6" sx={{ mb: 2 }}>
-            Connection Status
-          </Typography>
-          <ConnectionStatusBadge
-            label="Zenoh"
-            status={snapshot.connection.state as ConnectionStatusType}
-            message={snapshot.connection.message}
+    <Box sx={{ height: 'calc(100vh - 64px)', p: 3 }}>
+      <Box sx={{ display: 'flex', height: '100%', gap: 2 }}>
+        <Box sx={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'hidden' }}>
+          <RerunPanel
+            rotationToken={rerunEpochId}
+            onSinkReady={handleSinkReady}
+            onStatus={handleRerunStatus}
+            onTransitionFrame={setTransitionFrame}
           />
-          <ConnectionStatusBadge
-            label="Rerun"
-            status={rerunStatus.state === 'ready' ? 'ready' : 'error'}
-            message={rerunStatus.message}
+          {transitionFrame !== null ? (
+            <div className="rerun-transition-overlay">
+              <img alt="" className="rerun-transition-frame" src={transitionFrame} />
+            </div>
+          ) : null}
+        </Box>
+        <Box
+          sx={{
+            width: 320,
+            flexShrink: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            overflowY: 'auto',
+          }}
+        >
+          <Paper sx={{ p: 2 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Stream Control
+            </Typography>
+            <Button
+              fullWidth
+              variant="contained"
+              onClick={streamPaused ? resumeStream : pauseStream}
+              startIcon={streamPaused ? <PlayArrowIcon /> : <PauseIcon />}
+              color={streamPaused ? 'success' : 'warning'}
+            >
+              {streamPaused ? 'Resume Data Stream' : 'Pause Data Stream'}
+            </Button>
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+              {streamPaused
+                ? 'Data stream is paused. Click to resume receiving telemetry data.'
+                : 'Currently receiving live telemetry data. Click to pause.'}
+            </Typography>
+          </Paper>
+          <Paper sx={{ p: 2 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              Connection Status
+            </Typography>
+            <ConnectionStatusBadge
+              label="Zenoh"
+              status={snapshot.connection.state as ConnectionStatusType}
+              message={snapshot.connection.message}
+            />
+            <ConnectionStatusBadge
+              label="Rerun"
+              status={rerunStatus.state === 'ready' ? 'ready' : 'error'}
+              message={rerunStatus.message}
+            />
+          </Paper>
+          <TelemetryCards snapshot={snapshot} />
+          <TopicFreshness snapshot={snapshot} nowMs={nowMs} />
+          <UrlConfig
+            rerunEpochId={rerunEpochId + 1}
+            rerunEpochMs={rerunEpochMs}
+            rerunEpochRemainingMs={rerunEpochRemainingMs}
+            zenohUrl={zenohUrl}
           />
-        </Paper>
-        <TelemetryCards snapshot={snapshot} />
-        <TopicFreshness snapshot={snapshot} nowMs={nowMs} />
-        <UrlConfig
-          rerunEpochId={rerunEpochId + 1}
-          rerunEpochMs={rerunEpochMs}
-          rerunEpochRemainingMs={rerunEpochRemainingMs}
-          zenohUrl={zenohUrl}
-        />
+        </Box>
       </Box>
     </Box>
   )

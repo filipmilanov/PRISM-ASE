@@ -141,7 +141,7 @@ export default function TelemetryView() {
   }, [handleSceneEvent, zenohUrl])
 
   return (
-    <Box sx={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 2, p: 2 }}>
+    <Box sx={{ display: 'flex', height: 'calc(100vh - 64px)', gap: 3, py: 3, px: 2 }}>
       <Box sx={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'hidden' }}>
         <RerunPanel
           rotationToken={rerunEpochId}
@@ -163,7 +163,6 @@ export default function TelemetryView() {
           flexDirection: 'column',
           gap: 2,
           overflowY: 'auto',
-          pr: 1,
         }}
       >
         <Paper sx={{ p: 2 }}>

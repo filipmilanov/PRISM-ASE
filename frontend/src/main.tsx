@@ -35,6 +35,9 @@ const drawerWidthCollapsed = 64
 export function Shell() {
   const location = useLocation()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [drawerHovered, setDrawerHovered] = useState(false)
+
+  const isExpanded = drawerOpen || drawerHovered
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
@@ -80,12 +83,14 @@ export function Shell() {
 
       <Drawer
         variant="permanent"
+        onMouseEnter={() => setDrawerHovered(true)}
+        onMouseLeave={() => setDrawerHovered(false)}
         sx={{
-          width: drawerOpen ? drawerWidth : drawerWidthCollapsed,
+          width: isExpanded ? drawerWidth : drawerWidthCollapsed,
           flexShrink: 0,
           transition: 'width 0.3s ease',
           '& .MuiDrawer-paper': {
-            width: drawerOpen ? drawerWidth : drawerWidthCollapsed,
+            width: isExpanded ? drawerWidth : drawerWidthCollapsed,
             boxSizing: 'border-box',
             transition: 'width 0.3s ease',
             overflowX: 'hidden',
@@ -95,34 +100,34 @@ export function Shell() {
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
           <List>
-            <Tooltip title={!drawerOpen ? 'Telemetry & Replay' : ''} placement="right">
+            <Tooltip title={!isExpanded ? 'Telemetry & Replay' : ''} placement="right">
               <ListItemButton
                 component={Link}
                 to="/telemetry"
-                sx={{ color: (t) => t.palette.text.primary, justifyContent: drawerOpen ? 'initial' : 'center' }}
+                sx={{ color: (t) => t.palette.text.primary, justifyContent: isExpanded ? 'initial' : 'center' }}
               >
-                <ListItemIcon sx={{ minWidth: drawerOpen ? 40 : 'auto', justifyContent: 'center' }}>
+                <ListItemIcon sx={{ minWidth: isExpanded ? 40 : 'auto', justifyContent: 'center' }}>
                   <TimelineIcon />
                 </ListItemIcon>
-                {drawerOpen && <ListItemText primary="Telemetry & Replay" />}
+                {isExpanded && <ListItemText primary="Telemetry & Replay" />}
               </ListItemButton>
             </Tooltip>
-            <Tooltip title={!drawerOpen ? 'Zenoh Prototype' : ''} placement="right">
+            <Tooltip title={!isExpanded ? 'Zenoh Prototype' : ''} placement="right">
               <ListItemButton
                 component={Link}
                 to="/zenoh"
-                sx={{ color: (t) => t.palette.text.primary, justifyContent: drawerOpen ? 'initial' : 'center' }}
+                sx={{ color: (t) => t.palette.text.primary, justifyContent: isExpanded ? 'initial' : 'center' }}
               >
-                <ListItemIcon sx={{ minWidth: drawerOpen ? 40 : 'auto', justifyContent: 'center' }}>
+                <ListItemIcon sx={{ minWidth: isExpanded ? 40 : 'auto', justifyContent: 'center' }}>
                   <HubIcon />
                 </ListItemIcon>
-                {drawerOpen && <ListItemText primary="Zenoh Prototype" />}
+                {isExpanded && <ListItemText primary="Zenoh Prototype" />}
               </ListItemButton>
             </Tooltip>
           </List>
         </Box>
 
-        {drawerOpen && (
+        {isExpanded && (
           <Box sx={{ mt: 'auto', p: 2, display: 'flex', justifyContent: 'center' }}>
             <Typography variant="caption" color="text.secondary">
               Powered by{' '}

@@ -18,13 +18,13 @@
   --pe-text-primary: #e0e0e0;
   --pe-text-strong: #e8e8e8;
   --pe-text-bright: #ebebeb;
-  --pe-text-muted: #aaa;
-  --pe-text-dim: #888;
-  --pe-text-dimmer: #777;
-  --pe-text-faint: #666;
-  --pe-text-fainter: #555;
-  --pe-text-faintest: #444;
-  --pe-text-trace: #333;
+  --pe-text-muted: #b8b8b8;
+  --pe-text-dim: #a4a4a4;
+  --pe-text-dimmer: #969696;
+  --pe-text-faint: #8a8a8a;
+  --pe-text-fainter: #909090;
+  --pe-text-faintest: #888888;
+  --pe-text-trace: #828282;
 
   /* Sourced from MUI theme (see theme.ts: palette.primary.main). */
   --pe-accent: var(--mui-palette-primary-main);
@@ -96,7 +96,7 @@
   color: var(--pe-text-strong);
   font-weight: 700;
   text-transform: uppercase;
-  margin-top: 3px;
+  margin: 3px 0 0;
 }
 
 .statusGroup {
@@ -222,11 +222,16 @@
   background: var(--pe-bg-input);
   border: 1px solid var(--pe-border-input);
   border-radius: 4px;
-  color: #ccc;
+  color: var(--pe-text-primary);
   font-family: var(--pe-font-mono);
   font-size: 15px;
   padding: 10px 14px;
   outline: none;
+}
+
+.authInput::placeholder {
+  color: var(--pe-text-faint);
+  opacity: 1;
 }
 
 .authStatus {

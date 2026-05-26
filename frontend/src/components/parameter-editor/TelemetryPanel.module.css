@@ -87,13 +87,13 @@
   padding: 9px 18px;
   border: 1px solid var(--pe-border-pill);
   background: transparent;
-  color: var(--pe-text-dim);
+  color: var(--pe-text-muted);
   cursor: pointer;
   transition: opacity 0.15s;
 }
 
 .button:disabled {
-  opacity: 0.3;
+  opacity: 0.55;
   cursor: default;
 }
 
@@ -113,7 +113,7 @@
 }
 
 .subscribeButton:disabled {
-  opacity: 0.35;
+  opacity: 0.6;
   cursor: default;
 }
 
@@ -124,7 +124,7 @@
 
 .tileGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 14px;
 }
 

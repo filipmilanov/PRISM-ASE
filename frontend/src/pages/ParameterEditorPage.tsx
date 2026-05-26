@@ -203,7 +203,7 @@ export default function ParameterEditorPage() {
         <div className={styles.titleGroup}>
           <div className={styles.titleStripe} />
           <div>
-            <div className={styles.title}>{t('parameterEditor.title')}</div>
+            <h1 className={styles.title}>{t('parameterEditor.title')}</h1>
           </div>
         </div>
 
@@ -224,7 +224,12 @@ export default function ParameterEditorPage() {
         </div>
       </div>
 
-      <div className={styles.body}>
+      <div
+        className={styles.body}
+        tabIndex={0}
+        role="region"
+        aria-label={t('parameterEditor.title')}
+      >
         <div className={styles.grid}>
           <div className={styles.authTile}>
             <div className={styles.authHeading}>
@@ -242,6 +247,7 @@ export default function ParameterEditorPage() {
               placeholder={t('parameterEditor.authToken.placeholder')}
               disabled={!isConnected || busy}
               className={styles.authInput}
+              aria-label={t('parameterEditor.authToken.label')}
             />
             <div
               className={`${styles.authStatus} ${authToken ? styles.authStatusSet : styles.authStatusDebug}`}

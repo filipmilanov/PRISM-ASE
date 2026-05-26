@@ -157,6 +157,16 @@
   cursor: default;
 }
 
+.slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--pe-accent);
+  outline: none;
+}
+
+.slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--pe-accent);
+  outline: none;
+}
+
 .footerRow {
   display: flex;
   justify-content: space-between;

@@ -12,19 +12,19 @@
 }
 
 .button:disabled {
-  opacity: 0.3;
+  opacity: 0.55;
   cursor: default;
 }
 
 .refresh {
   background: transparent;
   border: 1px solid var(--pe-border-pill);
-  color: var(--pe-text-faint);
+  color: var(--pe-text-muted);
 }
 
 .apply {
   background: var(--pe-accent);
-  color: #fff;
+  color: #1a1a1a;
   font-weight: 700;
   flex: 1 1 0;
   min-width: 140px;

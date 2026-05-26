@@ -1,6 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './i18n'
+
+if (import.meta.env.DEV) {
+  void (async () => {
+    const [React, ReactDOM, axe] = await Promise.all([
+      import('react'),
+      import('react-dom'),
+      import('@axe-core/react'),
+    ])
+    axe.default(React, ReactDOM, 1000)
+  })()
+}
 import { ThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
@@ -103,9 +114,15 @@ export function Shell() {
                   gap: 1,
                   display: 'flex',
                   alignItems: 'center',
+                  borderRadius: 1,
+                  px: 0.5,
+                  '&:focus-visible': {
+                    outline: (t) => `2px solid ${t.palette.primary.main}`,
+                    outlineOffset: 2,
+                  },
                 }}
               >
-                <Box component="img" src="/prism.svg" alt="Prism" sx={{ width: 22, height: 22 }} />
+                <Box component="img" src="/prism.svg" alt="" sx={{ width: 22, height: 22 }} />
                 PRISM
               </Box>
             </Box>
@@ -118,6 +135,7 @@ export function Shell() {
 
       <Drawer
         variant="permanent"
+        slotProps={{ paper: { component: 'aside', 'aria-label': 'Sidebar' } }}
         sx={{
           width: drawerWidth,
           flexShrink: 0,
@@ -133,7 +151,7 @@ export function Shell() {
       >
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
-          <List>{navItem('/parameters', <TuneIcon />, 'Parameter Editor')}</List>
+          <List component="nav">{navItem('/parameters', <TuneIcon />, 'Parameter Editor')}</List>
         </Box>
 
         {!collapsed && (

@@ -94,6 +94,7 @@ export function ParamCard({
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         style={sliderStyle}
+        aria-label={field.label}
       />
 
       <div className={styles.footerRow}>

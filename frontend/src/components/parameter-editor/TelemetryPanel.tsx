@@ -181,7 +181,12 @@ export function TelemetryPanel({ session, connected }: TelemetryPanelProps) {
             </span>
           </div>
 
-          <div className={styles.historyBody}>
+          <div
+            className={styles.historyBody}
+            tabIndex={0}
+            role="region"
+            aria-label={t('parameterEditor.telemetry.recentMessages')}
+          >
             {[...messages].reverse().map((msg, idx) => (
               <div key={idx} className={styles.row}>
                 <div className={styles.rowIndex}>

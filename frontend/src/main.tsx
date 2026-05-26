@@ -1,3 +1,4 @@
+import { useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './i18n'
 import { ThemeProvider } from '@mui/material/styles'
@@ -7,8 +8,9 @@ import './index.css'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
 
-import HubIcon from '@mui/icons-material/Hub'
 import TuneIcon from '@mui/icons-material/Tune'
+import MenuIcon from '@mui/icons-material/Menu'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import Box from '@mui/material/Box'
 import Drawer from '@mui/material/Drawer'
 import AppBar from '@mui/material/AppBar'
@@ -17,15 +19,59 @@ import Typography from '@mui/material/Typography'
 import List from '@mui/material/List'
 import ListItemButton from '@mui/material/ListItemButton'
 import ListItemText from '@mui/material/ListItemText'
+import IconButton from '@mui/material/IconButton'
+import Tooltip from '@mui/material/Tooltip'
 
 import HomePage from './pages/HomePage.tsx'
 import ParameterEditorPage from './pages/ParameterEditorPage.tsx'
-import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
 
-const drawerWidth = 220
+const drawerWidthExpanded = 220
+const drawerWidthCollapsed = 64
+const SIDEBAR_COLLAPSED_KEY = 'prism.sidebarCollapsed'
 
 export function Shell() {
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
+  })
+
+  useEffect(() => {
+    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0')
+  }, [collapsed])
+
+  const drawerWidth = collapsed ? drawerWidthCollapsed : drawerWidthExpanded
+
+  const widthTransition = (t: typeof theme) =>
+    t.transitions.create('width', {
+      easing: t.transitions.easing.sharp,
+      duration: t.transitions.duration.shorter,
+    })
+
+  const navItem = (to: string, icon: ReactNode, label: string) => {
+    const button = (
+      <ListItemButton
+        component={Link}
+        to={to}
+        sx={{
+          color: (t) => t.palette.text.primary,
+          justifyContent: collapsed ? 'center' : 'flex-start',
+          px: 2.5,
+        }}
+      >
+        <Box sx={{ mr: collapsed ? 0 : 1, display: 'flex' }}>{icon}</Box>
+        {!collapsed && <ListItemText primary={label} />}
+      </ListItemButton>
+    )
+    return collapsed ? (
+      <Tooltip title={label} placement="right" key={to}>
+        {button}
+      </Tooltip>
+    ) : (
+      <Box key={to}>{button}</Box>
+    )
+  }
+
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
       <AppBar
@@ -36,6 +82,15 @@ export function Shell() {
         }}
       >
         <Toolbar>
+          <IconButton
+            color="inherit"
+            edge="start"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            sx={{ mr: 2 }}
+          >
+            {collapsed ? <MenuIcon /> : <ChevronLeftIcon />}
+          </IconButton>
           {/* Header */}
           <Typography variant="h5" noWrap component="div">
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -66,55 +121,34 @@ export function Shell() {
         sx={{
           width: drawerWidth,
           flexShrink: 0,
+          whiteSpace: 'nowrap',
+          transition: widthTransition,
           '& .MuiDrawer-paper': {
             width: drawerWidth,
             boxSizing: 'border-box',
+            overflowX: 'hidden',
+            transition: widthTransition,
           },
         }}
       >
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
-          {/* Sidebar Tabs */}
-          <List>
-            <ListItemButton
-              component={Link}
-              to="/parameters"
-              sx={{ color: (t) => t.palette.text.primary }}
-            >
-              <TuneIcon sx={{ marginRight: 1 }} />
-              <ListItemText primary="Parameter Editor" />
-            </ListItemButton>
-            <ListItemButton
-              component={Link}
-              to="/zenoh"
-              sx={{ color: (t) => t.palette.text.primary }}
-            >
-              <HubIcon sx={{ marginRight: 1 }} />
-              <ListItemText primary="Zenoh Prototype" />
-            </ListItemButton>
-          </List>
-          {/*
-          <Divider />
-          <List>
-            <ListItemButton>
-              <ListItemText primary="About" />
-            </ListItemButton>
-          </List>
-          */}
+          <List>{navItem('/parameters', <TuneIcon />, 'Parameter Editor')}</List>
         </Box>
 
-        <Box sx={{ mt: 'auto', p: 2, display: 'flex', justifyContent: 'center' }}>
-          {/* Sidebar footer */}
-          <Typography variant="caption" color="text.secondary">
-            Powered by{' '}
-            <Box component="span" sx={{ color: (t) => t.palette.primary.main }}>
-              PRISM
-            </Box>
-          </Typography>
-        </Box>
+        {!collapsed && (
+          <Box sx={{ mt: 'auto', p: 2, display: 'flex', justifyContent: 'center' }}>
+            <Typography variant="caption" color="text.secondary">
+              Powered by{' '}
+              <Box component="span" sx={{ color: (t) => t.palette.primary.main }}>
+                PRISM
+              </Box>
+            </Typography>
+          </Box>
+        )}
       </Drawer>
 
-      <Box component="main" sx={{ flexGrow: 1, p: 2 }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 2, minWidth: 0 }}>
         <Toolbar />
         <Outlet />
       </Box>
@@ -132,7 +166,6 @@ createRoot(document.getElementById('root')!).render(
             <Route index element={<Navigate to="/home" replace />} />
             <Route path="/home" element={<HomePage />} />
             <Route path="/parameters" element={<ParameterEditorPage />} />
-            <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
           </Route>
         </Routes>
       </BrowserRouter>

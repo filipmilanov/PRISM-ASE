@@ -6,7 +6,7 @@ import { useParameterForm } from '../hooks/useParameterForm'
 import { AdapterClient, type ParameterDescriptor } from '../lib/adapter-client'
 import type { ParameterField } from '../lib/parameter-schema'
 import { PURE_PURSUIT_PARAMETERS } from '../lib/parameter-schema'
-import { PubSubTest } from '../components/zenoh-browser-connection/PubSubTest'
+import { TelemetryPanel } from '../components/parameter-editor/TelemetryPanel'
 import { Modal } from '../components/modal/Modal'
 import { OverrideList, type OverrideRow } from '../components/override/OverrideList'
 import { Toast } from '../components/alert/Toast'
@@ -17,13 +17,10 @@ import styles from '../components/parameter-editor/ParameterEditorPage.module.cs
 
 const ZENOH_ROUTER_URL = import.meta.env.VITE_ZENOH_ROUTER_URL || 'ws://localhost:10000'
 
-function formatRaw(
-  field: ParameterField,
-  raw: string | boolean | undefined,
-  t: TFunction,
-): string {
+function formatRaw(field: ParameterField, raw: string | boolean | undefined, t: TFunction): string {
   if (raw === undefined || raw === '') return '—'
-  if (typeof raw === 'boolean') return raw ? t('parameterEditor.value.on') : t('parameterEditor.value.off')
+  if (typeof raw === 'boolean')
+    return raw ? t('parameterEditor.value.on') : t('parameterEditor.value.off')
   return field.units ? `${raw} ${field.units}` : String(raw)
 }
 
@@ -74,7 +71,9 @@ export default function ParameterEditorPage() {
         loadFromServer(curResp.parameters)
         if (showLoading) setSuccessToast(t('parameterEditor.messages.loaded'))
       } catch (err) {
-        setErrorToast(err instanceof Error ? err.message : t('parameterEditor.messages.fetchFailed'))
+        setErrorToast(
+          err instanceof Error ? err.message : t('parameterEditor.messages.fetchFailed'),
+        )
       } finally {
         if (showLoading) setLoading(false)
       }
@@ -288,7 +287,7 @@ export default function ParameterEditorPage() {
           <div className={styles.dividerLine} />
         </div>
 
-        <PubSubTest session={session} connected={isConnected} />
+        <TelemetryPanel session={session} connected={isConnected} />
       </div>
 
       <div className={styles.footer}>
@@ -332,14 +331,14 @@ export default function ParameterEditorPage() {
         </ActionButton>
         <div className={styles.footerGroup}>
           <ActionButton variant="refresh" onClick={exportParameters} disabled={!isConnected}>
-            ↓  {t('parameterEditor.actions.export')}
+            ↓ {t('parameterEditor.actions.export')}
           </ActionButton>
           <ActionButton
             variant="refresh"
             onClick={() => fileInputRef.current?.click()}
             disabled={!isConnected}
           >
-            ↑  {t('parameterEditor.actions.import')}
+            ↑ {t('parameterEditor.actions.import')}
           </ActionButton>
         </div>
       </div>

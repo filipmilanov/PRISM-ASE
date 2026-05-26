@@ -70,7 +70,22 @@
       "applyError": "Übernehmen fehlgeschlagen"
     },
     "telemetry": {
-      "sectionLabel": "Telemetrie"
+      "sectionLabel": "Telemetrie",
+      "overline": "Live-Telemetrie",
+      "title": "Fahrzeugzustand",
+      "received": "{{count}} empfangen",
+      "lastShown": "letzte {{count}} angezeigt",
+      "subscribe": "Abonnieren",
+      "subscribed": "Abonniert",
+      "stop": "Stopp",
+      "clear": "Leeren",
+      "recentMessages": "Letzte Nachrichten",
+      "emptyState": "Auf Abonnieren klicken, um CarState-Telemetrie zu empfangen",
+      "errors": {
+        "noSession": "Keine aktive Sitzung",
+        "subscribeFailed": "Abonnement fehlgeschlagen",
+        "deserialize": "Deserialisierungsfehler: {{detail}}"
+      }
     },
     "value": {
       "on": "Ein",

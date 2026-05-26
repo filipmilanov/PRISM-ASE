@@ -70,7 +70,22 @@
       "applyError": "Apply failed"
     },
     "telemetry": {
-      "sectionLabel": "Telemetry"
+      "sectionLabel": "Telemetry",
+      "overline": "Live Telemetry",
+      "title": "Car State",
+      "received": "{{count}} received",
+      "lastShown": "last {{count}} shown",
+      "subscribe": "Subscribe",
+      "subscribed": "Subscribed",
+      "stop": "Stop",
+      "clear": "Clear",
+      "recentMessages": "Recent Messages",
+      "emptyState": "Press Subscribe to begin receiving CarState telemetry",
+      "errors": {
+        "noSession": "No active session",
+        "subscribeFailed": "Subscription failed",
+        "deserialize": "Deserialize error: {{detail}}"
+      }
     },
     "value": {
       "on": "On",

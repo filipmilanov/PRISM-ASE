@@ -1,261 +1,356 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  Container,
-  Paper,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useZenohConnection } from '../hooks/useZenohConnection'
 import { useParameterForm } from '../hooks/useParameterForm'
-import { AdapterClient } from '../lib/adapter-client'
+import { AdapterClient, type ParameterDescriptor } from '../lib/adapter-client'
 import type { ParameterField } from '../lib/parameter-schema'
-import { VELOCITY_FIELD } from '../lib/parameter-schema'
-import { buildParameterFromField } from '../lib/parameter-validation'
-import { ConnectionStatusBadge } from '../components/zenoh-browser-connection/ConnectionStatusBadge'
+import { PURE_PURSUIT_PARAMETERS } from '../lib/parameter-schema'
+import { PubSubTest } from '../components/zenoh-browser-connection/PubSubTest'
 import { Modal } from '../components/modal/Modal'
 import { OverrideList, type OverrideRow } from '../components/override/OverrideList'
 import { Toast } from '../components/alert/Toast'
+import { Led } from '../components/parameter-editor/Led'
+import { ActionButton } from '../components/parameter-editor/ActionButton'
+import { ParamCard } from '../components/parameter-editor/ParamCard'
+import styles from '../components/parameter-editor/ParameterEditorPage.module.css'
 
 const ZENOH_ROUTER_URL = import.meta.env.VITE_ZENOH_ROUTER_URL || 'ws://localhost:10000'
 
-const FIELDS = [VELOCITY_FIELD]
-
-function formatRaw(field: ParameterField, raw: string | boolean | undefined): string {
+function formatRaw(
+  field: ParameterField,
+  raw: string | boolean | undefined,
+  t: TFunction,
+): string {
   if (raw === undefined || raw === '') return '—'
-  if (typeof raw === 'boolean') return raw ? 'On' : 'Off'
-  return field.units ? `${raw} ${field.units}` : raw
+  if (typeof raw === 'boolean') return raw ? t('parameterEditor.value.on') : t('parameterEditor.value.off')
+  return field.units ? `${raw} ${field.units}` : String(raw)
 }
 
 export default function ParameterEditorPage() {
   const { t } = useTranslation()
   const connection = useZenohConnection(ZENOH_ROUTER_URL)
-  const form = useParameterForm(FIELDS)
+  const form = useParameterForm(PURE_PURSUIT_PARAMETERS)
 
+  const [authToken, setAuthToken] = useState('')
+  const [descriptors, setDescriptors] = useState<Record<string, ParameterDescriptor>>({})
   const [loading, setLoading] = useState(false)
-  const [banner, setBanner] = useState<{
-    severity: 'success' | 'warning' | 'error'
-    text: string
-  } | null>(null)
-  const [successToast, setSuccessToast] = useState<string | null>(null)
+  const [isApplying, setIsApplying] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [successToast, setSuccessToast] = useState<string | null>(null)
+  const [errorToast, setErrorToast] = useState<string | null>(null)
 
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const adapter = useMemo(() => new AdapterClient(() => connection.session), [connection.session])
+  const parameterNames = useMemo(() => PURE_PURSUIT_PARAMETERS.map((f) => f.name), [])
 
   const isConnected = connection.status === 'connected'
-  const row = form.rows[VELOCITY_FIELD.name]
+  const session = connection.session
 
-  const errorText = row?.touched && row?.error ? t(row.error, row.errorParams ?? undefined) : null
-  const serverErrorText = row?.serverError
-    ? row.serverError.startsWith('parameterEditor.')
-      ? t(row.serverError)
-      : row.serverError
-    : null
+  const {
+    rows,
+    setRaw,
+    validateAll,
+    loadFromServer,
+    applyServerResults,
+    resetToServer,
+    dirtyNames,
+    buildDirtyParameters,
+    getServerRaw,
+  } = form
 
-  const { loadFromServer } = form
-
-  const handleRefresh = useCallback(async () => {
-    if (!isConnected) return
-    setLoading(true)
-    setBanner(null)
-    try {
-      const state = await adapter.readVelocityControl('')
-      if (state.currentValue !== null) {
-        loadFromServer([buildParameterFromField(VELOCITY_FIELD, state.currentValue)])
-      } else {
-        loadFromServer([])
+  const fetchParameters = useCallback(
+    async (showLoading = true) => {
+      if (!isConnected) return
+      if (showLoading) setLoading(true)
+      try {
+        const [descResp, curResp] = await Promise.all([
+          adapter.describeParameters(authToken, parameterNames),
+          adapter.getParameters(authToken, parameterNames),
+        ])
+        const descriptorMap: Record<string, ParameterDescriptor> = {}
+        for (const d of descResp.descriptors) descriptorMap[d.name] = d
+        setDescriptors(descriptorMap)
+        loadFromServer(curResp.parameters)
+        if (showLoading) setSuccessToast(t('parameterEditor.messages.loaded'))
+      } catch (err) {
+        setErrorToast(err instanceof Error ? err.message : t('parameterEditor.messages.fetchFailed'))
+      } finally {
+        if (showLoading) setLoading(false)
       }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Refresh failed'
-      setBanner({ severity: 'error', text: message })
-    } finally {
-      setLoading(false)
+    },
+    [isConnected, authToken, adapter, parameterNames, loadFromServer, t],
+  )
+
+  const exportParameters = () => {
+    const inputValues: Record<string, string | boolean> = {}
+    for (const name of parameterNames) {
+      const row = rows[name]
+      if (row) inputValues[name] = row.raw
     }
-  }, [adapter, loadFromServer, isConnected])
+    const data = {
+      version: 1,
+      timestamp: new Date().toISOString(),
+      parameters: inputValues,
+    }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'zenoh-parameters.json'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const importParameters = (file: File) => {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      try {
+        const parsed = JSON.parse(e.target?.result as string)
+        if (!parsed.parameters || typeof parsed.parameters !== 'object') {
+          setErrorToast(t('parameterEditor.messages.invalidFile'))
+          return
+        }
+        for (const [name, value] of Object.entries(parsed.parameters)) {
+          if (!rows[name]) continue
+          if (typeof value === 'string' || typeof value === 'boolean') {
+            setRaw(name, value)
+          } else if (typeof value === 'number') {
+            setRaw(name, String(value))
+          }
+        }
+        setSuccessToast(
+          parsed.timestamp
+            ? t('parameterEditor.messages.importedWithDate', {
+                date: new Date(parsed.timestamp).toLocaleString(),
+              })
+            : t('parameterEditor.messages.imported'),
+        )
+      } catch {
+        setErrorToast(t('parameterEditor.messages.parseFailed'))
+      }
+    }
+    reader.readAsText(file)
+  }
 
   const overrideRows: OverrideRow[] = useMemo(() => {
-    return form.dirtyNames().map((name) => {
-      const r = form.rows[name]
+    return dirtyNames().map((name) => {
+      const r = rows[name]
       return {
         id: name,
         label: r.field.label,
         description: r.field.helperText,
-        oldValue: formatRaw(r.field, form.getServerRaw(name)),
-        newValue: formatRaw(r.field, r.raw),
+        oldValue: formatRaw(r.field, getServerRaw(name), t),
+        newValue: formatRaw(r.field, r.raw, t),
       }
     })
-  }, [form])
+  }, [dirtyNames, rows, getServerRaw, t])
 
   const handleApply = () => {
     if (!isConnected) return
-    const { allValid } = form.validateAll()
+    const { allValid } = validateAll()
     if (!allValid) {
-      setBanner({ severity: 'error', text: t('parameterEditor.status.fixErrors') })
+      setErrorToast(t('parameterEditor.status.fixErrors'))
       return
     }
-    const dirty = form.dirtyNames()
-    if (dirty.length === 0) {
-      setBanner({ severity: 'warning', text: t('parameterEditor.status.noChanges') })
+    if (dirtyNames().length === 0) {
+      setErrorToast(t('parameterEditor.status.noChanges'))
       return
     }
-    setBanner(null)
     setConfirmOpen(true)
   }
 
   const handleConfirmOverride = async () => {
-    const params = form.buildDirtyParameters()
-    const velocityParam = params.find((p) => p.name === VELOCITY_FIELD.name)
-    const value = velocityParam?.value.double_value
-    if (value === undefined) {
+    const names = dirtyNames()
+    const params = buildDirtyParameters()
+    if (params.length === 0) {
       setConfirmOpen(false)
-      setBanner({ severity: 'error', text: t('parameterEditor.status.fixErrors') })
+      setErrorToast(t('parameterEditor.status.fixErrors'))
       return
     }
-    setLoading(true)
+    setIsApplying(true)
     try {
-      const result = await adapter.setVelocity('', value)
-      form.applyServerResults([VELOCITY_FIELD.name], [result])
-      if (result.successful) {
-        setSuccessToast(t('parameterEditor.status.applySuccess'))
-      } else {
-        setBanner({ severity: 'error', text: t('parameterEditor.status.applyFailed') })
-      }
+      const resp = await adapter.setParameters(authToken, params)
+      applyServerResults(names, resp.results)
+      setSuccessToast(t('parameterEditor.status.applySuccess'))
+      await fetchParameters(false)
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Apply failed'
-      setBanner({ severity: 'error', text: message })
+      setErrorToast(err instanceof Error ? err.message : t('parameterEditor.messages.applyError'))
     } finally {
-      setLoading(false)
+      setIsApplying(false)
       setConfirmOpen(false)
     }
   }
 
   const handleRevert = () => {
-    form.resetToServer()
-    setBanner(null)
+    resetToServer()
   }
 
-  const handleRefreshRef = useRef(handleRefresh)
+  const fetchRef = useRef(fetchParameters)
   useEffect(() => {
-    handleRefreshRef.current = handleRefresh
-  }, [handleRefresh])
+    fetchRef.current = fetchParameters
+  }, [fetchParameters])
 
   useEffect(() => {
-    if (isConnected) {
-      handleRefreshRef.current()
-    }
+    if (isConnected) fetchRef.current()
   }, [isConnected])
 
+  const hasDirty = dirtyNames().length > 0
+  const busy = loading || isApplying
+
   return (
-    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', py: 3 }}>
-      <Container maxWidth="md">
-        <Box sx={{ mb: 3 }}>
-          <Typography variant="overline" sx={{ color: 'text.secondary', letterSpacing: 1.5 }}>
-            {t('parameterEditor.overline')}
-          </Typography>
-          <Typography variant="h3" gutterBottom sx={{ color: 'text.primary', fontWeight: 500 }}>
-            {t('parameterEditor.title')}
-          </Typography>
-          <Typography variant="subtitle1" sx={{ color: 'text.secondary' }}>
-            {t('parameterEditor.subtitle')}
-          </Typography>
-        </Box>
+    <div className={styles.shell}>
+      <div className={styles.header}>
+        <div className={styles.titleGroup}>
+          <div className={styles.titleStripe} />
+          <div>
+            <div className={styles.title}>{t('parameterEditor.title')}</div>
+          </div>
+        </div>
 
-        <Paper elevation={0} sx={{ p: 3, mb: 2, bgcolor: 'background.paper', borderRadius: 2 }}>
-          <Typography variant="h6" gutterBottom sx={{ color: 'text.primary' }}>
-            {t('parameterEditor.connection.title')}
-          </Typography>
-          <ConnectionStatusBadge
-            status={connection.status}
-            error={connection.error}
-            routerUrl={connection.routerUrl}
-          />
-        </Paper>
+        <div className={styles.statusGroup}>
+          <div className={styles.statusBadge}>
+            <Led on={isConnected} warn={loading} />
+            <span className={styles.statusText}>
+              {loading
+                ? t('parameterEditor.connection.busy')
+                : isConnected
+                  ? t('parameterEditor.connection.live')
+                  : t('parameterEditor.connection.offline')}
+            </span>
+          </div>
+          <div className={styles.routerPill}>
+            {connection.routerUrl.replace(/^.*?\/\//, '').toUpperCase()}
+          </div>
+        </div>
+      </div>
 
-        <Card elevation={0} sx={{ bgcolor: 'background.paper', borderRadius: 2 }}>
-          <CardContent sx={{ p: 3 }}>
-            <Typography variant="overline" sx={{ color: 'text.secondary', letterSpacing: 1.5 }}>
-              {VELOCITY_FIELD.group}
-            </Typography>
-            <Typography variant="h5" gutterBottom sx={{ color: 'text.primary' }}>
-              {VELOCITY_FIELD.label}
-              {VELOCITY_FIELD.units ? ` (${VELOCITY_FIELD.units})` : ''}
-            </Typography>
-            {VELOCITY_FIELD.helperText && (
-              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-                {VELOCITY_FIELD.helperText}
-              </Typography>
-            )}
-
-            {banner && (
-              <Alert severity={banner.severity} sx={{ mb: 2 }}>
-                {banner.text}
-              </Alert>
-            )}
-
-            <TextField
-              fullWidth
-              label={VELOCITY_FIELD.label}
-              type="number"
-              value={typeof row?.raw === 'string' ? row.raw : ''}
-              onChange={(e) => form.setRaw(VELOCITY_FIELD.name, e.target.value)}
-              onBlur={() => form.markTouched(VELOCITY_FIELD.name)}
-              disabled={!isConnected || loading}
-              error={Boolean(errorText)}
-              helperText={errorText ?? serverErrorText ?? ' '}
-              slotProps={{
-                htmlInput: {
-                  min: VELOCITY_FIELD.min,
-                  max: VELOCITY_FIELD.max,
-                  step: VELOCITY_FIELD.step,
-                  inputMode: 'decimal',
-                },
-              }}
-              sx={{ mb: 2 }}
+      <div className={styles.body}>
+        <div className={styles.grid}>
+          <div className={styles.authTile}>
+            <div className={styles.authHeading}>
+              <div className={styles.authStripe} />
+              <div className={styles.authHeadingLabel}>
+                {t('parameterEditor.authToken.heading')}
+              </div>
+            </div>
+            <div className={styles.authDivider} />
+            <div className={styles.authTokenLabel}>{t('parameterEditor.authToken.label')}</div>
+            <input
+              type="password"
+              value={authToken}
+              onChange={(e) => setAuthToken(e.target.value)}
+              placeholder={t('parameterEditor.authToken.placeholder')}
+              disabled={!isConnected || busy}
+              className={styles.authInput}
             />
+            <div
+              className={`${styles.authStatus} ${authToken ? styles.authStatusSet : styles.authStatusDebug}`}
+            >
+              {authToken
+                ? `● ${t('parameterEditor.authToken.tokenSet')}`
+                : `○ ${t('parameterEditor.authToken.debugMode')}`}
+            </div>
+          </div>
 
-            <Stack direction="row" spacing={1}>
-              <Button
-                variant="outlined"
-                onClick={handleRefresh}
-                disabled={!isConnected || loading}
-                startIcon={loading ? <CircularProgress size={16} /> : null}
-              >
-                {t('parameterEditor.actions.refresh')}
-              </Button>
-              <Button
-                variant="outlined"
-                onClick={handleRevert}
-                disabled={!isConnected || loading || form.dirtyNames().length === 0}
-              >
-                {t('parameterEditor.actions.revert')}
-              </Button>
-              <Button
-                variant="contained"
-                onClick={handleApply}
-                disabled={!isConnected || loading}
-                startIcon={loading ? <CircularProgress size={16} /> : null}
-              >
-                {t('parameterEditor.actions.apply')}
-              </Button>
-            </Stack>
-          </CardContent>
-        </Card>
-      </Container>
+          {PURE_PURSUIT_PARAMETERS.map((field) => {
+            const row = rows[field.name]
+            if (!row) return null
+            const errorText = row.error ? t(row.error, row.errorParams ?? undefined) : null
+            const serverErrorText = row.serverError
+              ? row.serverError.startsWith('parameterEditor.')
+                ? t(row.serverError)
+                : row.serverError
+              : null
+            return (
+              <ParamCard
+                key={field.name}
+                row={row}
+                descriptor={descriptors[field.name]}
+                serverRaw={getServerRaw(field.name)}
+                connected={isConnected}
+                loading={loading}
+                isApplying={isApplying}
+                errorText={errorText ?? serverErrorText}
+                onChange={(val) => setRaw(field.name, val)}
+                onReset={() => {
+                  const cv = getServerRaw(field.name)
+                  setRaw(field.name, typeof cv === 'string' ? cv : '')
+                }}
+              />
+            )
+          })}
+        </div>
+
+        <div className={styles.divider}>
+          <div className={styles.dividerLine} />
+          <div className={styles.dividerLabel}>{t('parameterEditor.telemetry.sectionLabel')}</div>
+          <div className={styles.dividerLine} />
+        </div>
+
+        <PubSubTest session={session} connected={isConnected} />
+      </div>
+
+      <div className={styles.footer}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json"
+          className={styles.hiddenFileInput}
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) importParameters(file)
+            e.target.value = ''
+          }}
+        />
+        <div className={styles.footerGroup}>
+          <ActionButton
+            variant="refresh"
+            onClick={() => fetchParameters()}
+            disabled={!isConnected || busy}
+          >
+            {loading
+              ? `↺  ${t('parameterEditor.actions.refreshing')}`
+              : `↺  ${t('parameterEditor.actions.refresh')}`}
+          </ActionButton>
+          <ActionButton
+            variant="refresh"
+            onClick={handleRevert}
+            disabled={!isConnected || busy || !hasDirty}
+          >
+            ⟲ {t('parameterEditor.actions.revert')}
+          </ActionButton>
+        </div>
+        <ActionButton
+          variant="apply"
+          onClick={handleApply}
+          disabled={!isConnected || busy || !hasDirty}
+        >
+          {isApplying
+            ? `⏳  ${t('parameterEditor.actions.applying')}`
+            : `▶  ${t('parameterEditor.actions.apply')}`}
+        </ActionButton>
+        <div className={styles.footerGroup}>
+          <ActionButton variant="refresh" onClick={exportParameters} disabled={!isConnected}>
+            ↓  {t('parameterEditor.actions.export')}
+          </ActionButton>
+          <ActionButton
+            variant="refresh"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={!isConnected}
+          >
+            ↑  {t('parameterEditor.actions.import')}
+          </ActionButton>
+        </div>
+      </div>
 
       <Modal
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         title={t('parameterEditor.confirm.title')}
         subtitle={t('parameterEditor.confirm.subtitle')}
-        disableBackdropClose={loading}
-        loading={loading}
+        disableBackdropClose={isApplying}
+        loading={isApplying}
         onConfirm={handleConfirmOverride}
         confirmLabel={t('parameterEditor.confirm.confirm')}
         cancelLabel={t('parameterEditor.confirm.cancel')}
@@ -272,6 +367,13 @@ export default function ParameterEditorPage() {
         message={successToast ?? ''}
         onClose={() => setSuccessToast(null)}
       />
-    </Box>
+
+      <Toast
+        open={errorToast !== null}
+        severity="error"
+        message={errorToast ?? ''}
+        onClose={() => setErrorToast(null)}
+      />
+    </div>
   )
 }

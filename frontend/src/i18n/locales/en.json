@@ -29,20 +29,29 @@
     "empty": "No changes"
   },
   "parameterEditor": {
-    "overline": "FR-02 Parameter Editor",
     "title": "Parameter Editor",
     "subtitle": "Edit Pure Pursuit parameters with schema-driven validation. Velocity is wired end-to-end against the integration mock.",
     "connection": {
-      "title": "Connection Status"
+      "title": "Connection Status",
+      "live": "Live",
+      "busy": "Busy",
+      "offline": "Offline"
     },
     "authToken": {
+      "heading": "Session Auth",
       "label": "Auth Token",
-      "placeholder": "Leave blank in debug mode"
+      "placeholder": "Leave blank in debug mode",
+      "tokenSet": "Token set",
+      "debugMode": "Debug mode"
     },
     "actions": {
       "refresh": "Refresh",
+      "refreshing": "Fetching…",
       "apply": "Apply",
-      "revert": "Revert"
+      "applying": "Applying…",
+      "revert": "Revert",
+      "export": "Export",
+      "import": "Import"
     },
     "status": {
       "fixErrors": "Fix the highlighted errors before applying",
@@ -50,6 +59,27 @@
       "applySuccess": "Parameters updated successfully",
       "applyPartial": "Some parameters were rejected — see highlighted fields",
       "applyFailed": "All parameters were rejected"
+    },
+    "messages": {
+      "loaded": "Parameters loaded",
+      "fetchFailed": "Fetch failed",
+      "invalidFile": "Invalid parameter file",
+      "parseFailed": "Failed to parse file",
+      "imported": "Parameters imported",
+      "importedWithDate": "Parameters imported (saved {{date}})",
+      "applyError": "Apply failed"
+    },
+    "telemetry": {
+      "sectionLabel": "Telemetry"
+    },
+    "value": {
+      "on": "On",
+      "off": "Off"
+    },
+    "card": {
+      "readOnly": "Read-only",
+      "applied": "applied",
+      "reset": "Reset"
     },
     "errors": {
       "required": "This field is required",

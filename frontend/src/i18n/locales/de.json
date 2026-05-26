@@ -29,20 +29,29 @@
     "empty": "Keine Änderungen"
   },
   "parameterEditor": {
-    "overline": "FR-02 Parameter-Editor",
     "title": "Parameter-Editor",
     "subtitle": "Pure-Pursuit-Parameter mit schemagetriebener Validierung bearbeiten. Velocity ist Ende-zu-Ende mit dem Integrationsmock verbunden.",
     "connection": {
-      "title": "Verbindungsstatus"
+      "title": "Verbindungsstatus",
+      "live": "Live",
+      "busy": "Beschäftigt",
+      "offline": "Offline"
     },
     "authToken": {
+      "heading": "Sitzungs-Auth",
       "label": "Auth-Token",
-      "placeholder": "Im Debug-Modus leer lassen"
+      "placeholder": "Im Debug-Modus leer lassen",
+      "tokenSet": "Token gesetzt",
+      "debugMode": "Debug-Modus"
     },
     "actions": {
       "refresh": "Aktualisieren",
+      "refreshing": "Wird geladen…",
       "apply": "Übernehmen",
-      "revert": "Zurücksetzen"
+      "applying": "Wird übernommen…",
+      "revert": "Zurücksetzen",
+      "export": "Exportieren",
+      "import": "Importieren"
     },
     "status": {
       "fixErrors": "Fehler beheben, bevor übernommen wird",
@@ -50,6 +59,27 @@
       "applySuccess": "Parameter erfolgreich aktualisiert",
       "applyPartial": "Einige Parameter wurden abgelehnt — markierte Felder prüfen",
       "applyFailed": "Alle Parameter wurden abgelehnt"
+    },
+    "messages": {
+      "loaded": "Parameter geladen",
+      "fetchFailed": "Laden fehlgeschlagen",
+      "invalidFile": "Ungültige Parameter-Datei",
+      "parseFailed": "Datei konnte nicht gelesen werden",
+      "imported": "Parameter importiert",
+      "importedWithDate": "Parameter importiert (gespeichert am {{date}})",
+      "applyError": "Übernehmen fehlgeschlagen"
+    },
+    "telemetry": {
+      "sectionLabel": "Telemetrie"
+    },
+    "value": {
+      "on": "Ein",
+      "off": "Aus"
+    },
+    "card": {
+      "readOnly": "Schreibgeschützt",
+      "applied": "übernommen",
+      "reset": "Zurücksetzen"
     },
     "errors": {
       "required": "Dieses Feld ist erforderlich",

@@ -1,0 +1,37 @@
+.button {
+  font-family: var(--pe-font-mono);
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  border-radius: 5px;
+  padding: 11px 22px;
+  min-width: 120px;
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.15s;
+}
+
+.button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.refresh {
+  background: transparent;
+  border: 1px solid var(--pe-border-pill);
+  color: var(--pe-text-faint);
+}
+
+.apply {
+  background: var(--pe-accent);
+  color: #fff;
+  font-weight: 700;
+  flex: 1 1 0;
+  min-width: 140px;
+}
+
+@media (max-width: 900px) {
+  .apply {
+    flex-basis: 100%;
+  }
+}

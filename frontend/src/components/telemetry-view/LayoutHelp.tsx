@@ -35,7 +35,7 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
       label: 'Open Layout Menu',
       description: (
         <>
-          <Typography variant="body2" paragraph>
+          <Typography variant="body2" sx={{ mb: 2 }}>
             Click the <strong>Rerun logo</strong> in the top-left corner of the visualization panel.
           </Typography>
           <Paper sx={{ p: 2, bgcolor: 'grey.800' }}>
@@ -50,7 +50,7 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
       label: 'Save Current Layout',
       description: (
         <>
-          <Typography variant="body2" paragraph>
+          <Typography variant="body2" sx={{ mb: 2 }}>
             To save your current panel arrangement:
           </Typography>
           <Box component="ol" sx={{ pl: 2, '& li': { mb: 1 } }}>
@@ -84,7 +84,7 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
       label: 'Load a Layout',
       description: (
         <>
-          <Typography variant="body2" paragraph>
+          <Typography variant="body2" sx={{ mb: 2 }}>
             To load a saved layout:
           </Typography>
           <Box component="ol" sx={{ pl: 2, '& li': { mb: 1 } }}>
@@ -139,7 +139,7 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
           Layout Management Guide
         </DialogTitle>
         <DialogContent dividers>
-          <Typography variant="body2" color="text.secondary" paragraph>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Customize your visualization layout by saving and loading different panel arrangements.
           </Typography>
 

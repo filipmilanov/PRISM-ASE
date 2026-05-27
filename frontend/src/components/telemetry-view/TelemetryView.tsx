@@ -7,6 +7,7 @@ import PauseIcon from '@mui/icons-material/Pause'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 
 import { ConnectionStatusBadge, type ConnectionStatusType } from '../shared/ConnectionStatusBadge'
+import { LayoutHelp } from './LayoutHelp'
 import { TelemetryCards } from './TelemetryCards'
 import { TopicFreshness } from './TopicFreshness'
 import { UrlConfig } from './UrlConfig'
@@ -199,6 +200,15 @@ export default function TelemetryView() {
               status={rerunStatus.state === 'ready' ? 'ready' : 'error'}
               message={rerunStatus.message}
             />
+          </Paper>
+          <Paper sx={{ p: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+              <Typography variant="h6">Layout</Typography>
+              <LayoutHelp variant="icon" />
+            </Box>
+            <Typography variant="body2" color="text.secondary">
+              Customize visualization panels
+            </Typography>
           </Paper>
           <TelemetryCards snapshot={snapshot} />
           <TopicFreshness snapshot={snapshot} nowMs={nowMs} />

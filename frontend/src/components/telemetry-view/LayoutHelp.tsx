@@ -56,7 +56,8 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
           <Box component="ol" sx={{ pl: 2, '& li': { mb: 1 } }}>
             <li>
               <Typography variant="body2">
-                Arrange panels as you prefer (drag borders to resize, use panel controls to split/merge)
+                Arrange panels as you prefer (drag borders to resize, use panel controls to
+                split/merge)
               </Typography>
             </li>
             <li>
@@ -109,7 +110,8 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
           <Paper sx={{ p: 1.5, bgcolor: 'info.900', mt: 2 }}>
             <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <FileUploadIcon fontSize="small" color="info" />
-              <strong>Available layouts:</strong> layout.rbl (default), and any custom layouts you or your team saved
+              <strong>Available layouts:</strong> layout.rbl (default), and any custom layouts you
+              or your team saved
             </Typography>
           </Paper>
         </>
@@ -154,7 +156,6 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
               </Step>
             ))}
           </Stepper>
-
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'space-between', px: 3, py: 2 }}>
           <Box>
@@ -166,7 +167,11 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
           </Box>
           <Box sx={{ display: 'flex', gap: 1 }}>
             {activeStep < steps.length - 1 && (
-              <Button onClick={() => setActiveStep((step) => step + 1)} variant="contained" size="small">
+              <Button
+                onClick={() => setActiveStep((step) => step + 1)}
+                variant="contained"
+                size="small"
+              >
                 Next
               </Button>
             )}

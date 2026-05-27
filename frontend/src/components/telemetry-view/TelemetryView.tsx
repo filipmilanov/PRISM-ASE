@@ -202,7 +202,9 @@ export default function TelemetryView() {
             />
           </Paper>
           <Paper sx={{ p: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+            <Box
+              sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}
+            >
               <Typography variant="h6">Layout</Typography>
               <LayoutHelp variant="icon" />
             </Box>

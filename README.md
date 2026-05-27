@@ -169,6 +169,20 @@ PRISM uses a three-tier architecture:
 
 **Key principle:** Only the Adapter Node touches ROS2 runtime — web layer never manipulates internal driverless-stack files.
 
+## Known Limitations
+
+### Rerun Visualization
+
+**Blueprint (Layout) Loading Limitation:**
+- The Rerun Web Viewer does not support programmatic blueprint loading via JavaScript API
+- Blueprints can only be loaded at viewer initialization with an HTTP URL, not dynamically changed
+- Blob URLs, data URLs, and `viewer.open()` method do not work for blueprint files (.rbl)
+- **Workaround:** Users must manually save and load blueprints using Rerun's built-in UI:
+  - Save: Click Rerun logo → "Save blueprint..." → Download .rbl file
+  - Load: Click + icon (next to "Sources") → Select .rbl file
+- This is a fundamental limitation of the Rerun web viewer architecture (v0.32.1)
+- **Tracking Issue:** https://github.com/rerun-io/rerun/issues/12803
+
 ## Milestones
 
 | Milestone | Due Date | Key Deliverables |

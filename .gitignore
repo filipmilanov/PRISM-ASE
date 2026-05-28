@@ -126,6 +126,10 @@ env.bak/
 venv.bak/
 .venv/
 
+!simulator/fsds/compose/env/
+simulator/fsds/compose/env/*
+!simulator/fsds/compose/env/x11.env
+
 # mypy
 .mypy_cache/
 .dmypy.json
@@ -220,8 +224,14 @@ log/
 *.bag
 
 # FSDS local-only asset hydration cache. Large UE/LFS assets stay out of GitLab.
-integration-testbed/fsds/.asset-cache/
-integration-testbed/fsds/backup_repo_with_large_files.zip
+simulator/fsds/.asset-cache/
+simulator/fsds/.runtime/
+
+# FSDS upstream assets (fetched via fetch_fsds_assets.sh)
+simulator/fsds-lfs-assets.zip
+simulator/fsds/third_party/fsds-lfs-assets/
+
+
 *.bag.active
 *.db3
 *.db3-shm
@@ -240,7 +250,11 @@ keystore/
 
 # Docker files
 .dockerignore
-!integration-testbed/.dockerignore
+!simulator/.dockerignore
+!simulator/fsds/.dockerignore
+!simulator/fsds-monitor/.dockerignore
+!simulator/fsds-gamepad-controller/.dockerignore
+!simulator/track-generator/.dockerignore
 docker-compose.override.yml
 
 # Docker volumes

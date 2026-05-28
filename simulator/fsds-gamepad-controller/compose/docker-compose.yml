@@ -1,0 +1,16 @@
+name: ${COMPOSE_PROJECT_NAME:-fsds-gamepad-controller}
+
+services:
+  gamepad-controller:
+    profiles: ["gamepad"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: fsds/gamepad-controller:local
+    network_mode: host
+    devices:
+      - ${JOYSTICK_DEVICE:-/dev/input/js0}:${JOYSTICK_DEVICE:-/dev/input/js0}
+    environment:
+      RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_zenoh_cpp}
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}

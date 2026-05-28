@@ -1,0 +1,10 @@
+services:
+  fsds-simulator:
+    environment:
+      FSDS_MODE: x11
+      DISPLAY: ${DISPLAY}
+      XAUTHORITY: /tmp/.Xauthority
+      QT_X11_NO_MITSHM: "1"
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${FSDS_XAUTHORITY:-/tmp/.Xauthority}:/tmp/.Xauthority:ro

@@ -44,6 +44,9 @@ cp -a /workspace/fsds-base/. /workspace/fsds/
 cd /workspace/fsds && patch -p1 -s < /workspace/fsds-lfs-assets.patch
 
 chown -R ue4:ue4 /workspace/.ccache /workspace/.unreal-ddc /workspace/fsds
+chmod -R u+w /workspace/fsds
+
+rm -rf /workspace/fsds/UE4Project/Plugins/AirSim/Source/AirLib
 
 # clean.sh inside build.sh does `rm -rf Saved`, but Saved/ is a Docker
 # volume mount point so rmdir fails with EBUSY. Patch it to delete contents.
@@ -80,7 +83,6 @@ PY
 
 disable_engine_vr_plugins
 find /workspace/fsds -name "*.sh" -type f -exec chmod +x {} +
-rm -rf /workspace/fsds/UE4Project/Plugins/AirSim/Source/AirLib
 cd /workspace/fsds/AirSim
 bash ./build.sh
 uat=/home/ue4/UnrealEngine/Engine/Build/BatchFiles/RunUAT.sh

@@ -15,13 +15,49 @@ compose_version="$(docker compose version --short 2>/dev/null || true)"
 [[ -n "${compose_version}" ]] || die "${EX_DEPENDENCY}" "Docker Compose v2 required"
 log "BOOTSTRAP_OK: compose=${compose_version}"
 
+die_ue4_image() {
+  local image="$1"
+  cat >&2 <<'EOF'
+
+========================================
+Missing Epic Games UE4 container image:
+========================================
+
+This image is hosted on Epic Games' private GHCR registry.
+To pull it, you need authenticated access:
+
+  1. Link your GitHub account to your Epic Games account:
+     https://www.unrealengine.com/ue-on-github
+     → "Sign Up" and follow the account-linking flow.
+
+  2. Create a GitHub Personal Access Token (classic):
+     https://github.com/settings/tokens
+     → "Generate new token (classic)"
+     → Select the "read:packages" scope (nothing else needed).
+
+  3. Log Docker into GHCR:
+     docker login ghcr.io -u <your-github-username>
+
+     Paste the PAT as the password when prompted.
+
+  4. Pull the image:
+     docker pull IMAGE
+
+     Repeat for the other UE4 image if needed.
+
+These images are large (~40 GB each); budget ~80 GB total.
+
+EOF
+  die "${EX_PROPRIETARY}" "missing local UE image: ${image}"
+}
+
 if ! docker image inspect "${UE_427_BUILDER_IMAGE}" >/dev/null 2>&1; then
-  die "${EX_PROPRIETARY}" "missing local UE builder image: ${UE_427_BUILDER_IMAGE}"
+  die_ue4_image "${UE_427_BUILDER_IMAGE}"
 fi
 log "BOOTSTRAP_OK: ue_builder_image=${UE_427_BUILDER_IMAGE}"
 
 if ! docker image inspect "${UE_427_FULL_IMAGE}" >/dev/null 2>&1; then
-  die "${EX_PROPRIETARY}" "missing local UE full image: ${UE_427_FULL_IMAGE}"
+  die_ue4_image "${UE_427_FULL_IMAGE}"
 fi
 log "BOOTSTRAP_OK: ue_full_image=${UE_427_FULL_IMAGE}"
 

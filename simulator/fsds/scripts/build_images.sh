@@ -24,6 +24,7 @@ if [[ -d "${assets_dir}" ]] && [[ -f "${patch_file}" ]]; then
   rsync -a "${REPO_ROOT}/" "${tmp_ctx}/"
   mkdir -p "${tmp_ctx}/third_party/fsds"
   cp -a "${assets_dir}/." "${tmp_ctx}/third_party/fsds/"
+  chmod -R u+w "${tmp_ctx}"
   cd "${tmp_ctx}/third_party/fsds" && patch -p1 -s < "${patch_file}"
   context="${tmp_ctx}"
   log "FSDS_BUILD_CTX: merged base+patch at ${tmp_ctx}"

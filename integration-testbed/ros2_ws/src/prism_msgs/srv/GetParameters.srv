@@ -1,5 +1,0 @@
-string auth_token
-string[] names
----
-rcl_interfaces/Parameter[] parameters
-string[] errors

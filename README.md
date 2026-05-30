@@ -27,6 +27,8 @@ PRISM is a web-based trackside configuration and visualization system that enabl
 │   ├── WORKFLOW_GUIDE.md           # Complete Git workflow and CI/CD guide
 │   ├── WORKFLOW_QUICK_REFERENCE.md # Quick reference cheat sheet
 │   └── test-ci-pipeline.sh         # Local validation tests
+├── simulator/                      # Dockerized FSDS 2.2.0 simulator stack with ROS 2 control services
+├── ros2-dv-stack/                  # ROS 2 Kilted path-following stack (FR-01)
 ├── .gitlab-ci.yml                  # CI/CD pipeline configuration
 └── README.md                       # This file
 ```

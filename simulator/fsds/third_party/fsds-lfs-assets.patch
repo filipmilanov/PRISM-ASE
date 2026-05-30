@@ -1,0 +1,3094 @@
+diff -ruN fsds-lfs-assets/AirSim/AirLib/include/api/WorldSimApiBase.hpp fsds/AirSim/AirLib/include/api/WorldSimApiBase.hpp
+--- fsds-lfs-assets/AirSim/AirLib/include/api/WorldSimApiBase.hpp
++++ fsds/AirSim/AirLib/include/api/WorldSimApiBase.hpp
+@@ -56,9 +56,14 @@
+     virtual std::vector<std::string> listSceneObjects(const std::string& name_regex) const = 0;
+     virtual Pose getObjectPose(const std::string& object_name) const = 0;
+     virtual bool setObjectPose(const std::string& object_name, const Pose& pose, bool teleport) = 0;
++    virtual void loadTrack(const std::vector<CarApiBase::Cone>& cones,
++        const CarApiBase::Point2D& start_pos,
++        float start_yaw,
++        const std::vector<CarApiBase::Point2D>& start_finish_line,
++        const std::vector<CarApiBase::Point2D>& centerline) = 0;
+     virtual CarApiBase::RefereeState getRefereeState() const = 0;
+ 
+-	virtual std::unique_ptr<std::vector<std::string>> swapTextures(const std::string& tag, int tex_id = 0, int component_id = 0, int material_id = 0) = 0;
++    virtual std::unique_ptr<std::vector<std::string>> swapTextures(const std::string& tag, int tex_id = 0, int component_id = 0, int material_id = 0) = 0;
+     virtual vector<MeshPositionVertexBuffersResponse> getMeshPositionVertexBuffers() const = 0;
+     virtual std::string getSettingsString() const = 0;
+ };
+diff -ruN fsds-lfs-assets/AirSim/AirLib/include/vehicles/car/api/CarApiBase.hpp fsds/AirSim/AirLib/include/vehicles/car/api/CarApiBase.hpp
+--- fsds-lfs-assets/AirSim/AirLib/include/vehicles/car/api/CarApiBase.hpp
++++ fsds/AirSim/AirLib/include/vehicles/car/api/CarApiBase.hpp
+@@ -103,21 +103,28 @@
+     };
+ 
+     struct Cone {
+-        Point2D location;
++        Point2D starting_location;
+         ConeColor color;
++        float position_x = 0.0f;
++        float position_y = 0.0f;
++        float position_z = 0.0f;
++        float orientation_x = 0.0f;
++        float orientation_y = 0.0f;
++        float orientation_z = 0.0f;
++        float orientation_w = 1.0f;
+     };
+ 
+     struct RefereeState {
+         int doo_counter = 0;
+-	    std::vector<float> laps;
++        float laps = -1.0f;
+         std::vector<Cone> cones;
+         Point2D car_start_location;
+ 
+-        RefereeState() 
++        RefereeState()
+         {
+         }
+ 
+-        RefereeState(const int &doo_counter_val, const std::vector<float> &laps_val, const std::vector<Cone> &cones, const Point2D &init_pos) 
++        RefereeState(const int &doo_counter_val, const float &laps_val, const std::vector<Cone> &cones, const Point2D &init_pos)
+         : doo_counter(doo_counter_val), laps(laps_val), cones(cones), car_start_location(init_pos)
+         {
+         }
+@@ -126,9 +133,6 @@
+     };
+ 
+ public:
+-    // TODO: Temporary constructor for the Unity implementation which does not use the new Sensor Configuration Settings implementation.
+-    //CarApiBase() {}
+-
+     CarApiBase(const AirSimSettings::VehicleSetting *vehicle_setting,
+                std::shared_ptr<SensorFactory> sensor_factory,
+                const Kinematics::State &state)
+@@ -170,9 +174,6 @@
+ 
+     void addSensorsFromSettings(const AirSimSettings::VehicleSetting *vehicle_setting)
+     {
+-        // use sensors from vehicle settings; if empty list, use default sensors.
+-        // note that the vehicle settings completely override the default sensor "list";
+-        // there is no piecemeal add/remove/update per sensor.
+         const std::map<std::string, std::unique_ptr<AirSimSettings::SensorSetting>> &sensor_settings = vehicle_setting->sensors.size() > 0 ? vehicle_setting->sensors : AirSimSettings::AirSimSettings::singleton().sensor_defaults;
+ 
+         sensor_factory_->createSensorsFromSettings(sensor_settings, sensors_, sensor_storage_);
+@@ -186,13 +187,12 @@
+     virtual ~CarApiBase() = default;
+ 
+     std::shared_ptr<const SensorFactory> sensor_factory_;
+-    SensorCollection sensors_;                      //maintains sensor type indexed collection of sensors
+-    vector<unique_ptr<SensorBase>> sensor_storage_; //RAII for created sensors
++    SensorCollection sensors_;
++    vector<unique_ptr<SensorBase>> sensor_storage_;
+ 
+ protected:
+     virtual void resetImplementation() override
+     {
+-        //reset sensors last after their ground truth has been reset
+         getSensors().reset();
+     }
+ };
+diff -ruN fsds-lfs-assets/AirSim/AirLib/include/vehicles/car/api/CarRpcLibAdapators.hpp fsds/AirSim/AirLib/include/vehicles/car/api/CarRpcLibAdapators.hpp
+--- fsds-lfs-assets/AirSim/AirLib/include/vehicles/car/api/CarRpcLibAdapators.hpp
++++ fsds/AirSim/AirLib/include/vehicles/car/api/CarRpcLibAdapators.hpp
+@@ -83,10 +83,19 @@
+     };
+ 
+     struct Cone {
+-        float x;
+-        float y;
+-        msr::airlib::CarApiBase::ConeColor color;
+-        MSGPACK_DEFINE_MAP(x, y, color);
++        float starting_location_x = 0.0f;
++        float starting_location_y = 0.0f;
++        msr::airlib::CarApiBase::ConeColor color = msr::airlib::CarApiBase::ConeColor::Unknown;
++        float position_x = 0.0f;
++        float position_y = 0.0f;
++        float position_z = 0.0f;
++        float orientation_x = 0.0f;
++        float orientation_y = 0.0f;
++        float orientation_z = 0.0f;
++        float orientation_w = 1.0f;
++        MSGPACK_DEFINE_MAP(starting_location_x, starting_location_y, color,
++            position_x, position_y, position_z,
++            orientation_x, orientation_y, orientation_z, orientation_w);
+     };
+ 
+     struct Point2D {
+@@ -97,7 +106,7 @@
+ 
+     struct RefereeState {
+         int doo_counter = 0;
+-	    std::vector<float> laps;
++        float laps = -1.0f;
+         std::vector<Cone> cones;
+         Point2D initial_position;
+ 
+@@ -112,9 +121,16 @@
+ 
+             for (size_t i = 0; i < s.cones.size(); i++) {
+                 Cone cone;
+-                cone.x = s.cones[i].location.x;
+-                cone.y = s.cones[i].location.y;
++                cone.starting_location_x = s.cones[i].starting_location.x;
++                cone.starting_location_y = s.cones[i].starting_location.y;
+                 cone.color = s.cones[i].color;
++                cone.position_x = s.cones[i].position_x;
++                cone.position_y = s.cones[i].position_y;
++                cone.position_z = s.cones[i].position_z;
++                cone.orientation_x = s.cones[i].orientation_x;
++                cone.orientation_y = s.cones[i].orientation_y;
++                cone.orientation_z = s.cones[i].orientation_z;
++                cone.orientation_w = s.cones[i].orientation_w;
+                 cones.push_back(cone);
+             }
+         }
+@@ -127,15 +143,31 @@
+             std::vector<msr::airlib::CarApiBase::Cone> cones_api_base;
+             for (size_t i = 0; i < cones.size(); i++) {
+                 msr::airlib::CarApiBase::Cone cone_api_base;
+-                cone_api_base.location.x = cones[i].x;
+-                cone_api_base.location.y = cones[i].y;
++                cone_api_base.starting_location.x = cones[i].starting_location_x;
++                cone_api_base.starting_location.y = cones[i].starting_location_y;
+                 cone_api_base.color = cones[i].color;
++                cone_api_base.position_x = cones[i].position_x;
++                cone_api_base.position_y = cones[i].position_y;
++                cone_api_base.position_z = cones[i].position_z;
++                cone_api_base.orientation_x = cones[i].orientation_x;
++                cone_api_base.orientation_y = cones[i].orientation_y;
++                cone_api_base.orientation_z = cones[i].orientation_z;
++                cone_api_base.orientation_w = cones[i].orientation_w;
+                 cones_api_base.push_back(cone_api_base);
+             }
+             return msr::airlib::CarApiBase::RefereeState(doo_counter, laps, cones_api_base, initial_position_api_base);
+         }
+ 
+     };
++
++    struct TrackLoadRequest {
++        std::vector<Cone> cones;
++        Point2D start_pos;
++        float start_yaw;
++        std::vector<Point2D> start_finish_line;
++        std::vector<Point2D> centerline;
++        MSGPACK_DEFINE_MAP(cones, start_pos, start_yaw, start_finish_line, centerline);
++    };
+ };
+ 
+ }} //namespace
+diff -ruN fsds-lfs-assets/AirSim/AirLib/src/api/RpcLibClientBase.cpp fsds/AirSim/AirLib/src/api/RpcLibClientBase.cpp
+--- fsds-lfs-assets/AirSim/AirLib/src/api/RpcLibClientBase.cpp
++++ fsds/AirSim/AirLib/src/api/RpcLibClientBase.cpp
+@@ -26,13 +26,26 @@
+ 
+ #include "common/common_utils/WindowsApisCommonPre.hpp"
+ #undef FLOAT
++#ifdef check
++#pragma push_macro("check")
+ #undef check
++#define AIRSIM_RESTORE_UE_CHECK
++#endif
+ #include "rpc/client.h"
+ //TODO: HACK: UE4 defines macro with stupid names like "check" that conflicts with msgpack library
+ #ifndef check
+ #define check(expr) (static_cast<void>((expr)))
++#define AIRSIM_DEFINED_DUMMY_CHECK
+ #endif
+ #include "common/common_utils/WindowsApisCommonPost.hpp"
++#ifdef AIRSIM_DEFINED_DUMMY_CHECK
++#undef check
++#undef AIRSIM_DEFINED_DUMMY_CHECK
++#endif
++#ifdef AIRSIM_RESTORE_UE_CHECK
++#pragma pop_macro("check")
++#undef AIRSIM_RESTORE_UE_CHECK
++#endif
+ 
+ #include "api/RpcLibAdapatorsBase.hpp"
+ 
+diff -ruN fsds-lfs-assets/AirSim/AirLib/src/api/RpcLibServerBase.cpp fsds/AirSim/AirLib/src/api/RpcLibServerBase.cpp
+--- fsds-lfs-assets/AirSim/AirLib/src/api/RpcLibServerBase.cpp
++++ fsds/AirSim/AirLib/src/api/RpcLibServerBase.cpp
+@@ -20,13 +20,26 @@
+ 
+ #include "common/common_utils/WindowsApisCommonPre.hpp"
+ #undef FLOAT
++#ifdef check
++#pragma push_macro("check")
+ #undef check
++#define AIRSIM_RESTORE_UE_CHECK
++#endif
+ #include "rpc/server.h"
+ //TODO: HACK: UE4 defines macro with stupid names like "check" that conflicts with msgpack library
+ #ifndef check
+ #define check(expr) (static_cast<void>((expr)))
++#define AIRSIM_DEFINED_DUMMY_CHECK
+ #endif
+ #include "common/common_utils/WindowsApisCommonPost.hpp"
++#ifdef AIRSIM_DEFINED_DUMMY_CHECK
++#undef check
++#undef AIRSIM_DEFINED_DUMMY_CHECK
++#endif
++#ifdef AIRSIM_RESTORE_UE_CHECK
++#pragma pop_macro("check")
++#undef AIRSIM_RESTORE_UE_CHECK
++#endif
+ 
+ #include "api/RpcLibAdapatorsBase.hpp"
+ #include <functional>
+diff -ruN fsds-lfs-assets/AirSim/AirLib/src/vehicles/car/api/CarRpcLibClient.cpp fsds/AirSim/AirLib/src/vehicles/car/api/CarRpcLibClient.cpp
+--- fsds-lfs-assets/AirSim/AirLib/src/vehicles/car/api/CarRpcLibClient.cpp
++++ fsds/AirSim/AirLib/src/vehicles/car/api/CarRpcLibClient.cpp
+@@ -24,13 +24,26 @@
+ 
+ #include "common/common_utils/WindowsApisCommonPre.hpp"
+ #undef FLOAT
++#ifdef check
++#pragma push_macro("check")
+ #undef check
++#define AIRSIM_RESTORE_UE_CHECK
++#endif
+ #include "rpc/client.h"
+ //TODO: HACK: UE4 defines macro with stupid names like "check" that conflicts with msgpack library
+ #ifndef check
+ #define check(expr) (static_cast<void>((expr)))
++#define AIRSIM_DEFINED_DUMMY_CHECK
+ #endif
+ #include "common/common_utils/WindowsApisCommonPost.hpp"
++#ifdef AIRSIM_DEFINED_DUMMY_CHECK
++#undef check
++#undef AIRSIM_DEFINED_DUMMY_CHECK
++#endif
++#ifdef AIRSIM_RESTORE_UE_CHECK
++#pragma pop_macro("check")
++#undef AIRSIM_RESTORE_UE_CHECK
++#endif
+ 
+ #include "vehicles/car/api/CarRpcLibAdapators.hpp"
+ 
+diff -ruN fsds-lfs-assets/AirSim/AirLib/src/vehicles/car/api/CarRpcLibServer.cpp fsds/AirSim/AirLib/src/vehicles/car/api/CarRpcLibServer.cpp
+--- fsds-lfs-assets/AirSim/AirLib/src/vehicles/car/api/CarRpcLibServer.cpp
++++ fsds/AirSim/AirLib/src/vehicles/car/api/CarRpcLibServer.cpp
+@@ -21,13 +21,26 @@
+ 
+ #include "common/common_utils/WindowsApisCommonPre.hpp"
+ #undef FLOAT
++#ifdef check
++#pragma push_macro("check")
+ #undef check
++#define AIRSIM_RESTORE_UE_CHECK
++#endif
+ #include "rpc/server.h"
+ //TODO: HACK: UE4 defines macro with stupid names like "check" that conflicts with msgpack library
+ #ifndef check
+ #define check(expr) (static_cast<void>((expr)))
++#define AIRSIM_DEFINED_DUMMY_CHECK
+ #endif
+ #include "common/common_utils/WindowsApisCommonPost.hpp"
++#ifdef AIRSIM_DEFINED_DUMMY_CHECK
++#undef check
++#undef AIRSIM_DEFINED_DUMMY_CHECK
++#endif
++#ifdef AIRSIM_RESTORE_UE_CHECK
++#pragma pop_macro("check")
++#undef AIRSIM_RESTORE_UE_CHECK
++#endif
+ 
+ #include "vehicles/car/api/CarRpcLibAdapators.hpp"
+ 
+@@ -51,16 +64,46 @@
+         bind("setCarControls", [&](const CarRpcLibAdapators::CarControls& controls, const std::string& vehicle_name) -> void {
+         getVehicleApi(vehicle_name)->setCarControls(controls.to());
+     });
+-	(static_cast<rpc::server*>(getServer()))->
+-		bind("getCarControls", [&](const std::string& vehicle_name) -> CarRpcLibAdapators::CarControls {
+-		return CarRpcLibAdapators::CarControls(getVehicleApi(vehicle_name)->getCarControls());
+-	});
++    (static_cast<rpc::server*>(getServer()))->
++        bind("getCarControls", [&](const std::string& vehicle_name) -> CarRpcLibAdapators::CarControls {
++        return CarRpcLibAdapators::CarControls(getVehicleApi(vehicle_name)->getCarControls());
++    });
+ 
+     // competition specific bindings:
+-	(static_cast<rpc::server*>(getServer()))->
+-		bind("getRefereeState", [&]() -> CarRpcLibAdapators::RefereeState {
+-		return CarRpcLibAdapators::RefereeState(RpcLibServerBase::getWorldSimApi()->getRefereeState());
+-	});
++    (static_cast<rpc::server*>(getServer()))->
++        bind("getRefereeState", [&]() -> CarRpcLibAdapators::RefereeState {
++        return CarRpcLibAdapators::RefereeState(RpcLibServerBase::getWorldSimApi()->getRefereeState());
++    });
++    (static_cast<rpc::server*>(getServer()))->
++        bind("loadTrack", [&](const CarRpcLibAdapators::TrackLoadRequest& request) -> void {
++        std::vector<CarApiBase::Cone> cones;
++        for (const auto& item : request.cones) {
++            CarApiBase::Cone cone;
++            cone.starting_location.x = item.starting_location_x;
++            cone.starting_location.y = item.starting_location_y;
++            cone.color = item.color;
++            cones.push_back(cone);
++        }
++        CarApiBase::Point2D start_pos;
++        start_pos.x = request.start_pos.x;
++        start_pos.y = request.start_pos.y;
++        std::vector<CarApiBase::Point2D> start_finish_line;
++        for (const auto& item : request.start_finish_line) {
++            CarApiBase::Point2D point;
++            point.x = item.x;
++            point.y = item.y;
++            start_finish_line.push_back(point);
++        }
++        std::vector<CarApiBase::Point2D> centerline;
++        for (const auto& item : request.centerline) {
++            CarApiBase::Point2D point;
++            point.x = item.x;
++            point.y = item.y;
++            centerline.push_back(point);
++        }
++        RpcLibServerBase::getWorldSimApi()->loadTrack(
++            cones, start_pos, request.start_yaw, start_finish_line, centerline);
++    });
+ 
+ }
+ 
+diff -ruN fsds-lfs-assets/python/fsds/client.py fsds/python/fsds/client.py
+--- fsds-lfs-assets/python/fsds/client.py
++++ fsds/python/fsds/client.py
+@@ -34,6 +34,24 @@
+         """
+         return self.client.call('ping')
+ 
++    def simPause(self, is_paused):
++        """
++        Pauses or resumes simulation clock.
++
++        Args:
++            is_paused (bool): True to pause the simulation, False to resume
++        """
++        self.client.call('simPause', is_paused)
++
++    def simIsPaused(self):
++        """
++        Returns true if the simulation is paused.
++
++        Returns:
++            bool:
++        """
++        return self.client.call('simIsPaused')
++
+     def enableApiControl(self, is_enabled, vehicle_name = 'FSCar'):
+         """
+         Enables or disables API control for vehicle corresponding to vehicle_name
+@@ -198,6 +216,40 @@
+         referee_state_raw = self.client.call('getRefereeState')
+         return RefereeState.from_msgpack(referee_state_raw)
+ 
++    def loadTrack(self, cones, start_position, start_orientation_rad, start_finish_line, centerline):
++        """Apply a track at runtime.
++
++        Args:
++            cones: list of (x, y, color) tuples using FSDS ConeColor values
++                where 0 = yellow, 1 = blue, and 3 = small orange
++            start_position: (x, y) tuple for vehicle start
++            start_orientation_rad: yaw in radians
++            start_finish_line: list of (x, y) tuples rendered as big orange cones
++            centerline: closed list of (x, y) points used for lap progress
++        """
++        return self.client.call(
++            "loadTrack",
++            {
++                "cones": [
++                    {"starting_location_x": float(x), "starting_location_y": float(y), "color": int(color)}
++                    for x, y, color in cones
++                ],
++                "start_pos": {
++                    "x": float(start_position[0]),
++                    "y": float(start_position[1]),
++                },
++                "start_yaw": float(start_orientation_rad),
++                "start_finish_line": [
++                    {"x": float(x), "y": float(y)}
++                    for x, y in start_finish_line
++                ],
++                "centerline": [
++                    {"x": float(x), "y": float(y)}
++                    for x, y in centerline
++                ],
++            },
++        )
++
+     def getSettingsString(self):
+         """
+         Fetch the settings text being used by AirSim
+diff -ruN fsds-lfs-assets/python/fsds/types.py fsds/python/fsds/types.py
+--- fsds-lfs-assets/python/fsds/types.py
++++ fsds/python/fsds/types.py
+@@ -290,9 +290,21 @@
+     x = 0.0
+     y = 0.0
+ 
++class Cone(MsgpackMixin):
++    starting_location_x = 0.0
++    starting_location_y = 0.0
++    color = 0
++    position_x = 0.0
++    position_y = 0.0
++    position_z = 0.0
++    orientation_x = 0.0
++    orientation_y = 0.0
++    orientation_z = 0.0
++    orientation_w = 1.0
++
+ class RefereeState(MsgpackMixin):
+     doo_counter = 0
+-    laps = 0.0
++    laps = -1.0
+     initial_position = Point2D()
+     cones = []
+ 
+@@ -323,4 +335,4 @@
+ 
+ class GroundSpeedSensorData(MsgpackMixin):
+     time_stamp = np.uint64(0)
+-    linear_velocity = Vector3r()
+\ No newline at end of file
++    linear_velocity = Vector3r()
+diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/include/airsim_ros_wrapper.h fsds/ros2/src/fsds_ros2_bridge/include/airsim_ros_wrapper.h
+--- fsds-lfs-assets/ros2/src/fsds_ros2_bridge/include/airsim_ros_wrapper.h
++++ fsds/ros2/src/fsds_ros2_bridge/include/airsim_ros_wrapper.h
+@@ -20,9 +20,15 @@
+ #include <fs_msgs/msg/track.hpp>
+ #include <fs_msgs/msg/extra_info.hpp>
+ #include <fs_msgs/msg/wheel_states.hpp>
+-#include <chrono>
++#include <chrono>
++#include <cmath>
++#if __has_include(<cv_bridge/cv_bridge.hpp>)
++#include <cv_bridge/cv_bridge.hpp>
++#else
+ #include <cv_bridge/cv_bridge.h>
+-#include <geometry_msgs/msg/pose_stamped.hpp>
++#endif
++#include <geometry_msgs/msg/point.hpp>
++#include <geometry_msgs/msg/pose_stamped.hpp>
+ #include <geometry_msgs/msg/transform_stamped.hpp>
+ #include <geometry_msgs/msg/twist_with_covariance_stamped.hpp>
+ #include <geometry_msgs/msg/twist.hpp>
+@@ -46,8 +52,10 @@
+ #include <tf2_ros/transform_broadcaster.h>
+ #include <tf2_ros/transform_listener.h>
+ #include <std_msgs/msg/float32.hpp>
++#include <std_msgs/msg/string.hpp>
+ #include <unordered_map>
+ #include <fstream>
++#include <mutex>
+ #include <curl/curl.h>
+ #include <image_transport/transport_hints.hpp>
+ // #include "nodelet/nodelet.h"
+@@ -110,13 +118,13 @@
+ class AirsimROSWrapper
+ {
+ public:
+-    AirsimROSWrapper(const std::shared_ptr<rclcpp::Node>& nh, const std::string& host_ip, double timeout_sec);
+-    ~AirsimROSWrapper(){};
+-
+-    void initialize_airsim(double timeout_sec);
+-    void initialize_ros();
+-    void publish_track();
+-    void initialize_statistics();
++    AirsimROSWrapper(const std::shared_ptr<rclcpp::Node>& nh, const std::string& host_ip, double timeout_sec);
++    ~AirsimROSWrapper(){};
++
++    void initialize_airsim(double timeout_sec);
++    void initialize_ros();
++    void publish_track(const CarApiBase::RefereeState& state);
++    void initialize_statistics();
+ 
+     // ros::AsyncSpinner lidar_async_spinner_;
+     bool is_used_lidar_timer_cb_queue_;
+@@ -173,6 +181,7 @@
+ 
+     /// ROS subscriber callbacks
+     void finished_signal_cb(const fs_msgs::msg::FinishedSignal& msg);
++    void loaded_track_cb(const std_msgs::msg::String& msg);
+ 
+     rclcpp::Time make_ts(uint64_t unreal_ts) const;
+     // void set_zero_vel_cmd();
+@@ -194,7 +203,9 @@
+     msr::airlib::Quaternionr get_airlib_quat(const geometry_msgs::msg::Quaternion& geometry_msgs_quat) const;
+     msr::airlib::Quaternionr get_airlib_quat(const tf2::Quaternion& tf2_quat) const;
+ 
+-    nav_msgs::msg::Odometry get_odom_msg_from_airsim_state(const msr::airlib::CarApiBase::CarState& car_state) const;
++    nav_msgs::msg::Odometry get_odom_msg_from_airsim_state(
++        const msr::airlib::CarApiBase::CarState& car_state,
++        const msr::airlib::Pose& global_pose) const;
+     sensor_msgs::msg::NavSatFix get_gps_sensor_msg_from_airsim_geo_point(const msr::airlib::GeoPoint& geo_point) const;
+     sensor_msgs::msg::Imu get_imu_msg_from_airsim(const msr::airlib::ImuBase::Output& imu_data);
+     sensor_msgs::msg::PointCloud2 get_lidar_msg_from_airsim(const std::string &lidar_name, const msr::airlib::LidarData& lidar_data) const;
+@@ -214,9 +225,13 @@
+ 
+     std::vector<std::string> lidar_names_vec_;
+     std::vector<geometry_msgs::msg::TransformStamped> static_tf_msg_vec_;
+-    std::string mission_name_; // rosparam obtained from launch file
+-    std::string track_name_; // rosparam obtained from launch file
++    std::string mission_name_; // rosparam obtained from launch file
++    std::string track_name_; // rosparam obtained from launch file
++    std::mutex track_name_mutex_;
++    std::vector<geometry_msgs::msg::Point> centerline_;
++    std::mutex centerline_mtx_;
+     bool competition_mode_;
++    std::string loaded_track_topic_;
+     rclcpp::Time go_timestamp_;
+ 
+     std::string host_ip_;
+@@ -232,8 +247,11 @@
+     // ros::CallbackQueue lidar_timer_cb_queue_;
+ 
+     // todo race condition
+-    std::recursive_mutex car_control_mutex_;
+-    // std::recursive_mutex lidar_mutex_;
++    std::recursive_mutex car_control_mutex_;
++    std::mutex referee_state_mutex_;
++    CarApiBase::RefereeState last_referee_state_;
++    bool has_last_referee_state_ = false;
++    // std::recursive_mutex lidar_mutex_;
+ 
+     /// ROS tf
+     tf2_ros::StaticTransformBroadcaster static_tf_pub_;
+@@ -268,4 +286,5 @@
+     /// ROS subscribers
+     rclcpp::Subscription<fs_msgs::msg::ControlCommand>::SharedPtr control_cmd_sub;
+     rclcpp::Subscription<fs_msgs::msg::FinishedSignal>::SharedPtr finished_signal_sub_;
++    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr loaded_track_sub_;
+ };
+diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp fsds/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp
+--- fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp
++++ fsds/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp
+@@ -84,28 +84,24 @@
+     // statistics_obj_ptr = {&setCarControlsStatistics, &getGpsDataStatistics, &getCarStateStatistics, &control_cmd_sub_statistics, &global_gps_pub_statistics, &odom_local_ned_pub_statistics};
+ }
+ 
+-void AirsimROSWrapper::publish_track() {
+-    CarApiBase::RefereeState state;
+-    try{
+-        std::unique_lock<std::recursive_mutex> lck(car_control_mutex_);
+-        state = airsim_client_.getRefereeState();
+-        lck.unlock();
+-    } catch (rpc::rpc_error& e)
+-    {
+-        std::string msg = e.get_error().as<std::string>();
+-        RCLCPP_ERROR_STREAM(nh_->get_logger(), "Exception raised by the API, something went wrong while retreiving referee state for publishing track." << std::endl << msg);
+-    }
+-    
+-    // Get car initial position
+-    car_start_pos = state.car_start_location;
+-
+-    fs_msgs::msg::Track track;
++void AirsimROSWrapper::publish_track(const CarApiBase::RefereeState& state) {
++    fs_msgs::msg::Track track;
++    track.header.stamp = nh_->now();
++    track.header.frame_id = map_frame_id_;
+     for (const auto& cone : state.cones) {
+         fs_msgs::msg::Cone cone_object;
+-        // 0.01 is a scaling constant that converts to meters
+-        cone_object.location.x = cone.location.x != 0 ? (cone.location.x - car_start_pos.x)*0.01 : 0;
+-        // Negative sign follows ENU convention
+-        cone_object.location.y = cone.location.y != 0 ? -(cone.location.y - car_start_pos.y)*0.01 : 0;
++        // Boundary is crossed in WorldSimApi::getRefereeState(): both
++        // starting_location and pose are REP 103 ENU map meters in fsds/map.
++        cone_object.starting_location.x = cone.starting_location.x;
++        cone_object.starting_location.y = cone.starting_location.y;
++        cone_object.starting_location.z = 0.0;
++        cone_object.pose.position.x = cone.position_x;
++        cone_object.pose.position.y = cone.position_y;
++        cone_object.pose.position.z = cone.position_z;
++        cone_object.pose.orientation.x = cone.orientation_x;
++        cone_object.pose.orientation.y = cone.orientation_y;
++        cone_object.pose.orientation.z = cone.orientation_z;
++        cone_object.pose.orientation.w = cone.orientation_w;
+         if (cone.color == CarApiBase::ConeColor::Yellow) {
+             cone_object.color = fs_msgs::msg::Cone::YELLOW;
+         } else if (cone.color == CarApiBase::ConeColor::Blue) {
+@@ -120,6 +116,10 @@
+         track.track.push_back(cone_object);
+ 
+     }
++    {
++        std::lock_guard<std::mutex> lock(centerline_mtx_);
++        track.centerline = centerline_;
++    }
+ 
+     track_pub->publish(track);
+ }
+@@ -130,21 +130,24 @@
+     double update_odom_every_n_sec;
+     double update_gps_every_n_sec;
+     double update_imu_every_n_sec;
+-    double update_gss_every_n_sec;
+-    double update_wheel_states_every_n_sec;
+-    double publish_static_tf_every_n_sec;
++    double update_gss_every_n_sec;
++    double update_wheel_states_every_n_sec;
++    double update_extra_info_every_n_sec;
++    double publish_static_tf_every_n_sec;
+     bool manual_mode;
+ 
+     mission_name_                   = nh_->declare_parameter<std::string>("mission_name"                   , "");
+     track_name_                     = nh_->declare_parameter<std::string>("track_name"                     , "");
++    loaded_track_topic_             = nh_->declare_parameter<std::string>("loaded_track_topic"             , "/fsds/prism/loaded_track");
+     competition_mode_               = nh_->declare_parameter<bool>       ("competition_mode"               , false);
+     manual_mode                     = nh_->declare_parameter<bool>       ("manual_mode"                    , false);
+     update_odom_every_n_sec         = nh_->declare_parameter<double>     ("update_odom_every_n_sec"        , 0.004);
+     update_gps_every_n_sec          = nh_->declare_parameter<double>     ("update_gps_every_n_sec"         , 0.1);
+-    update_imu_every_n_sec          = nh_->declare_parameter<double>     ("update_imu_every_n_sec"         , 0.004);
+-    update_gss_every_n_sec          = nh_->declare_parameter<double>     ("update_gss_every_n_sec"         , 0.01);
+-    update_wheel_states_every_n_sec = nh_->declare_parameter<double>     ("update_wheel_states_every_n_sec", 0.01);
+-    publish_static_tf_every_n_sec   = nh_->declare_parameter<double>     ("publish_static_tf_every_n_sec"  , 1.0);
++    update_imu_every_n_sec          = nh_->declare_parameter<double>     ("update_imu_every_n_sec"         , 0.004);
++    update_gss_every_n_sec          = nh_->declare_parameter<double>     ("update_gss_every_n_sec"         , 0.01);
++    update_wheel_states_every_n_sec = nh_->declare_parameter<double>     ("update_wheel_states_every_n_sec", 0.01);
++    update_extra_info_every_n_sec   = nh_->declare_parameter<double>     ("update_extra_info_every_n_sec"  , 0.05);
++    publish_static_tf_every_n_sec   = nh_->declare_parameter<double>     ("publish_static_tf_every_n_sec"  , 1.0);
+     map_frame_id_                   = nh_->declare_parameter<std::string>("map_frame_id"                   , "fsds/map");
+     vehicle_frame_id_               = nh_->declare_parameter<std::string>("vehicle_frame_id"               , "fsds/FSCar");
+ 
+@@ -154,10 +157,10 @@
+ 
+     create_ros_pubs_from_settings_json();
+ 
+-    if(!competition_mode_) {
+-        odom_update_timer_ = nh_->create_wall_timer(dseconds{update_odom_every_n_sec}, std::bind(&AirsimROSWrapper::odom_cb, this));
+-		extra_info_timer_ = nh_->create_wall_timer(dseconds{1}, std::bind(&AirsimROSWrapper::extra_info_cb, this));
+-    }
++    if(!competition_mode_) {
++        odom_update_timer_ = nh_->create_wall_timer(dseconds{update_odom_every_n_sec}, std::bind(&AirsimROSWrapper::odom_cb, this));
++		extra_info_timer_ = nh_->create_wall_timer(dseconds{update_extra_info_every_n_sec}, std::bind(&AirsimROSWrapper::extra_info_cb, this));
++    }
+     clock_timer_ = nh_->create_wall_timer(dseconds{0.01}, std::bind(&AirsimROSWrapper::clock_timer_cb, this));
+ 
+     if(enabled_sensors.gps){
+@@ -183,16 +186,32 @@
+ 
+     airsim_client_.enableApiControl(!manual_mode, vehicle_name);
+ 
+-    if(!competition_mode_) {
+-        publish_track();
+-    }
+-}
++    if(!competition_mode_) {
++        bool has_centerline = false;
++        {
++            std::lock_guard<std::mutex> lock(centerline_mtx_);
++            has_centerline = !centerline_.empty();
++        }
++        if (has_centerline) {
++            CarApiBase::RefereeState state;
++            {
++                std::lock_guard<std::mutex> lock(referee_state_mutex_);
++                state = has_last_referee_state_ ? last_referee_state_ : CarApiBase::RefereeState();
++            }
++            publish_track(state);
++        }
++    }
++}
+ 
+ // XmlRpc::XmlRpcValue can't be const in this case
+ void AirsimROSWrapper::create_ros_pubs_from_settings_json()
+ {
+     go_signal_pub_ = nh_->create_publisher<fs_msgs::msg::GoSignal>("signal/go", 1);
+     finished_signal_sub_ = nh_->create_subscription<fs_msgs::msg::FinishedSignal>("signal/finished", 1, std::bind(&AirsimROSWrapper::finished_signal_cb, this, std::placeholders::_1));
++    auto loaded_track_qos = rclcpp::QoS(rclcpp::KeepLast(1)).reliable().transient_local();
++    loaded_track_sub_ = nh_->create_subscription<std_msgs::msg::String>(
++        loaded_track_topic_, loaded_track_qos,
++        std::bind(&AirsimROSWrapper::loaded_track_cb, this, std::placeholders::_1));
+ 
+     static_tf_msg_vec_.clear();
+     lidar_pub_vec_.clear();
+@@ -246,8 +265,9 @@
+ 
+         if(!competition_mode_) {
+             odom_pub = nh_->create_publisher<nav_msgs::msg::Odometry>("testing_only/odom", 10);
+-            track_pub = nh_->create_publisher<fs_msgs::msg::Track>("testing_only/track", 10);
+-			extra_info_pub = nh_->create_publisher<fs_msgs::msg::ExtraInfo>("testing_only/extra_info", 10);
++            auto track_qos = rclcpp::QoS(rclcpp::KeepLast(1)).reliable().transient_local();
++            track_pub = nh_->create_publisher<fs_msgs::msg::Track>("prism/testing_only/track", track_qos);
++			extra_info_pub = nh_->create_publisher<fs_msgs::msg::ExtraInfo>("prism/testing_only/extra_info", 10);
+         }
+         
+         // iterate over camera map std::map<std::string, CameraSetting> cameras;
+@@ -343,20 +363,25 @@
+     return msr::airlib::Quaternionr(tf2_quat.w(), tf2_quat.x(), tf2_quat.y(), tf2_quat.z());
+ }
+ 
+-nav_msgs::msg::Odometry AirsimROSWrapper::get_odom_msg_from_airsim_state(const msr::airlib::CarApiBase::CarState& car_state) const
++nav_msgs::msg::Odometry AirsimROSWrapper::get_odom_msg_from_airsim_state(
++    const msr::airlib::CarApiBase::CarState& car_state,
++    const msr::airlib::Pose& global_pose) const
+ {
+     nav_msgs::msg::Odometry odom_enu_msg;
+     odom_enu_msg.header.frame_id = map_frame_id_;
+     odom_enu_msg.header.stamp = make_ts(car_state.timestamp);
+     odom_enu_msg.child_frame_id = vehicle_frame_id_;
+-    odom_enu_msg.pose.pose.position.x = car_state.getPosition().x();
+-    odom_enu_msg.pose.pose.position.y = car_state.getPosition().y();
+-    odom_enu_msg.pose.pose.position.z = car_state.getPosition().z();
+-
+-    double x = car_state.getOrientation().x();
+-    double y = car_state.getOrientation().y();
+-    double z = car_state.getOrientation().z();
+-    double w = car_state.getOrientation().w();
++    // Boundary: simGetObjectPose crosses UE actor pose through AirSim's global
++    // ENU transform, so odom pose is REP 103 map-frame data in fsds/map. Do not
++    // use CarState pose here; that API is local to the vehicle startup offset.
++    odom_enu_msg.pose.pose.position.x = global_pose.position.x();
++    odom_enu_msg.pose.pose.position.y = global_pose.position.y();
++    odom_enu_msg.pose.pose.position.z = global_pose.position.z();
++
++    double x = global_pose.orientation.x();
++    double y = global_pose.orientation.y();
++    double z = global_pose.orientation.z();
++    double w = global_pose.orientation.w();
+ 
+     odom_enu_msg.pose.pose.orientation.x = x;
+     odom_enu_msg.pose.pose.orientation.y = y;
+@@ -365,8 +390,10 @@
+ 
+     double yaw = atan2(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z));
+ 
++    // REP 103 body frame is x-forward, y-left, z-up. Rotate map-frame ENU
++    // velocity into the vehicle child frame with left-positive lateral speed.
+     double linear_forward = car_state.kinematics_estimated.twist.linear.x() * cos(yaw) + car_state.kinematics_estimated.twist.linear.y() * sin(yaw);
+-    double linear_sideways = car_state.kinematics_estimated.twist.linear.x() * sin(yaw) + car_state.kinematics_estimated.twist.linear.y() * -cos(yaw);
++    double linear_sideways = -car_state.kinematics_estimated.twist.linear.x() * sin(yaw) + car_state.kinematics_estimated.twist.linear.y() * cos(yaw);
+ 
+     odom_enu_msg.twist.twist.linear.x = linear_forward;
+     odom_enu_msg.twist.twist.linear.y = linear_sideways;
+@@ -474,21 +501,33 @@
+     }
+ }
+ 
+-void AirsimROSWrapper::odom_cb()
+-{
+-    try
+-    {
+-        msr::airlib::CarApiBase::CarState state;
+-        {
+-            ros_bridge::Timer timer(&getCarStateStatistics);
+-            std::unique_lock<std::recursive_mutex> lck(car_control_mutex_);
+-            state = airsim_client_.getCarState(vehicle_name);
+-            lck.unlock();
+-        }
+-
+-        nav_msgs::msg::Odometry message_enu = this->get_odom_msg_from_airsim_state(state);
+-
+-        // the wrapper requests vehicle position faster then unreal simulates.
++void AirsimROSWrapper::odom_cb()
++{
++    // Publish track state on every odometry tick independent of duplicate
++    // suppression so live cone physics poses are streamed at the odom rate.
++    try
++    {
++        msr::airlib::CarApiBase::CarState state;
++        msr::airlib::Pose global_pose;
++        CarApiBase::RefereeState referee_state;
++        {
++            ros_bridge::Timer timer(&getCarStateStatistics);
++            std::unique_lock<std::recursive_mutex> lck(car_control_mutex_);
++            state = airsim_client_.getCarState(vehicle_name);
++            global_pose = airsim_client_.simGetObjectPose(vehicle_name);
++            referee_state = airsim_client_.getRefereeState();
++            lck.unlock();
++        }
++
++        nav_msgs::msg::Odometry message_enu = this->get_odom_msg_from_airsim_state(state, global_pose);
++        {
++            std::lock_guard<std::mutex> lock(referee_state_mutex_);
++            last_referee_state_ = referee_state;
++            has_last_referee_state_ = true;
++        }
++        publish_track(referee_state);
++
++        // the wrapper requests vehicle position faster then unreal simulates.
+         // We shouldn't be sending duplicate messages as explained in #156
+         // So we only publish a message if it changes, making an exception for when vehicle is not moving.
+         if(AirsimROSWrapper::equalsMessage(message_enu, message_enu_previous_) && !(message_enu.twist.twist.linear.x == 0 && message_enu.twist.twist.linear.y == 0 && message_enu.twist.twist.linear.z == 0)) {
+@@ -910,12 +949,105 @@
+ void AirsimROSWrapper::go_signal_timer_cb()
+ {
+     fs_msgs::msg::GoSignal go_signal_msg;
++    std::string track_name;
++    {
++        std::lock_guard<std::mutex> lock(track_name_mutex_);
++        track_name = track_name_;
++    }
+     go_signal_msg.header.stamp = go_timestamp_;
+     go_signal_msg.mission = mission_name_;
+-    go_signal_msg.track = track_name_;
++    go_signal_msg.track = track_name;
+     go_signal_pub_->publish(go_signal_msg);
+ }
+ 
++void AirsimROSWrapper::loaded_track_cb(const std_msgs::msg::String& msg)
++{
++    try {
++        YAML::Node track = YAML::Load(msg.data);
++        if (!track["name"] || !track["name"].IsScalar()) {
++            RCLCPP_WARN_STREAM(
++                nh_->get_logger(),
++                "Ignoring loaded_track without scalar name field");
++            return;
++        }
++
++        std::string loaded_track_name = track["name"].as<std::string>();
++        if (loaded_track_name.empty()) {
++            RCLCPP_WARN_STREAM(
++                nh_->get_logger(),
++                "Ignoring loaded_track with empty name field");
++            return;
++        }
++
++        std::vector<geometry_msgs::msg::Point> loaded_centerline;
++        if (!track["centerline"] || !track["centerline"].IsSequence()) {
++            RCLCPP_WARN_STREAM(
++                nh_->get_logger(),
++                "Ignoring loaded_track without centerline sequence");
++            return;
++        }
++        for (const auto& node : track["centerline"]) {
++            if (!node.IsSequence() || node.size() < 2) {
++                RCLCPP_WARN_STREAM(
++                    nh_->get_logger(),
++                    "Ignoring loaded_track with malformed centerline point");
++                return;
++            }
++            geometry_msgs::msg::Point point;
++            point.x = node[0].as<double>();
++            point.y = node[1].as<double>();
++            point.z = 0.0;
++            loaded_centerline.push_back(point);
++        }
++        if (loaded_centerline.size() < 4) {
++            RCLCPP_WARN_STREAM(
++                nh_->get_logger(),
++                "Ignoring loaded_track with fewer than 4 centerline points");
++            return;
++        }
++        const auto& first = loaded_centerline.front();
++        const auto& last = loaded_centerline.back();
++        if (std::hypot(first.x - last.x, first.y - last.y) > 1e-6) {
++            RCLCPP_WARN_STREAM(
++                nh_->get_logger(),
++                "Ignoring loaded_track with non-closed centerline");
++            return;
++        }
++
++        {
++            std::lock_guard<std::mutex> lock(track_name_mutex_);
++            track_name_ = loaded_track_name;
++        }
++        {
++            std::lock_guard<std::mutex> lock(centerline_mtx_);
++            centerline_ = std::move(loaded_centerline);
++        }
++        CarApiBase::RefereeState state;
++        try {
++            std::unique_lock<std::recursive_mutex> lck(car_control_mutex_);
++            state = airsim_client_.getRefereeState();
++            lck.unlock();
++        } catch (rpc::rpc_error& e) {
++            std::string msg = e.get_error().as<std::string>();
++            RCLCPP_ERROR_STREAM(nh_->get_logger(), "Exception raised by the API, something went wrong while retrieving referee state for publishing loaded track." << std::endl << msg);
++            return;
++        }
++        {
++            std::lock_guard<std::mutex> lock(referee_state_mutex_);
++            last_referee_state_ = state;
++            has_last_referee_state_ = true;
++        }
++        RCLCPP_INFO_STREAM(
++            nh_->get_logger(),
++            "Updated signal/go track name from loaded_track: " << loaded_track_name);
++        publish_track(state);
++    } catch (const YAML::Exception& exc) {
++        RCLCPP_WARN_STREAM(
++            nh_->get_logger(),
++            "Ignoring malformed loaded_track JSON: " << exc.what());
++    }
++}
++
+ void AirsimROSWrapper::finished_signal_cb(const fs_msgs::msg::FinishedSignal& msg)
+ {
+     // Get access token
+@@ -975,21 +1107,18 @@
+ 
+ }
+ 
+-void AirsimROSWrapper::extra_info_cb(){
+-	CarApiBase::RefereeState state;
+-    try{
+-        std::unique_lock<std::recursive_mutex> lck(car_control_mutex_);
+-        state = airsim_client_.getRefereeState();
+-        lck.unlock();
+-    } catch (rpc::rpc_error& e)
+-    {
+-        std::string msg = e.get_error().as<std::string>();
+-        RCLCPP_ERROR_STREAM(nh_->get_logger(), "Exception raised by the API, something went wrong while retrieving referee state for sending extra info." << std::endl << msg);
+-    }
+-
+-	fs_msgs::msg::ExtraInfo extra_info_msg;
+-	extra_info_msg.doo_counter = state.doo_counter;
+-	extra_info_msg.laps = state.laps;
++void AirsimROSWrapper::extra_info_cb(){
++	CarApiBase::RefereeState state;
++    {
++        std::lock_guard<std::mutex> lock(referee_state_mutex_);
++        if (has_last_referee_state_) {
++            state = last_referee_state_;
++        }
++    }
++
++	fs_msgs::msg::ExtraInfo extra_info_msg;
++	extra_info_msg.doo_counter = state.doo_counter;
++	extra_info_msg.laps = state.laps;
+ 
+ 	extra_info_pub->publish(extra_info_msg);
+ }
+diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/fsds_ros2_bridge_camera.cpp fsds/ros2/src/fsds_ros2_bridge/src/fsds_ros2_bridge_camera.cpp
+--- fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/fsds_ros2_bridge_camera.cpp
++++ fsds/ros2/src/fsds_ros2_bridge/src/fsds_ros2_bridge_camera.cpp
+@@ -7,7 +7,11 @@
+ #include "vehicles/car/api/CarRpcLibClient.hpp"
+ #include "statistics.h"
+ #include "rpc/rpc_error.h"
++#if __has_include(<cv_bridge/cv_bridge.hpp>)
++#include <cv_bridge/cv_bridge.hpp>
++#else
+ #include <cv_bridge/cv_bridge.h>
++#endif
+ #include <math.h>
+ 
+ using dseconds = std::chrono::duration<double>;
+@@ -170,7 +174,7 @@
+ 
+     // load settings
+     camera_name = nh->declare_parameter<std::string>("camera_name", "");
+-    camera_frame_prefix = nh->declare_parameter<std::string>("camera_frame_prefix", "/fsds/camera");
++    camera_frame_prefix = nh->declare_parameter<std::string>("camera_frame_prefix", "/fsds/");
+     camera_frame_id = camera_frame_prefix + camera_name;
+ 
+     framerate = nh->declare_parameter<double>("framerate", 0.0);
+diff -ruN fsds-lfs-assets/ros2/src/fs_msgs/msg/Cone.msg fsds/ros2/src/fs_msgs/msg/Cone.msg
+--- fsds-lfs-assets/ros2/src/fs_msgs/msg/Cone.msg
++++ fsds/ros2/src/fs_msgs/msg/Cone.msg
+@@ -1,4 +1,5 @@
+-geometry_msgs/Point location #x,y,z [m] wrt to the car start location (origin)
++geometry_msgs/Point starting_location # x,y,z [m] in REP 103 map frame, initial position at track load
++geometry_msgs/Pose pose # live physics pose in REP 103 map frame
+ uint8 color # use the enum below
+ # Constants
+ uint8 BLUE=0
+diff -ruN fsds-lfs-assets/ros2/src/fs_msgs/msg/ExtraInfo.msg fsds/ros2/src/fs_msgs/msg/ExtraInfo.msg
+--- fsds-lfs-assets/ros2/src/fs_msgs/msg/ExtraInfo.msg
++++ fsds/ros2/src/fs_msgs/msg/ExtraInfo.msg
+@@ -1,5 +1,5 @@
+-# The number of Down Or Out cones during the run
+-uint32 doo_counter
+-
+-# The number of finished laps driven by the vehicle
+-float32[] laps 
+\ No newline at end of file
++# The number of Down Or Out cones during the run
++uint32 doo_counter
++
++# Encoded lap state: floor(laps) is completed laps, fractional part is lap progress [0.0, 1.0)
++float32 laps
+diff -ruN fsds-lfs-assets/ros2/src/fs_msgs/msg/Track.msg fsds/ros2/src/fs_msgs/msg/Track.msg
+--- fsds-lfs-assets/ros2/src/fs_msgs/msg/Track.msg
++++ fsds/ros2/src/fs_msgs/msg/Track.msg
+@@ -1 +1,3 @@
++std_msgs/Header header # REP 103 map frame for all cone coordinates
+ fs_msgs/Cone[] track
++geometry_msgs/Point[] centerline # closed polygon, last point == first point, z = 0, same frame as cones
+diff -ruN fsds-lfs-assets/ros/src/fsds_ros_bridge/src/fsds_ros_bridge_camera.cpp fsds/ros/src/fsds_ros_bridge/src/fsds_ros_bridge_camera.cpp
+--- fsds-lfs-assets/ros/src/fsds_ros_bridge/src/fsds_ros_bridge_camera.cpp
++++ fsds/ros/src/fsds_ros_bridge/src/fsds_ros_bridge_camera.cpp
+@@ -144,7 +144,7 @@
+ 
+     // load settings
+     nh.param<std::string>("camera_name", camera_name, "");
+-    nh.param<std::string>("camera_frame_prefix", camera_frame_prefix, "/fsds/camera");
++    nh.param<std::string>("camera_frame_prefix", camera_frame_prefix, "/fsds/");
+     camera_frame_id = camera_frame_prefix + camera_name;
+ 
+     nh.param<double>("framerate", framerate, 0.0);
+diff -ruN fsds-lfs-assets/UE4Project/Config/DefaultEngine.ini fsds/UE4Project/Config/DefaultEngine.ini
+--- fsds-lfs-assets/UE4Project/Config/DefaultEngine.ini
++++ fsds/UE4Project/Config/DefaultEngine.ini
+@@ -6,9 +6,9 @@
+ TwoPlayerSplitscreenLayout=Horizontal
+ ThreePlayerSplitscreenLayout=FavorTop
+ GameInstanceClass=/AirSim/Blueprints/AirsimGameInstance.AirsimGameInstance_C
+-GameDefaultMap=/AirSim/MainMenuLevel.MainMenuLevel
++GameDefaultMap=/Game/TrainingMap.TrainingMap
+ ServerDefaultMap=/Engine/Maps/Entry
+-GlobalDefaultGameMode=/Script/Engine.GameMode
++GlobalDefaultGameMode=/Script/AirSim.AirSimGameMode
+ GlobalDefaultServerGameMode=None
+ 
+ 
+diff -ruN fsds-lfs-assets/UE4Project/FSOnline.uproject fsds/UE4Project/FSOnline.uproject
+--- fsds-lfs-assets/UE4Project/FSOnline.uproject
++++ fsds/UE4Project/FSOnline.uproject
+@@ -36,6 +36,14 @@
+ 				"Win64",
+ 				"Android"
+ 			]
++		},
++		{
++			"Name": "OpenXR",
++			"Enabled": false,
++			"SupportedTargetPlatforms": [
++				"Win64",
++				"Linux"
++			]
+ 		}
+ 	]
+-}
+\ No newline at end of file
++}
+diff -ruN fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/AirSim.Build.cs fsds/UE4Project/Plugins/AirSim/Source/AirSim.Build.cs
+--- fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/AirSim.Build.cs
++++ fsds/UE4Project/Plugins/AirSim/Source/AirSim.Build.cs
+@@ -75,7 +75,7 @@
+ 
+         bEnableExceptions = true;
+ 
+-        PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "HTTP", "InputCore", "ImageWrapper", "RenderCore", "RHI", "PhysXVehicles", "PhysicsCore", "PhysXVehicleLib", "PhysX", "APEX", "Landscape" });
++        PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "HTTP", "InputCore", "ImageWrapper", "RenderCore", "RHI", "PhysXVehicles", "PhysicsCore", "PhysXVehicleLib", "PhysX", "APEX", "Landscape", "Json", "JsonUtilities" });
+         PrivateDependencyModuleNames.AddRange(new string[] { "UMG", "Slate", "SlateCore" });
+ 
+         //suppress VC++ proprietary warnings
+diff -ruN fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/CameraDirector.h fsds/UE4Project/Plugins/AirSim/Source/CameraDirector.h
+--- fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/CameraDirector.h
++++ fsds/UE4Project/Plugins/AirSim/Source/CameraDirector.h
+@@ -91,4 +91,4 @@
+     bool ext_obs_fixed_z_;
+     int follow_distance_;
+     bool camera_rotation_lag_enabled_;
+-};
+\ No newline at end of file
++};
+diff -ruN fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/Referee.cpp fsds/UE4Project/Plugins/AirSim/Source/Referee.cpp
+--- fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/Referee.cpp
++++ fsds/UE4Project/Plugins/AirSim/Source/Referee.cpp
+@@ -1,80 +1,587 @@
+-// This program is free software; you can redistribute it and/ormodify it under the terms of the GNU General Public License as published by the Free Software Foundation
+-
+-#include "Referee.h"
+-
+-
+-// Sets default values
+-AReferee::AReferee()
+-{
+- 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
+-	PrimaryActorTick.bCanEverTick = true;
+-
+-}
+-
+-// Called when the game starts or when spawned
+-void AReferee::BeginPlay()
+-{
+-	Super::BeginPlay();
+-	
+-}
+-
+-msr::airlib::CarApiBase::RefereeState AReferee::getState() {
+-	return this->state;
+-}
+-
+-// Called every frame
+-void AReferee::Tick(float DeltaTime)
+-{
+-	Super::Tick(DeltaTime);
+-
+-}
+-
+-int32 AReferee::ConeHit(FString coneName)
+-{
+-	return (int32) (++state.doo_counter);
+-}
+-
+-int32 AReferee::LapCompleted(float lapTime)
+-{
+-	state.laps.push_back(lapTime);
+-	return state.laps.size();
+-}
+-
+-void AReferee::AppendYellowCone(FTransform transform) {
+-	msr::airlib::CarApiBase::Cone cone;
+-	cone.location.x = transform.GetTranslation().X;
+-	cone.location.y = transform.GetTranslation().Y;
+-	cone.color = msr::airlib::CarApiBase::ConeColor::Yellow;
+-	state.cones.push_back(cone);
+-}
+-
+-void AReferee::AppendBlueCone(FTransform transform) {
+-	msr::airlib::CarApiBase::Cone cone;
+-	cone.location.x = transform.GetTranslation().X;
+-	cone.location.y = transform.GetTranslation().Y;
+-	cone.color = msr::airlib::CarApiBase::ConeColor::Blue;
+-	state.cones.push_back(cone);
+-}
+-
+-void AReferee::AppendBigOrangeCone(FTransform transform){
+-	msr::airlib::CarApiBase::Cone cone;
+-	cone.location.x = transform.GetTranslation().X;
+-	cone.location.y = transform.GetTranslation().Y;
+-	cone.color = msr::airlib::CarApiBase::ConeColor::OrangeLarge;
+-	state.cones.push_back(cone);
+-}
+-
+-void AReferee::AppendSmallOrangeCone(FTransform transform){
+-	msr::airlib::CarApiBase::Cone cone;
+-	cone.location.x = transform.GetTranslation().X;
+-	cone.location.y = transform.GetTranslation().Y;
+-	cone.color = msr::airlib::CarApiBase::ConeColor::OrangeSmall;
+-	state.cones.push_back(cone);
+-}
+-
+-void AReferee::LoadStartPos(FVector pos) {
+-	msr::airlib::CarApiBase::Point2D point;
+-	point.x = pos.X;
+-	point.y = pos.Y;
+-	state.car_start_location = point;
+-}
+\ No newline at end of file
++// This program is free software; you can redistribute it and/ormodify it under the terms of the GNU General Public License as published by the Free Software Foundation
++
++#include "Referee.h"
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <limits>
++
++// Sets default values
++AReferee::AReferee()
++{
++     // Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
++    PrimaryActorTick.bCanEverTick = true;
++
++}
++
++// Called when the game starts or when spawned
++void AReferee::BeginPlay()
++{
++    Super::BeginPlay();
++
++}
++
++msr::airlib::CarApiBase::RefereeState AReferee::getState() {
++    return this->state;
++}
++
++// Called every frame
++void AReferee::Tick(float DeltaTime)
++{
++    Super::Tick(DeltaTime);
++
++}
++
++int32 AReferee::ConeHit(FString coneName)
++{
++    AActor* actor = nullptr;
++    if (TWeakObjectPtr<AActor>* registered_actor = cone_name_to_actor_.Find(coneName)) {
++        actor = registered_actor->Get();
++    }
++    return MarkConeDoo(coneName, actor);
++}
++
++void AReferee::ConeActorHit(AActor* selfActor, AActor* otherActor, FVector normalImpulse, const FHitResult& hit)
++{
++    if (!selfActor) {
++        return;
++    }
++    ConeHit(selfActor->GetName());
++}
++
++int32 AReferee::LapCompleted(float lapTime)
++{
++    return static_cast<int32>(std::floor(state.laps));
++}
++
++void AReferee::LoadTrack(
++    const std::vector<msr::airlib::CarApiBase::Point2D>& centerline,
++    const msr::airlib::CarApiBase::Point2D& start_pos,
++    float start_yaw,
++    const std::vector<msr::airlib::CarApiBase::Point2D>& start_finish_line)
++{
++    centerline_vertices_.clear();
++    centerline_length_ = 0.0f;
++    centerline_kd_root_.reset();
++    // The car spawns in the staging area BEHIND the start/finish line. Treat
++    // that as "lap -1 in progress, about to complete on the first SF
++    // crossing", so the published state.laps starts slightly below 0.0 and
++    // ticks up through 0.0 the moment the car crosses SF.
++    state.laps = -1.0f;
++    completed_laps_ = -1;
++    current_lap_progress_ = 0.0f;
++    lap_progress_initialized_ = false;
++    has_prev_front_axle_ = false;
++    prev_arclength_ = 0.0f;
++    // Seed the debounce accumulator with a full lap so the FIRST SF crossing
++    // (~6 m after spawn) is not blocked by the half-lap debounce.
++    arc_since_increment_ = 0.0f;
++    sf_line_valid_ = false;
++    sf_arclength_ = 0.0f;
++
++    if (centerline.size() < 4) {
++        return;
++    }
++
++    const size_t closed_size = centerline.size();
++    size_t vertex_count = closed_size;
++    const auto& first = centerline.front();
++    const auto& last = centerline.back();
++    if (std::fabs(first.x - last.x) < 1e-4f && std::fabs(first.y - last.y) < 1e-4f) {
++        vertex_count = closed_size - 1;
++    }
++    if (vertex_count < 3) {
++        return;
++    }
++
++    // The centerline is required to be in forward progression order:
++    // centerline[0] == start_pos, and centerline[0] -> centerline[1] -> ...
++    // advances along start_yaw. The track-generator output guarantees this
++    // (random_track_generator/track_generator.py sets
++    //  track.start_position = track.centerline[0]; the polygon exterior is
++    //  traversed in a single consistent direction; start_orientation is
++    //  rotated to match the centerline tangent at index 0).
++    const std::vector<msr::airlib::CarApiBase::Point2D> ordered(
++        centerline.begin(), centerline.begin() + static_cast<int>(vertex_count));
++
++    std::vector<float> cumulative(vertex_count, 0.0f);
++    float total_length = 0.0f;
++    for (size_t i = 1; i < vertex_count; ++i) {
++        const float dx = ordered[i].x - ordered[i - 1].x;
++        const float dy = ordered[i].y - ordered[i - 1].y;
++        total_length += std::sqrt(dx * dx + dy * dy);
++        cumulative[i] = total_length;
++    }
++    const float close_dx = ordered[0].x - ordered[vertex_count - 1].x;
++    const float close_dy = ordered[0].y - ordered[vertex_count - 1].y;
++    total_length += std::sqrt(close_dx * close_dx + close_dy * close_dy);
++    if (total_length <= 1e-4f) {
++        return;
++    }
++    centerline_length_ = total_length;
++    // Seed the debounce so the first SF crossing after spawn counts.
++    arc_since_increment_ = total_length;
++
++    centerline_vertices_.reserve(vertex_count);
++    for (size_t i = 0; i < vertex_count; ++i) {
++        CenterlineVertex vertex;
++        vertex.point = ordered[i];
++        vertex.cumulative_distance = cumulative[i];
++        vertex.progress = cumulative[i] / total_length;
++        vertex.index = static_cast<int>(i);
++        centerline_vertices_.push_back(vertex);
++    }
++
++    std::vector<int> indices(centerline_vertices_.size());
++    for (size_t i = 0; i < indices.size(); ++i) {
++        indices[i] = static_cast<int>(i);
++    }
++    centerline_kd_root_ = BuildVertexKdTree(indices, 0, static_cast<int>(indices.size()), 0);
++
++    BuildStartFinishSegment(start_finish_line, start_yaw);
++    if (sf_line_valid_) {
++        sf_arclength_ = ComputeStartFinishArclength();
++    }
++}
++
++void AReferee::BuildStartFinishSegment(
++    const std::vector<msr::airlib::CarApiBase::Point2D>& start_finish_line,
++    float start_yaw)
++{
++    sf_line_valid_ = false;
++    if (start_finish_line.size() != 4) {
++        return;
++    }
++
++    // Pair-by-distance clustering: among the 3 distinct pairings of 4 points
++    // into two pairs of two, pick the pairing that minimises the sum of
++    // within-pair squared distances. Each pair represents the two big-orange
++    // cones on one side of the track; the SF segment is the segment between
++    // the two pair midpoints (i.e. across the track).
++    const std::array<std::array<int, 4>, 3> pairings = {{
++        {{0, 1, 2, 3}}, // (0,1) & (2,3)
++        {{0, 2, 1, 3}}, // (0,2) & (1,3)
++        {{0, 3, 1, 2}}, // (0,3) & (1,2)
++    }};
++
++    auto sq_dist = [](const msr::airlib::CarApiBase::Point2D& p,
++                      const msr::airlib::CarApiBase::Point2D& q) {
++        const float dx = p.x - q.x;
++        const float dy = p.y - q.y;
++        return dx * dx + dy * dy;
++    };
++
++    int best_pairing = 0;
++    float best_cost = std::numeric_limits<float>::max();
++    for (int i = 0; i < 3; ++i) {
++        const auto& pr = pairings[i];
++        const float c =
++            sq_dist(start_finish_line[pr[0]], start_finish_line[pr[1]]) +
++            sq_dist(start_finish_line[pr[2]], start_finish_line[pr[3]]);
++        if (c < best_cost) {
++            best_cost = c;
++            best_pairing = i;
++        }
++    }
++
++    const auto& pr = pairings[best_pairing];
++    msr::airlib::CarApiBase::Point2D mid_a;
++    mid_a.x = 0.5f * (start_finish_line[pr[0]].x + start_finish_line[pr[1]].x);
++    mid_a.y = 0.5f * (start_finish_line[pr[0]].y + start_finish_line[pr[1]].y);
++    msr::airlib::CarApiBase::Point2D mid_b;
++    mid_b.x = 0.5f * (start_finish_line[pr[2]].x + start_finish_line[pr[3]].x);
++    mid_b.y = 0.5f * (start_finish_line[pr[2]].y + start_finish_line[pr[3]].y);
++
++    sf_a_ = mid_a;
++    sf_b_ = mid_b;
++    sf_forward_normal_.x = std::cos(start_yaw);
++    sf_forward_normal_.y = std::sin(start_yaw);
++    sf_line_valid_ = true;
++}
++
++float AReferee::ComputeStartFinishArclength() const
++{
++    if (!sf_line_valid_ || centerline_vertices_.size() < 3) {
++        return 0.0f;
++    }
++
++    const int n = static_cast<int>(centerline_vertices_.size());
++    // Walk every edge of the closed centerline, including the wrap edge from
++    // vertex n-1 back to vertex 0. Pick the first edge whose midpoint
++    // (foot-of-perpendicular) is closest to the SF segment to disambiguate
++    // multiple intersections (the SF segment should only cross the centerline
++    // once in practice, but be defensive).
++    float best_distance = std::numeric_limits<float>::max();
++    float best_arclength = 0.0f;
++    bool found = false;
++
++    for (int i = 0; i < n; ++i) {
++        const int j = (i + 1) % n;
++        const auto& a = centerline_vertices_[i].point;
++        const auto& b = centerline_vertices_[j].point;
++        if (!SegmentsIntersect(a, b, sf_a_, sf_b_)) {
++            continue;
++        }
++
++        // Compute exact intersection parameter on edge a->b.
++        const float rx = b.x - a.x;
++        const float ry = b.y - a.y;
++        const float sx = sf_b_.x - sf_a_.x;
++        const float sy = sf_b_.y - sf_a_.y;
++        const float denom = rx * sy - ry * sx;
++        if (std::fabs(denom) < 1e-9f) {
++            continue;
++        }
++        const float qx = sf_a_.x - a.x;
++        const float qy = sf_a_.y - a.y;
++        const float t = (qx * sy - qy * sx) / denom;
++        if (t < 0.0f || t > 1.0f) {
++            continue;
++        }
++
++        const float edge_length =
++            (j == 0)
++                ? (centerline_length_ - centerline_vertices_[i].cumulative_distance)
++                : (centerline_vertices_[j].cumulative_distance -
++                   centerline_vertices_[i].cumulative_distance);
++        const float arclength = centerline_vertices_[i].cumulative_distance + t * edge_length;
++
++        // Tie-break: prefer the intersection closest to sf_a_ to sf_b_ midpoint
++        // (purely defensive; usually only one edge intersects).
++        const float ix = a.x + t * rx;
++        const float iy = a.y + t * ry;
++        const float midx = 0.5f * (sf_a_.x + sf_b_.x);
++        const float midy = 0.5f * (sf_a_.y + sf_b_.y);
++        const float dx = ix - midx;
++        const float dy = iy - midy;
++        const float d = dx * dx + dy * dy;
++        if (!found || d < best_distance) {
++            best_distance = d;
++            best_arclength = arclength;
++            found = true;
++        }
++    }
++
++    // Wrap arclength to [0, centerline_length_). An intersection at the
++    // wrap edge (n-1 -> 0) with t=1.0 gives arclength == centerline_length_,
++    // which represents the same physical point as arclength 0.
++    if (found && centerline_length_ > 0.0f) {
++        best_arclength = std::fmod(best_arclength, centerline_length_);
++    }
++    return found ? best_arclength : 0.0f;
++}
++
++float AReferee::NearestSegmentArclength(const msr::airlib::CarApiBase::Point2D& point, int nearest_vertex_index) const
++{
++    const int n = static_cast<int>(centerline_vertices_.size());
++    if (n < 2 || nearest_vertex_index < 0 || nearest_vertex_index >= n) {
++        return 0.0f;
++    }
++
++    auto eval_edge = [&](int i, int j, float& out_dist_sq, float& out_arclength) {
++        const auto& a = centerline_vertices_[i].point;
++        const auto& b = centerline_vertices_[j].point;
++        const float rx = b.x - a.x;
++        const float ry = b.y - a.y;
++        const float edge_len_sq = rx * rx + ry * ry;
++        float t = 0.0f;
++        if (edge_len_sq > 1e-12f) {
++            t = ((point.x - a.x) * rx + (point.y - a.y) * ry) / edge_len_sq;
++            if (t < 0.0f) t = 0.0f;
++            else if (t > 1.0f) t = 1.0f;
++        }
++        const float fx = a.x + t * rx;
++        const float fy = a.y + t * ry;
++        const float dx = point.x - fx;
++        const float dy = point.y - fy;
++        out_dist_sq = dx * dx + dy * dy;
++
++        const float edge_length =
++            (j == 0)
++                ? (centerline_length_ - centerline_vertices_[i].cumulative_distance)
++                : (centerline_vertices_[j].cumulative_distance -
++                   centerline_vertices_[i].cumulative_distance);
++        out_arclength = centerline_vertices_[i].cumulative_distance + t * edge_length;
++    };
++
++    const int prev_index = (nearest_vertex_index - 1 + n) % n;
++    const int next_index = (nearest_vertex_index + 1) % n;
++
++    float prev_dist_sq = 0.0f, prev_arclength = 0.0f;
++    float next_dist_sq = 0.0f, next_arclength = 0.0f;
++    eval_edge(prev_index, nearest_vertex_index, prev_dist_sq, prev_arclength);
++    eval_edge(nearest_vertex_index, next_index, next_dist_sq, next_arclength);
++
++    return (prev_dist_sq <= next_dist_sq) ? prev_arclength : next_arclength;
++}
++
++bool AReferee::SegmentsIntersect(
++    const msr::airlib::CarApiBase::Point2D& a1,
++    const msr::airlib::CarApiBase::Point2D& a2,
++    const msr::airlib::CarApiBase::Point2D& b1,
++    const msr::airlib::CarApiBase::Point2D& b2)
++{
++    auto cross = [](float ux, float uy, float vx, float vy) {
++        return ux * vy - uy * vx;
++    };
++    const float rx = a2.x - a1.x;
++    const float ry = a2.y - a1.y;
++    const float sx = b2.x - b1.x;
++    const float sy = b2.y - b1.y;
++    const float denom = cross(rx, ry, sx, sy);
++    if (std::fabs(denom) < 1e-9f) {
++        return false; // Parallel or collinear; treat as no crossing.
++    }
++    const float qx = b1.x - a1.x;
++    const float qy = b1.y - a1.y;
++    const float t = cross(qx, qy, sx, sy) / denom;
++    const float u = cross(qx, qy, rx, ry) / denom;
++    return (t >= 0.0f && t <= 1.0f && u >= 0.0f && u <= 1.0f);
++}
++
++void AReferee::UpdateLapProgress(const msr::airlib::CarApiBase::Point2D& frontAxleMidpoint)
++{
++    const VertexProjection projection = ProjectNearestVertex(frontAxleMidpoint);
++    if (!projection.valid) {
++        state.laps = lap_progress_initialized_ ? static_cast<float>(completed_laps_) + current_lap_progress_ : 0.0f;
++        return;
++    }
++
++    // Refine nearest-vertex hit to nearest-segment foot for a continuous
++    // arclength reading that doesn't jitter along Voronoi ridges.
++    const float arclength = NearestSegmentArclength(frontAxleMidpoint, projection.vertex_index);
++    const float origin = sf_line_valid_ ? sf_arclength_ : 0.0f;
++    float relative = arclength - origin;
++    if (centerline_length_ > 0.0f) {
++        relative = std::fmod(relative + centerline_length_, centerline_length_);
++        if (relative < 0.0f) {
++            relative += centerline_length_;
++        }
++        current_lap_progress_ = relative / centerline_length_;
++    } else {
++        current_lap_progress_ = 0.0f;
++    }
++
++    if (!has_prev_front_axle_) {
++        prev_front_axle_ = frontAxleMidpoint;
++        prev_arclength_ = arclength;
++        // Note: we deliberately keep arc_since_increment_ at its LoadTrack
++        // seed value (== centerline_length_) so the first forward SF crossing
++        // after spawn counts despite the staging area being only ~6 m.
++        has_prev_front_axle_ = true;
++        lap_progress_initialized_ = true;
++        state.laps = static_cast<float>(completed_laps_) + current_lap_progress_;
++        return;
++    }
++
++    // Accumulate signed arclength delta since the last lap increment, with
++    // cyclic unwrap. At odom rate the per-tick motion is far less than L/2,
++    // so the sign of any wrap is unambiguous.
++    if (centerline_length_ > 0.0f) {
++        float delta = arclength - prev_arclength_;
++        const float half_L = 0.5f * centerline_length_;
++        if (delta > half_L) {
++            delta -= centerline_length_;
++        } else if (delta < -half_L) {
++            delta += centerline_length_;
++        }
++        arc_since_increment_ += delta;
++    }
++    prev_arclength_ = arclength;
++
++    // Lap counter: detect a forward, debounced crossing of the SF segment by
++    // testing the strict intersection of the motion segment
++    // (prev_front_axle_ -> frontAxleMidpoint) with (sf_a_ -> sf_b_). Gating on
++    // net forward arclength since the last increment (>= half a lap) prevents
++    // a forward+reverse oscillation across SF from double-counting.
++    if (sf_line_valid_) {
++        const float dx = frontAxleMidpoint.x - prev_front_axle_.x;
++        const float dy = frontAxleMidpoint.y - prev_front_axle_.y;
++        const float forward_dot = dx * sf_forward_normal_.x + dy * sf_forward_normal_.y;
++
++        if (forward_dot > 0.0f
++            && arc_since_increment_ >= lap_debounce_threshold_ * centerline_length_
++            && SegmentsIntersect(prev_front_axle_, frontAxleMidpoint, sf_a_, sf_b_)) {
++            ++completed_laps_;
++            arc_since_increment_ = 0.0f;
++        }
++    }
++
++    prev_front_axle_ = frontAxleMidpoint;
++    state.laps = static_cast<float>(completed_laps_) + current_lap_progress_;
++}
++
++std::unique_ptr<AReferee::KdNode> AReferee::BuildVertexKdTree(std::vector<int>& indices, int begin, int end, int depth)
++{
++    if (begin >= end) {
++        return nullptr;
++    }
++
++    const int axis = depth % 2;
++    const int mid = begin + (end - begin) / 2;
++    std::nth_element(indices.begin() + begin, indices.begin() + mid, indices.begin() + end,
++        [this, axis](int lhs, int rhs) {
++            const CenterlineVertex& left = centerline_vertices_[lhs];
++            const CenterlineVertex& right = centerline_vertices_[rhs];
++            return axis == 0 ? left.point.x < right.point.x : left.point.y < right.point.y;
++        });
++
++    std::unique_ptr<KdNode> node(new KdNode());
++    node->vertex_index = indices[mid];
++    node->axis = axis;
++    node->left = BuildVertexKdTree(indices, begin, mid, depth + 1);
++    node->right = BuildVertexKdTree(indices, mid + 1, end, depth + 1);
++
++    const CenterlineVertex& vertex = centerline_vertices_[node->vertex_index];
++    node->min_x = vertex.point.x;
++    node->max_x = vertex.point.x;
++    node->min_y = vertex.point.y;
++    node->max_y = vertex.point.y;
++    auto include_child_bounds = [node_ptr = node.get()](const std::unique_ptr<KdNode>& child) {
++        if (!child) {
++            return;
++        }
++        node_ptr->min_x = FMath::Min(node_ptr->min_x, child->min_x);
++        node_ptr->max_x = FMath::Max(node_ptr->max_x, child->max_x);
++        node_ptr->min_y = FMath::Min(node_ptr->min_y, child->min_y);
++        node_ptr->max_y = FMath::Max(node_ptr->max_y, child->max_y);
++    };
++    include_child_bounds(node->left);
++    include_child_bounds(node->right);
++    return node;
++}
++
++void AReferee::SearchVertexKdTree(const KdNode* node, const msr::airlib::CarApiBase::Point2D& point, VertexProjection& best) const
++{
++    if (!node || BoundsDistanceSq(node, point) > best.distance_sq) {
++        return;
++    }
++
++    const CenterlineVertex& vertex = centerline_vertices_[node->vertex_index];
++    const float dx = point.x - vertex.point.x;
++    const float dy = point.y - vertex.point.y;
++    const float distance_sq = dx * dx + dy * dy;
++    if (distance_sq < best.distance_sq) {
++        best.valid = true;
++        best.vertex_index = node->vertex_index;
++        best.distance_sq = distance_sq;
++    }
++
++    const float left_dist_sq = node->left ? BoundsDistanceSq(node->left.get(), point) : std::numeric_limits<float>::max();
++    const float right_dist_sq = node->right ? BoundsDistanceSq(node->right.get(), point) : std::numeric_limits<float>::max();
++    if (left_dist_sq < right_dist_sq) {
++        if (left_dist_sq <= best.distance_sq) SearchVertexKdTree(node->left.get(), point, best);
++        if (right_dist_sq <= best.distance_sq) SearchVertexKdTree(node->right.get(), point, best);
++    }
++    else {
++        if (right_dist_sq <= best.distance_sq) SearchVertexKdTree(node->right.get(), point, best);
++        if (left_dist_sq <= best.distance_sq) SearchVertexKdTree(node->left.get(), point, best);
++    }
++}
++
++AReferee::VertexProjection AReferee::ProjectNearestVertex(const msr::airlib::CarApiBase::Point2D& point) const
++{
++    VertexProjection best;
++    if (!centerline_kd_root_ || centerline_vertices_.empty()) {
++        return best;
++    }
++
++    SearchVertexKdTree(centerline_kd_root_.get(), point, best);
++    return best;
++}
++
++float AReferee::BoundsDistanceSq(const KdNode* node, const msr::airlib::CarApiBase::Point2D& point) const
++{
++    const float dx = point.x < node->min_x ? node->min_x - point.x : (point.x > node->max_x ? point.x - node->max_x : 0.0f);
++    const float dy = point.y < node->min_y ? node->min_y - point.y : (point.y > node->max_y ? point.y - node->max_y : 0.0f);
++    return dx * dx + dy * dy;
++}
++
++int32 AReferee::AppendCone(FTransform transform, msr::airlib::CarApiBase::ConeColor color)
++{
++    msr::airlib::CarApiBase::Cone cone;
++    cone.starting_location.x = transform.GetTranslation().X;
++    cone.starting_location.y = transform.GetTranslation().Y;
++    cone.position_x = transform.GetTranslation().X;
++    cone.position_y = transform.GetTranslation().Y;
++    cone.position_z = transform.GetTranslation().Z;
++    cone.color = color;
++    state.cones.push_back(cone);
++    return static_cast<int32>(state.cones.size() - 1);
++}
++
++void AReferee::AppendYellowCone(FTransform transform) {
++    AppendCone(transform, msr::airlib::CarApiBase::ConeColor::Yellow);
++}
++
++void AReferee::AppendBlueCone(FTransform transform) {
++    AppendCone(transform, msr::airlib::CarApiBase::ConeColor::Blue);
++}
++
++void AReferee::AppendBigOrangeCone(FTransform transform){
++    AppendCone(transform, msr::airlib::CarApiBase::ConeColor::OrangeLarge);
++}
++
++void AReferee::AppendSmallOrangeCone(FTransform transform){
++    AppendCone(transform, msr::airlib::CarApiBase::ConeColor::OrangeSmall);
++}
++
++void AReferee::RegisterConeActor(AActor* actor, int32 cone_index)
++{
++    if (!actor || cone_index < 0 || static_cast<size_t>(cone_index) >= state.cones.size()) {
++        return;
++    }
++    const FString cone_name = actor->GetName();
++    cone_name_to_index_.Add(cone_name, cone_index);
++    cone_name_to_actor_.Add(cone_name, actor);
++    actor->OnActorHit.AddDynamic(this, &AReferee::ConeActorHit);
++}
++
++int32 AReferee::MarkConeDoo(const FString& cone_name, AActor* actor)
++{
++    if (counted_doo_cones_.Contains(cone_name)) {
++        return state.doo_counter;
++    }
++
++    const int32* cone_index = cone_name_to_index_.Find(cone_name);
++    if (!cone_index || *cone_index < 0 || static_cast<size_t>(*cone_index) >= state.cones.size() || !actor) {
++        return state.doo_counter;
++    }
++
++    const FVector location = actor->GetActorLocation();
++    const auto& cone = state.cones[*cone_index];
++    const float dx = location.X - cone.starting_location.x;
++    const float dy = location.Y - cone.starting_location.y;
++    constexpr float doo_threshold_cm = 1.0f;
++    if (dx * dx + dy * dy <= doo_threshold_cm * doo_threshold_cm) {
++        return state.doo_counter;
++    }
++
++    counted_doo_cones_.Add(cone_name);
++    return ++state.doo_counter;
++}
++
++void AReferee::ClearCones() {
++    state.cones.clear();
++    state.doo_counter = 0;
++    state.laps = -1.0f;
++    completed_laps_ = -1;
++    current_lap_progress_ = 0.0f;
++    lap_progress_initialized_ = false;
++    has_prev_front_axle_ = false;
++    prev_arclength_ = 0.0f;
++    arc_since_increment_ = 0.0f;
++    sf_line_valid_ = false;
++    sf_arclength_ = 0.0f;
++    cone_name_to_index_.Empty();
++    cone_name_to_actor_.Empty();
++    counted_doo_cones_.Empty();
++}
++
++void AReferee::LoadStartPos(FVector pos) {
++    msr::airlib::CarApiBase::Point2D point;
++    point.x = pos.X;
++    point.y = pos.Y;
++    state.car_start_location = point;
++}
+diff -ruN fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/Referee.h fsds/UE4Project/Plugins/AirSim/Source/Referee.h
+--- fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/Referee.h
++++ fsds/UE4Project/Plugins/AirSim/Source/Referee.h
+@@ -1,51 +1,157 @@
+-// This program is free software; you can redistribute it and/ormodify it under the terms of the GNU General Public License as published by the Free Software Foundation
+-
+-#pragma once
+-
+-#include "CoreMinimal.h"
+-#include "GameFramework/Actor.h"
+-#include "vehicles/car/api/CarApiBase.hpp"
+-#include "Referee.generated.h"
+-
+-UCLASS()
+-class AIRSIM_API AReferee : public AActor
+-{
+-	GENERATED_BODY()
+-	
+-public:	
+-	// Sets default values for this actor's properties
+-	AReferee();
+-
+-	msr::airlib::CarApiBase::RefereeState getState();
+-
+-protected:
+-	// Called when the game starts or when spawned
+-	virtual void BeginPlay() override;
+-	msr::airlib::CarApiBase::RefereeState state;
+-
+-public:	
+-	// Called every frame
+-	virtual void Tick(float DeltaTime) override;
+-
+-	
+-	UFUNCTION(BlueprintCallable, Category="Referee")
+-	int32 ConeHit(FString coneName);
+-
+-	UFUNCTION(BlueprintCallable, Category="Referee")
+-	int32 LapCompleted(float lapTime);
+-
+-	UFUNCTION(BlueprintCallable, Category="Referee")
+-	void AppendYellowCone(FTransform cone);
+-
+-	UFUNCTION(BlueprintCallable, Category="Referee")
+-	void AppendBlueCone(FTransform cone);
+-
+-	UFUNCTION(BlueprintCallable, Category="Referee")
+-	void AppendBigOrangeCone(FTransform cone);
+-	
+-	UFUNCTION(BlueprintCallable, Category="Referee")
+-	void AppendSmallOrangeCone(FTransform cone);
+-
+-	UFUNCTION(BlueprintCallable, Category="Referee")
+-	void LoadStartPos(FVector pos);
+-};
++// This program is free software; you can redistribute it and/ormodify it under the terms of the GNU General Public License as published by the Free Software Foundation
++
++#pragma once
++
++#include "CoreMinimal.h"
++#include "GameFramework/Actor.h"
++#include "vehicles/car/api/CarApiBase.hpp"
++#include <limits>
++#include <memory>
++#include <vector>
++#include "Referee.generated.h"
++
++UCLASS()
++class AIRSIM_API AReferee : public AActor
++{
++    GENERATED_BODY()
++
++public:
++    // Sets default values for this actor's properties
++    AReferee();
++
++    msr::airlib::CarApiBase::RefereeState getState();
++
++protected:
++    // Called when the game starts or when spawned
++    virtual void BeginPlay() override;
++    msr::airlib::CarApiBase::RefereeState state;
++
++public:
++    // Called every frame
++    virtual void Tick(float DeltaTime) override;
++
++
++    UFUNCTION(BlueprintCallable, Category="Referee")
++    int32 ConeHit(FString coneName);
++
++    UFUNCTION()
++    void ConeActorHit(AActor* selfActor, AActor* otherActor, FVector normalImpulse, const FHitResult& hit);
++
++    UFUNCTION(BlueprintCallable, Category="Referee")
++    int32 LapCompleted(float lapTime);
++
++    void LoadTrack(
++        const std::vector<msr::airlib::CarApiBase::Point2D>& centerline,
++        const msr::airlib::CarApiBase::Point2D& start_pos,
++        float start_yaw,
++        const std::vector<msr::airlib::CarApiBase::Point2D>& start_finish_line);
++    void UpdateLapProgress(const msr::airlib::CarApiBase::Point2D& frontAxleMidpoint);
++    void RegisterConeActor(AActor* actor, int32 cone_index);
++
++    UFUNCTION(BlueprintCallable, Category="Referee")
++    void AppendYellowCone(FTransform cone);
++
++    UFUNCTION(BlueprintCallable, Category="Referee")
++    void AppendBlueCone(FTransform cone);
++
++    UFUNCTION(BlueprintCallable, Category="Referee")
++    void AppendBigOrangeCone(FTransform cone);
++
++    UFUNCTION(BlueprintCallable, Category="Referee")
++    void AppendSmallOrangeCone(FTransform cone);
++
++    UFUNCTION(BlueprintCallable, Category="Referee")
++    void ClearCones();
++
++    UFUNCTION(BlueprintCallable, Category="Referee")
++    void LoadStartPos(FVector pos);
++
++private:
++    struct CenterlineVertex {
++        msr::airlib::CarApiBase::Point2D point;
++        float cumulative_distance = 0.0f;
++        float progress = 0.0f;
++        int index = 0;
++    };
++
++    struct KdNode {
++        int vertex_index = 0;
++        int axis = 0;
++        float min_x = 0.0f;
++        float max_x = 0.0f;
++        float min_y = 0.0f;
++        float max_y = 0.0f;
++        std::unique_ptr<KdNode> left;
++        std::unique_ptr<KdNode> right;
++    };
++
++    std::vector<CenterlineVertex> centerline_vertices_;
++    std::unique_ptr<KdNode> centerline_kd_root_;
++    float centerline_length_ = 0.0f;
++    int completed_laps_ = 0;
++    float current_lap_progress_ = 0.0f;
++    bool lap_progress_initialized_ = false;
++
++    // Start/finish line state. The lap counter increments when the front-axle
++    // midpoint crosses the segment sf_a_ -> sf_b_ in the forward direction
++    // (positive dot with sf_forward_normal_). sf_arclength_ is the centerline
++    // arclength at which the SF segment intersects the centerline; it is the
++    // origin of current_lap_progress_.
++    msr::airlib::CarApiBase::Point2D sf_a_;
++    msr::airlib::CarApiBase::Point2D sf_b_;
++    msr::airlib::CarApiBase::Point2D sf_forward_normal_;
++    float sf_arclength_ = 0.0f;
++    bool sf_line_valid_ = false;
++
++    msr::airlib::CarApiBase::Point2D prev_front_axle_;
++    bool has_prev_front_axle_ = false;
++    // Tracks net signed arclength traveled along the centerline since the
++    // last lap increment. Forward motion contributes positive delta, reverse
++    // motion negative. Gating lap increments on this accumulator (rather than
++    // on the previous tick's progress) prevents a forward+reverse oscillation
++    // across the SF line from double-counting laps.
++    float prev_arclength_ = 0.0f;
++    float arc_since_increment_ = 0.0f;
++    static constexpr float lap_debounce_threshold_ = 0.5f;
++
++    TMap<FString, int32> cone_name_to_index_;
++    TMap<FString, TWeakObjectPtr<AActor>> cone_name_to_actor_;
++    TSet<FString> counted_doo_cones_;
++
++    int32 AppendCone(FTransform transform, msr::airlib::CarApiBase::ConeColor color);
++    int32 MarkConeDoo(const FString& cone_name, AActor* actor);
++    std::unique_ptr<KdNode> BuildVertexKdTree(std::vector<int>& indices, int begin, int end, int depth);
++
++    struct VertexProjection {
++        bool valid = false;
++        int vertex_index = -1;
++        float distance_sq = std::numeric_limits<float>::max();
++    };
++    VertexProjection ProjectNearestVertex(const msr::airlib::CarApiBase::Point2D& point) const;
++    void SearchVertexKdTree(const KdNode* node, const msr::airlib::CarApiBase::Point2D& point, VertexProjection& best) const;
++    float BoundsDistanceSq(const KdNode* node, const msr::airlib::CarApiBase::Point2D& point) const;
++
++    // Refines a nearest-vertex hit to the nearest centerline segment by
++    // evaluating parametric projections t in [0,1] on both incident edges
++    // around the nearest vertex (wrapping for the closed loop). Returns the
++    // arclength on the centerline.
++    float NearestSegmentArclength(const msr::airlib::CarApiBase::Point2D& point, int nearest_vertex_index) const;
++
++    // Returns true iff segments (a1->a2) and (b1->b2) strictly intersect.
++    static bool SegmentsIntersect(
++        const msr::airlib::CarApiBase::Point2D& a1,
++        const msr::airlib::CarApiBase::Point2D& a2,
++        const msr::airlib::CarApiBase::Point2D& b1,
++        const msr::airlib::CarApiBase::Point2D& b2);
++
++    // Builds the canonical SF segment from the four big-orange cone points by
++    // pair-by-distance clustering and midpoint reduction. Sets sf_line_valid_.
++    void BuildStartFinishSegment(
++        const std::vector<msr::airlib::CarApiBase::Point2D>& start_finish_line,
++        float start_yaw);
++
++    // Walks the (closed) centerline edges to find the arclength at which the
++    // SF segment intersects the centerline. Returns 0.0 and leaves
++    // sf_arclength_ unset if no intersection is found.
++    float ComputeStartFinishArclength() const;
++};
+diff -ruN fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/SimMode/SimModeBase.cpp fsds/UE4Project/Plugins/AirSim/Source/SimMode/SimModeBase.cpp
+--- fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/SimMode/SimModeBase.cpp
++++ fsds/UE4Project/Plugins/AirSim/Source/SimMode/SimModeBase.cpp
+@@ -4,8 +4,15 @@
+ #include "Runtime/Launch/Resources/Version.h"
+ #include "UObject/ConstructorHelpers.h"
+ #include "Kismet/GameplayStatics.h"
++#include "Dom/JsonObject.h"
++#include "HAL/FileManager.h"
++#include "HAL/PlatformMisc.h"
++#include "Misc/FileHelper.h"
+ #include "Misc/OutputDeviceNull.h"
++#include "Serialization/JsonReader.h"
++#include "Serialization/JsonSerializer.h"
+ #include "Engine/World.h"
++#include "TimerManager.h"
+ 
+ #include <memory>
+ #include "AirBlueprintLib.h"
+@@ -25,6 +32,174 @@
+ //it to AirLib and directly implement WorldSimApiBase interface
+ #include "WorldSimApi.h"
+ 
++namespace {
++
++using Cone = msr::airlib::CarApiBase::Cone;
++using ConeColor = msr::airlib::CarApiBase::ConeColor;
++using Point2D = msr::airlib::CarApiBase::Point2D;
++
++FString getDefaultTrackPath()
++{
++    const FString env_path = FPlatformMisc::GetEnvironmentVariable(TEXT("FSDS_DEFAULT_TRACK_FILE"));
++    return env_path.IsEmpty() ? TEXT("/opt/fsds/tracks/default_track.json") : env_path;
++}
++
++bool readNumberArray(const TSharedPtr<FJsonObject>& obj, const FString& key, TArray<double>& values, FString& error)
++{
++    const TArray<TSharedPtr<FJsonValue>>* array = nullptr;
++    if (!obj->TryGetArrayField(key, array)) {
++        error = FString::Printf(TEXT("missing or invalid array field '%s'"), *key);
++        return false;
++    }
++    values.Reset(array->Num());
++    for (int32 i = 0; i < array->Num(); ++i) {
++        double value = 0.0;
++        if (!(*array)[i]->TryGetNumber(value)) {
++            error = FString::Printf(TEXT("field '%s' has non-number at index %d"), *key, i);
++            return false;
++        }
++        values.Add(value);
++    }
++    return true;
++}
++
++bool readPoint(const TSharedPtr<FJsonValue>& value, Point2D& point, FString& error)
++{
++    const TArray<TSharedPtr<FJsonValue>>* array = nullptr;
++    if (!value->TryGetArray(array) || array->Num() != 2) {
++        error = TEXT("point must be a two-element array");
++        return false;
++    }
++    double x = 0.0;
++    double y = 0.0;
++    if (!(*array)[0]->TryGetNumber(x) || !(*array)[1]->TryGetNumber(y)) {
++        error = TEXT("point coordinates must be numbers");
++        return false;
++    }
++    point.x = static_cast<float>(x);
++    point.y = static_cast<float>(y);
++    return true;
++}
++
++bool readPointArrayValue(const TArray<TSharedPtr<FJsonValue>>& array, Point2D& point, FString& error)
++{
++    if (array.Num() != 2) {
++        error = TEXT("point must be a two-element array");
++        return false;
++    }
++    double x = 0.0;
++    double y = 0.0;
++    if (!array[0]->TryGetNumber(x) || !array[1]->TryGetNumber(y)) {
++        error = TEXT("point coordinates must be numbers");
++        return false;
++    }
++    point.x = static_cast<float>(x);
++    point.y = static_cast<float>(y);
++    return true;
++}
++
++bool readPointArray(const TSharedPtr<FJsonObject>& obj, const FString& key, std::vector<Point2D>& points, FString& error)
++{
++    const TArray<TSharedPtr<FJsonValue>>* array = nullptr;
++    if (!obj->TryGetArrayField(key, array)) {
++        error = FString::Printf(TEXT("missing or invalid array field '%s'"), *key);
++        return false;
++    }
++    points.clear();
++    points.reserve(array->Num());
++    for (int32 i = 0; i < array->Num(); ++i) {
++        Point2D point;
++        if (!readPoint((*array)[i], point, error)) {
++            error = FString::Printf(TEXT("field '%s' has invalid point at index %d: %s"), *key, i, *error);
++            return false;
++        }
++        points.push_back(point);
++    }
++    return true;
++}
++
++bool parseTrackJson(const FString& path, std::vector<Cone>& cones, Point2D& start_pos, float& start_yaw, std::vector<Point2D>& start_finish_line, std::vector<Point2D>& centerline, FString& error)
++{
++    FString text;
++    if (!FFileHelper::LoadFileToString(text, *path)) {
++        error = FString::Printf(TEXT("failed to read %s"), *path);
++        return false;
++    }
++
++    TSharedPtr<FJsonObject> root;
++    const TSharedRef<TJsonReader<>> reader = TJsonReaderFactory<>::Create(text);
++    if (!FJsonSerializer::Deserialize(reader, root) || !root.IsValid()) {
++        error = FString::Printf(TEXT("failed to parse JSON in %s"), *path);
++        return false;
++    }
++
++    TArray<double> xs;
++    TArray<double> ys;
++    TArray<double> colors;
++    if (!readNumberArray(root, TEXT("x"), xs, error)
++        || !readNumberArray(root, TEXT("y"), ys, error)
++        || !readNumberArray(root, TEXT("color"), colors, error)) {
++        return false;
++    }
++    if (xs.Num() != ys.Num() || xs.Num() != colors.Num()) {
++        error = TEXT("x, y, and color arrays must have equal length");
++        return false;
++    }
++
++    const TArray<TSharedPtr<FJsonValue>>* start_position_array = nullptr;
++    if (!root->TryGetArrayField(TEXT("start_position"), start_position_array) || start_position_array->Num() != 2) {
++        error = TEXT("missing or invalid start_position");
++        return false;
++    }
++    if (!readPointArrayValue(*start_position_array, start_pos, error)) {
++        error = FString::Printf(TEXT("invalid start_position: %s"), *error);
++        return false;
++    }
++
++    double start_orientation_deg = 0.0;
++    if (!root->TryGetNumberField(TEXT("start_orientation"), start_orientation_deg)) {
++        error = TEXT("missing or invalid start_orientation");
++        return false;
++    }
++    start_yaw = FMath::DegreesToRadians(static_cast<float>(start_orientation_deg));
++
++    if (!readPointArray(root, TEXT("start_finish_line"), start_finish_line, error)) {
++        return false;
++    }
++    if (!readPointArray(root, TEXT("centerline"), centerline, error)) {
++        return false;
++    }
++
++    cones.clear();
++    cones.reserve(xs.Num());
++    for (int32 i = 0; i < xs.Num(); ++i) {
++        Cone cone;
++        cone.starting_location.x = static_cast<float>(xs[i]);
++        cone.starting_location.y = static_cast<float>(ys[i]);
++        cone.position_x = static_cast<float>(xs[i]);
++        cone.position_y = static_cast<float>(ys[i]);
++        const int32 color = static_cast<int32>(colors[i]);
++        if (color == 1) {
++            cone.color = ConeColor::Blue;
++        }
++        else if (color == 2) {
++            cone.color = ConeColor::Yellow;
++        }
++        else if (color == 3) {
++            cone.color = ConeColor::OrangeSmall;
++        }
++        else {
++            error = FString::Printf(TEXT("invalid color at index %d: %d"), i, color);
++            return false;
++        }
++        cones.push_back(cone);
++    }
++
++    return true;
++}
++
++} // namespace
++
+ 
+ ASimModeBase::ASimModeBase()
+ {
+@@ -72,12 +247,17 @@
+         tod_setting.celestial_clock_speed, tod_setting.update_interval_secs, tod_setting.move_sun);
+ 
+     setupVehiclesAndCamera();
++    startApiServer();
+ 
+     UWorld* World = GetWorld();
+     if (World)
+     {
+         UWeatherLib::initWeather(World, spawned_actors_);
+         //UWeatherLib::showWeatherMenu(World);
++        World->GetTimerManager().SetTimerForNextTick(
++            FTimerDelegate::CreateWeakLambda(this, [this]() {
++                loadDefaultTrack();
++            }));
+     }
+ }
+ 
+@@ -350,15 +530,14 @@
+ void ASimModeBase::startApiServer()
+ {
+     if (getSettings().enable_rpc) {
+-
++        try {
+ #ifdef AIRLIB_NO_RPC
+-        api_server_.reset();
++            api_server_.reset();
+ #else
+-        api_server_ = createApiServer();
++            api_server_ = createApiServer();
+ #endif
+-
+-        try {
+             api_server_->start(false, spawned_actors_.Num() + 4);
++            UAirBlueprintLib::LogMessageString("FSDS_READY: rpc_port=", std::to_string(getSettings().api_port), LogDebugLevel::Informational);
+         }
+         catch (std::exception& ex) {
+             UAirBlueprintLib::LogMessageString("Cannot start RpcLib Server", ex.what(), LogDebugLevel::Failure);
+@@ -380,6 +559,29 @@
+     return api_server_ != nullptr;
+ }
+ 
++void ASimModeBase::loadDefaultTrack()
++{
++    const FString track_path = getDefaultTrackPath();
++    if (!IFileManager::Get().FileExists(*track_path)) {
++        UAirBlueprintLib::LogMessageString("FSDS_DEFAULT_TRACK_SKIPPED: missing path=", TCHAR_TO_UTF8(*track_path), LogDebugLevel::Informational);
++        return;
++    }
++
++    std::vector<Cone> cones;
++    Point2D start_pos;
++    float start_yaw = 0.0f;
++    std::vector<Point2D> start_finish_line;
++    std::vector<Point2D> centerline;
++    FString error;
++    if (!parseTrackJson(track_path, cones, start_pos, start_yaw, start_finish_line, centerline, error)) {
++        UAirBlueprintLib::LogMessageString("FSDS_DEFAULT_TRACK_FAILED: ", TCHAR_TO_UTF8(*error), LogDebugLevel::Failure);
++        return;
++    }
++
++    world_sim_api_->loadTrack(cones, start_pos, start_yaw, start_finish_line, centerline);
++    UAirBlueprintLib::LogMessageString("FSDS_DEFAULT_TRACK_LOADED: path=", TCHAR_TO_UTF8(*track_path), LogDebugLevel::Informational);
++}
++
+ FRotator ASimModeBase::toFRotator(const msr::airlib::AirSimSettings::Rotation& rotation, const FRotator& default_val)
+ {
+     FRotator frotator = default_val;
+diff -ruN fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/SimMode/SimModeBase.h fsds/UE4Project/Plugins/AirSim/Source/SimMode/SimModeBase.h
+--- fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/SimMode/SimModeBase.h
++++ fsds/UE4Project/Plugins/AirSim/Source/SimMode/SimModeBase.h
+@@ -141,6 +141,7 @@
+ private:
+     void setStencilIDs();
+     void initializeTimeOfDay();
++    void loadDefaultTrack();
+     void advanceTimeOfDay();
+     void setSunRotation(FRotator rotation);
+     void showClockStats();
+diff -ruN fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/WorldSimApi.cpp fsds/UE4Project/Plugins/AirSim/Source/WorldSimApi.cpp
+--- fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/WorldSimApi.cpp
++++ fsds/UE4Project/Plugins/AirSim/Source/WorldSimApi.cpp
+@@ -5,6 +5,566 @@
+ #include "Weather/WeatherLib.h"
+ #include "DrawDebugHelpers.h"
+ #include "Referee.h"
++#include "Components/StaticMeshComponent.h"
++#include "Components/MeshComponent.h"
++#include "Components/PrimitiveComponent.h"
++#include "CollisionQueryParams.h"
++#include "Engine/StaticMesh.h"
++#include "Engine/StaticMeshActor.h"
++#include "GameFramework/PlayerController.h"
++#include "GameFramework/SpringArmComponent.h"
++#include "Camera/CameraComponent.h"
++#include "WheeledVehicle.h"
++#include "VehicleWheel.h"
++#include "WheeledVehicleMovementComponent.h"
++#include "HAL/PlatformMisc.h"
++#include "Kismet/GameplayStatics.h"
++#include "Misc/CommandLine.h"
++#include "Misc/FileHelper.h"
++#include "TimerManager.h"
++#include <limits>
++
++namespace {
++
++FVector rep103MapMetersToUnreal(const CoordFrameTransformer& map_transform, float x, float y, float z = 0.0f)
++{
++    // Boundary: track JSON/RPC uses ROS REP 103 ENU map meters (X forward/east,
++    // Y left/north, Z up). UE actors use centimeters in AirSim's global world.
++    // Route all track placement through AirSim's global ENU transform so loaded
++    // tracks, simGetObjectPose(), and ROS /testing_only/odom share fsds/map.
++    return map_transform.fromGlobalEnu(CoordFrameTransformer::Vector3r(x, y, z));
++}
++
++FRotator rep103YawToUnrealYaw(float yaw_rad)
++{
++    // Boundary: REP 103 yaw is positive counter-clockwise about +Z; UE yaw is
++    // positive clockwise in the horizontal plane, so only the sign changes.
++    return FRotator(0.0f, -FMath::RadiansToDegrees(yaw_rad), 0.0f);
++}
++
++msr::airlib::CarApiBase::Point2D unrealToRep103MapMeters(const CoordFrameTransformer& map_transform, const FVector& location)
++{
++    // Boundary: AReferee stores cone/start locations as UE actor positions.
++    // getRefereeState() is an RPC consumed by ROS and test clients, so expose
++    // those locations in REP 103 ENU map meters instead of raw UE centimeters.
++    const auto point = map_transform.toGlobalEnu(location);
++    msr::airlib::CarApiBase::Point2D out;
++    out.x = point.x();
++    out.y = point.y();
++    return out;
++}
++
++float getEnvFloat(const TCHAR* name, float default_value)
++{
++    const FString value = FPlatformMisc::GetEnvironmentVariable(name);
++    return value.IsEmpty() ? default_value : FCString::Atof(*value);
++}
++
++bool isRefereeActor(AActor* actor)
++{
++    return actor && actor->GetClass()
++        && actor->GetClass()->GetName().Contains(TEXT("Referee"), ESearchCase::IgnoreCase);
++}
++
++bool isConeActor(AActor* actor)
++{
++    if (!actor) {
++        return false;
++    }
++
++    const FString actor_name = actor->GetName();
++    const FString class_name = actor->GetClass() ? actor->GetClass()->GetName() : FString();
++    if (actor->ActorHasTag(TEXT("Cone"))
++        || actor_name.Contains(TEXT("Cone"), ESearchCase::IgnoreCase)
++        || actor_name.Contains(TEXT("trafficone"), ESearchCase::IgnoreCase)
++        || actor_name.Contains(TEXT("StartFinishLine"), ESearchCase::IgnoreCase)
++        || class_name.Contains(TEXT("custom_cones"), ESearchCase::IgnoreCase)
++        || class_name.Contains(TEXT("spline_cones"), ESearchCase::IgnoreCase)
++        || class_name.Contains(TEXT("StartFinishLine"), ESearchCase::IgnoreCase)) {
++        return true;
++    }
++
++    TArray<UStaticMeshComponent*> mesh_components;
++    actor->GetComponents<UStaticMeshComponent>(mesh_components);
++    for (UStaticMeshComponent* component : mesh_components) {
++        if (!component) {
++            continue;
++        }
++        const FString component_name = component->GetName();
++        const UStaticMesh* mesh = component->GetStaticMesh();
++        const FString mesh_name = mesh ? mesh->GetName() : FString();
++        const FString mesh_path = mesh ? mesh->GetPathName() : FString();
++        if (component_name.Contains(TEXT("Cone"), ESearchCase::IgnoreCase)
++            || component_name.Contains(TEXT("trafficone"), ESearchCase::IgnoreCase)
++            || mesh_name.Contains(TEXT("Cone"), ESearchCase::IgnoreCase)
++            || mesh_name.Contains(TEXT("trafficone"), ESearchCase::IgnoreCase)
++            || mesh_path.Contains(TEXT("trafficones_scaled"), ESearchCase::IgnoreCase)) {
++            return true;
++        }
++    }
++
++    return false;
++}
++
++FString escapeJson(const FString& value)
++{
++    FString escaped;
++    escaped.Reserve(value.Len());
++    for (int32 i = 0; i < value.Len(); ++i) {
++        const TCHAR ch = value[i];
++        switch (ch) {
++        case TEXT('\\'): escaped += TEXT("\\\\"); break;
++        case TEXT('"'): escaped += TEXT("\\\""); break;
++        case TEXT('\n'): escaped += TEXT("\\n"); break;
++        case TEXT('\r'): escaped += TEXT("\\r"); break;
++        case TEXT('\t'): escaped += TEXT("\\t"); break;
++        default: escaped.AppendChar(ch); break;
++        }
++    }
++    return escaped;
++}
++
++FString jsonString(const FString& value)
++{
++    return FString::Printf(TEXT("\"%s\""), *escapeJson(value));
++}
++
++FString actorLabel(const AActor* actor)
++{
++    return actor ? actor->GetName() : TEXT("");
++}
++
++FString componentLabel(const USceneComponent* component)
++{
++    return component ? component->GetName() : TEXT("");
++}
++
++FString modeName(ECameraDirectorMode mode)
++{
++    switch (mode) {
++    case ECameraDirectorMode::CAMERA_DIRECTOR_MODE_FPV: return TEXT("FPV");
++    case ECameraDirectorMode::CAMERA_DIRECTOR_MODE_GROUND_OBSERVER: return TEXT("GroundObserver");
++    case ECameraDirectorMode::CAMERA_DIRECTOR_MODE_FLY_WITH_ME: return TEXT("FlyWithMe");
++    case ECameraDirectorMode::CAMERA_DIRECTOR_MODE_MANUAL: return TEXT("Manual");
++    case ECameraDirectorMode::CAMERA_DIRECTOR_MODE_SPRINGARM_CHASE: return TEXT("SpringArmChase");
++    case ECameraDirectorMode::CAMERA_DIRECTOR_MODE_BACKUP: return TEXT("Backup");
++    case ECameraDirectorMode::CAMERA_DIRECTOR_MODE_NODISPLAY: return TEXT("NoDisplay");
++    case ECameraDirectorMode::CAMERA_DIRECTOR_MODE_FRONT: return TEXT("Front");
++    default: return TEXT("Unknown");
++    }
++}
++
++FBox componentWorldBounds(UPrimitiveComponent* component)
++{
++    if (!component || !component->IsRegistered()) {
++        return FBox(ForceInit);
++    }
++
++    component->UpdateComponentToWorld();
++    component->UpdateBounds();
++    return component->Bounds.GetBox();
++}
++
++UStaticMeshComponent* coneVisualComponent(AStaticMeshActor* actor)
++{
++    return actor ? actor->GetStaticMeshComponent() : nullptr;
++}
++
++bool isWheelLikeComponent(UPrimitiveComponent* component)
++{
++    if (!component) {
++        return false;
++    }
++
++    const FString name = component->GetName();
++    return name.Contains(TEXT("Wheel"), ESearchCase::IgnoreCase)
++        || name.Contains(TEXT("Tire"), ESearchCase::IgnoreCase)
++        || name.Contains(TEXT("Tyre"), ESearchCase::IgnoreCase);
++}
++
++bool componentHasRenderableMesh(UPrimitiveComponent* component)
++{
++    return component && component->IsRegistered() && component->IsVisible()
++        && (component->IsA<UMeshComponent>() || component->IsA<UStaticMeshComponent>());
++}
++
++FBox contactBoundsForPawn(APawn* pawn, FString* source_component_name = nullptr)
++{
++    if (source_component_name) {
++        *source_component_name = TEXT("");
++    }
++
++    if (!pawn) {
++        return FBox(ForceInit);
++    }
++
++    TArray<UPrimitiveComponent*> components;
++    pawn->GetComponents<UPrimitiveComponent>(components);
++
++    FBox wheel_bounds(ForceInit);
++    FString first_wheel_name;
++    for (UPrimitiveComponent* component : components) {
++        if (!componentHasRenderableMesh(component) || !isWheelLikeComponent(component)) {
++            continue;
++        }
++        const FBox bounds = componentWorldBounds(component);
++        if (bounds.IsValid) {
++            if (first_wheel_name.IsEmpty()) {
++                first_wheel_name = component->GetName();
++            }
++            wheel_bounds += bounds;
++        }
++    }
++    if (wheel_bounds.IsValid) {
++        if (source_component_name) {
++            *source_component_name = first_wheel_name;
++        }
++        return wheel_bounds;
++    }
++
++    UPrimitiveComponent* largest_mesh_component = nullptr;
++    float largest_volume = -1.0f;
++    FBox largest_bounds(ForceInit);
++    for (UPrimitiveComponent* component : components) {
++        if (!componentHasRenderableMesh(component)) {
++            continue;
++        }
++        const FBox bounds = componentWorldBounds(component);
++        if (!bounds.IsValid) {
++            continue;
++        }
++        const FVector extent = bounds.GetSize();
++        const float volume = extent.X * extent.Y * extent.Z;
++        if (volume > largest_volume) {
++            largest_volume = volume;
++            largest_mesh_component = component;
++            largest_bounds = bounds;
++        }
++    }
++
++    if (largest_mesh_component && source_component_name) {
++        *source_component_name = largest_mesh_component->GetName();
++    }
++    return largest_bounds;
++}
++
++FBox wheelContactBoundsForPawn(APawn* pawn, FString* source_name = nullptr)
++{
++    if (source_name) {
++        *source_name = TEXT("");
++    }
++
++    AWheeledVehicle* vehicle = Cast<AWheeledVehicle>(pawn);
++    if (!vehicle || !vehicle->GetMesh() || !vehicle->GetVehicleMovement()) {
++        return FBox(ForceInit);
++    }
++
++    FBox bounds(ForceInit);
++    const FTransform mesh_transform = vehicle->GetMesh()->GetComponentTransform();
++    for (UVehicleWheel* wheel : vehicle->GetVehicleMovement()->Wheels) {
++        if (!wheel) {
++            continue;
++        }
++
++        const FVector wheel_center = mesh_transform.TransformPosition(wheel->Location);
++        const float radius = wheel->ShapeRadius > 0.0f ? wheel->ShapeRadius : 0.0f;
++        const FVector contact(wheel_center.X, wheel_center.Y, wheel_center.Z - radius);
++        bounds += contact;
++        if (source_name && source_name->IsEmpty()) {
++            *source_name = FString::Printf(TEXT("wheel:%s"), *wheel->GetName());
++        }
++    }
++
++    return bounds;
++}
++
++FVector frontAxleMidpointForPawn(APawn* pawn)
++{
++    AWheeledVehicle* vehicle = Cast<AWheeledVehicle>(pawn);
++    if (vehicle && vehicle->GetVehicleMovement()) {
++        const auto& wheels = vehicle->GetVehicleMovement()->Wheels;
++
++        // Pass 1: find the most forward wheel X (world-space, X-east).
++        float max_forward = -std::numeric_limits<float>::max();
++        bool any_wheel = false;
++        for (UVehicleWheel* wheel : wheels) {
++            if (!wheel) {
++                continue;
++            }
++            any_wheel = true;
++            if (wheel->Location.X > max_forward) {
++                max_forward = wheel->Location.X;
++            }
++        }
++
++        // Pass 2: collect all wheels within tolerance of max_forward.
++        // Wheel->Location values are already in UE world-space centimeters
++        // (updated each tick by the PhysX vehicle simulation).
++        if (any_wheel) {
++            constexpr float front_axle_tolerance_cm = 1.0f;
++            TArray<FVector> front_wheel_centers;
++            for (UVehicleWheel* wheel : wheels) {
++                if (!wheel) {
++                    continue;
++                }
++                if (FMath::Abs(wheel->Location.X - max_forward) <= front_axle_tolerance_cm) {
++                    front_wheel_centers.Add(wheel->Location);
++                }
++            }
++
++            if (front_wheel_centers.Num() > 0) {
++                FVector midpoint = FVector::ZeroVector;
++                for (const FVector& center : front_wheel_centers) {
++                    midpoint += center;
++                }
++                return midpoint / static_cast<float>(front_wheel_centers.Num());
++            }
++        }
++    }
++
++    if (!pawn) {
++        return FVector::ZeroVector;
++    }
++    return pawn->GetActorLocation() + pawn->GetActorForwardVector() * 77.5f;
++}
++
++FBox placementContactBoundsForPawn(APawn* pawn, FString* source_name = nullptr)
++{
++    const FBox wheel_bounds = wheelContactBoundsForPawn(pawn, source_name);
++    if (wheel_bounds.IsValid) {
++        return wheel_bounds;
++    }
++
++    FString fallback_source;
++    const FBox mesh_bounds = contactBoundsForPawn(pawn, &fallback_source);
++    if (source_name) {
++        *source_name = fallback_source.IsEmpty() ? TEXT("mesh-fallback") : fallback_source;
++    }
++    return mesh_bounds;
++}
++
++float alignActorToBoundsMinZ(AActor* actor, const FBox& bounds, float ground_z)
++{
++    if (!actor || !bounds.IsValid) {
++        return 0.0f;
++    }
++
++    const float z_delta = ground_z - bounds.Min.Z;
++    actor->AddActorWorldOffset(
++        FVector(0.0f, 0.0f, z_delta),
++        false,
++        nullptr,
++        ETeleportType::TeleportPhysics);
++    return z_delta;
++}
++
++struct GroundProbeResult {
++    float z = 0.0f;
++    bool hit = false;
++    bool fallback = true;
++    FString source = TEXT("fallback");
++    FString actor_name;
++};
++
++GroundProbeResult probeGroundZ(UWorld* world, float x, float y, const TArray<AActor*>& ignored_actors, float fallback_z)
++{
++    GroundProbeResult result;
++    result.z = fallback_z;
++    if (!world) {
++        return result;
++    }
++
++    const FVector trace_start(x, y, 100000.0f);
++    const FVector trace_end(x, y, -100000.0f);
++    FCollisionQueryParams query_params(TEXT("FSDSLoadTrackGroundTrace"), true);
++    for (AActor* ignored_actor : ignored_actors) {
++        if (ignored_actor) {
++            query_params.AddIgnoredActor(ignored_actor);
++        }
++    }
++
++    TArray<FHitResult> hits;
++    auto collect_ground_hits = [](const TArray<FHitResult>& candidates, const FString& source,
++                                   GroundProbeResult& best) {
++        for (const FHitResult& hit : candidates) {
++            AActor* hit_actor = hit.GetActor();
++            if (!hit.bBlockingHit || !hit_actor || isConeActor(hit_actor) || isRefereeActor(hit_actor)) {
++                continue;
++            }
++            if (hit.ImpactNormal.Z < 0.5f) {
++                continue;
++            }
++            if (!best.hit || hit.Location.Z > best.z) {
++                best.hit = true;
++                best.fallback = false;
++                best.z = hit.Location.Z;
++                best.source = source;
++                best.actor_name = hit_actor->GetName();
++            }
++        }
++    };
++
++    GroundProbeResult worldstatic_best;
++    worldstatic_best.z = fallback_z;
++    if (world->LineTraceMultiByObjectType(
++        hits,
++        trace_start,
++        trace_end,
++        FCollisionObjectQueryParams(ECC_WorldStatic),
++        query_params)) {
++        collect_ground_hits(hits, TEXT("worldstatic_trace"), worldstatic_best);
++    }
++
++    if (worldstatic_best.hit) {
++        result = worldstatic_best;
++    }
++    else {
++        hits.Reset();
++        if (world->LineTraceMultiByChannel(hits, trace_start, trace_end, ECC_Visibility, query_params)) {
++            collect_ground_hits(hits, TEXT("visibility_trace"), result);
++        }
++    }
++
++    return result;
++}
++
++void writeRenderDebugState(ASimModeBase* simmode, const FString& reason, int32 cone_count, const GroundProbeResult& start_ground)
++{
++    if (!simmode) {
++        return;
++    }
++
++    UWorld* world = simmode->GetWorld();
++    ACameraDirector* camera_director = simmode->CameraDirector;
++    APIPCamera* external_camera = camera_director ? camera_director->getExternalCamera() : nullptr;
++    APlayerController* controller = world ? world->GetFirstPlayerController() : nullptr;
++    AActor* view_target = controller ? controller->GetViewTarget() : nullptr;
++    APawn* pawn = simmode->getVehicleSimApi() ? simmode->getVehicleSimApi()->getPawn() : nullptr;
++    FString contact_source;
++    const FBox pawn_contact_bounds = placementContactBoundsForPawn(pawn, &contact_source);
++    const float pawn_contact_ground_error = pawn_contact_bounds.IsValid ? pawn_contact_bounds.Min.Z - start_ground.z : 0.0f;
++
++    TArray<AActor*> actors;
++    if (world) {
++        UGameplayStatics::GetAllActorsOfClass(world, AActor::StaticClass(), actors);
++    }
++
++    int32 cone_contact_count = 0;
++    float cone_contact_max_abs_error = 0.0f;
++    float cone_contact_max_error = 0.0f;
++    FString cone_contact_first_error_actor;
++    for (AActor* actor : actors) {
++        if (!isConeActor(actor)) {
++            continue;
++        }
++        AStaticMeshActor* mesh_actor = Cast<AStaticMeshActor>(actor);
++        UStaticMeshComponent* component = coneVisualComponent(mesh_actor);
++        const FBox bounds = componentWorldBounds(component);
++        if (!bounds.IsValid) {
++            continue;
++        }
++        TArray<AActor*> ignored;
++        if (pawn) {
++            ignored.Add(pawn);
++        }
++        ignored.Add(actor);
++        const GroundProbeResult sample_ground = probeGroundZ(world, actor->GetActorLocation().X, actor->GetActorLocation().Y, ignored, start_ground.z);
++        const float error = bounds.Min.Z - sample_ground.z;
++        const float abs_error = FMath::Abs(error);
++        if (abs_error > cone_contact_max_abs_error) {
++            cone_contact_max_abs_error = abs_error;
++            cone_contact_max_error = error;
++        }
++        if (cone_contact_first_error_actor.IsEmpty() && abs_error > 1.0f) {
++            cone_contact_first_error_actor = actor->GetName();
++        }
++        ++cone_contact_count;
++    }
++
++    const FString debug_path_env = FPlatformMisc::GetEnvironmentVariable(TEXT("FSDS_RENDER_DEBUG_FILE"));
++    const FString debug_path = debug_path_env.IsEmpty()
++        ? TEXT("/artifacts/logs/fsds-simulator/render-state.json")
++        : debug_path_env;
++
++    FString json;
++    json += TEXT("{\n");
++    json += FString::Printf(TEXT("  \"reason\": %s,\n"), *jsonString(reason));
++    json += FString::Printf(TEXT("  \"command_line\": %s,\n"), *jsonString(FCommandLine::Get()));
++    json += FString::Printf(TEXT("  \"fsds_map\": %s,\n"), *jsonString(FPlatformMisc::GetEnvironmentVariable(TEXT("FSDS_MAP"))));
++    json += FString::Printf(TEXT("  \"ground_source\": %s,\n"), *jsonString(start_ground.source));
++    json += FString::Printf(TEXT("  \"ground_z_cm\": %.3f,\n"), start_ground.z);
++    json += FString::Printf(TEXT("  \"ground_fallback\": %s,\n"), start_ground.fallback ? TEXT("true") : TEXT("false"));
++    json += FString::Printf(TEXT("  \"ground_hit_actor\": %s,\n"), *jsonString(start_ground.actor_name));
++    json += FString::Printf(TEXT("  \"cone_count\": %d,\n"), cone_count);
++    if (camera_director) {
++        const ECameraDirectorMode mode = camera_director->getMode();
++        json += FString::Printf(TEXT("  \"camera_mode\": %s,\n"), *jsonString(modeName(mode)));
++        json += FString::Printf(TEXT("  \"camera_mode_id\": %d,\n"), static_cast<int32>(mode));
++    }
++    else {
++        json += TEXT("  \"camera_mode\": \"\",\n  \"camera_mode_id\": -1,\n");
++    }
++    json += FString::Printf(TEXT("  \"view_target\": %s,\n"), *jsonString(actorLabel(view_target)));
++    json += FString::Printf(TEXT("  \"external_camera\": %s,\n"), *jsonString(actorLabel(external_camera)));
++    json += FString::Printf(TEXT("  \"external_camera_attach_parent\": %s,\n"),
++        *jsonString(external_camera && external_camera->GetRootComponent()
++            ? componentLabel(external_camera->GetRootComponent()->GetAttachParent())
++            : TEXT("")));
++    json += FString::Printf(TEXT("  \"spring_arm\": %s,\n"),
++        *jsonString(camera_director && camera_director->SpringArm ? camera_director->SpringArm->GetName() : TEXT("")));
++    json += FString::Printf(TEXT("  \"spring_arm_attach_parent\": %s,\n"),
++        *jsonString(camera_director && camera_director->SpringArm
++            ? componentLabel(camera_director->SpringArm->GetAttachParent())
++            : TEXT("")));
++    json += FString::Printf(TEXT("  \"pawn\": %s,\n"), *jsonString(actorLabel(pawn)));
++    json += FString::Printf(TEXT("  \"pawn_contact_source\": %s,\n"), *jsonString(contact_source));
++    json += FString::Printf(TEXT("  \"pawn_contact_min_z\": %.3f,\n"), pawn_contact_bounds.IsValid ? pawn_contact_bounds.Min.Z : 0.0f);
++    json += FString::Printf(TEXT("  \"pawn_contact_ground_error_cm\": %.3f,\n"), pawn_contact_ground_error);
++    json += FString::Printf(TEXT("  \"cone_contact_count\": %d,\n"), cone_contact_count);
++    json += FString::Printf(TEXT("  \"cone_contact_max_abs_error_cm\": %.3f,\n"), cone_contact_max_abs_error);
++    json += FString::Printf(TEXT("  \"cone_contact_max_error_cm\": %.3f,\n"), cone_contact_max_error);
++    json += FString::Printf(TEXT("  \"cone_contact_first_error_actor\": %s,\n"), *jsonString(cone_contact_first_error_actor));
++
++    json += TEXT("  \"cone_samples\": [\n");
++    int32 written = 0;
++    for (AActor* actor : actors) {
++        if (written >= 8 || !isConeActor(actor)) {
++            continue;
++        }
++        AStaticMeshActor* mesh_actor = Cast<AStaticMeshActor>(actor);
++        UStaticMeshComponent* component = coneVisualComponent(mesh_actor);
++        const FBox bounds = componentWorldBounds(component);
++        if (written > 0) {
++            json += TEXT(",\n");
++        }
++        TArray<AActor*> ignored;
++        if (pawn) {
++            ignored.Add(pawn);
++        }
++        ignored.Add(actor);
++        const GroundProbeResult sample_ground = probeGroundZ(world, actor->GetActorLocation().X, actor->GetActorLocation().Y, ignored, start_ground.z);
++        json += FString::Printf(
++            TEXT("    {\"actor\": %s, \"component\": %s, \"mesh\": %s, \"actor_z\": %.3f, \"bounds_min_z\": %.3f, \"bounds_max_z\": %.3f, \"ground_trace_z\": %.3f, \"ground_source\": %s, \"ground_hit_actor\": %s, \"ground_delta_to_bounds_min_z\": %.3f}"),
++            *jsonString(actorLabel(actor)),
++            *jsonString(componentLabel(component)),
++            *jsonString(component && component->GetStaticMesh() ? component->GetStaticMesh()->GetPathName() : TEXT("")),
++            actor->GetActorLocation().Z,
++            bounds.IsValid ? bounds.Min.Z : 0.0f,
++            bounds.IsValid ? bounds.Max.Z : 0.0f,
++            sample_ground.z,
++            *jsonString(sample_ground.source),
++            *jsonString(sample_ground.actor_name),
++            bounds.IsValid ? bounds.Min.Z - sample_ground.z : 0.0f);
++        ++written;
++    }
++    json += TEXT("\n  ]\n");
++    json += TEXT("}\n");
++
++    FFileHelper::SaveStringToFile(json, *debug_path);
++    UAirBlueprintLib::LogMessageString("FSDS_RENDER_STATE: path=", TCHAR_TO_UTF8(*debug_path), LogDebugLevel::Informational);
++}
++
++} // namespace
+ 
+ WorldSimApi::WorldSimApi(ASimModeBase* simmode)
+     : simmode_(simmode)
+@@ -89,11 +649,268 @@
+     msr::airlib::CarApiBase::RefereeState result;
+     UAirBlueprintLib::RunCommandOnGameThread([this, &result]() {
+         AReferee* referee = (AReferee*) UGameplayStatics::GetActorOfClass(simmode_, simmode_->refereeBP_class_);
+-        result = referee ? referee->getState() : msr::airlib::CarApiBase::RefereeState();
++        if (!referee) {
++            result = msr::airlib::CarApiBase::RefereeState();
++            return;
++        }
++        const auto& map_transform = simmode_->getGlobalNedTransform();
++        APawn* pawn = simmode_->getVehicleSimApi()->getPawn();
++        referee->UpdateLapProgress(unrealToRep103MapMeters(map_transform, frontAxleMidpointForPawn(pawn)));
++        result = referee->getState();
++        int cone_index = 0;
++        for (auto& cone : result.cones) {
++            cone.starting_location = unrealToRep103MapMeters(
++                map_transform,
++                FVector(cone.starting_location.x, cone.starting_location.y, 0.0f));
++            const FString actor_name(
++                FString::Printf(TEXT("fsds_cone_%04d"), cone_index));
++AActor* actor = UAirBlueprintLib::FindActor<AActor>(
++                simmode_, actor_name);
++            if (!actor) {
++                TArray<AActor*> actors;
++                UGameplayStatics::GetAllActorsOfClass(simmode_, AActor::StaticClass(), actors);
++                for (AActor* candidate : actors) {
++                    if (candidate && candidate->ActorHasTag(FName(*actor_name))) {
++                        actor = candidate;
++                        break;
++                    }
++                }
++            }
++            if (actor) {
++                const auto pose = simmode_->getGlobalNedTransform().toGlobalEnu(
++                    FTransform(actor->GetActorRotation(), actor->GetActorLocation()));
++                cone.position_x = pose.position.x();
++                cone.position_y = pose.position.y();
++                cone.position_z = pose.position.z();
++                cone.orientation_x = pose.orientation.x();
++                cone.orientation_y = pose.orientation.y();
++                cone.orientation_z = pose.orientation.z();
++                cone.orientation_w = pose.orientation.w();
++            } else {
++                cone.position_x = cone.starting_location.x;
++                cone.position_y = cone.starting_location.y;
++                cone.position_z = 0.0f;
++                cone.orientation_x = 0.0f;
++                cone.orientation_y = 0.0f;
++                cone.orientation_z = 0.0f;
++                cone.orientation_w = 1.0f;
++            }
++            ++cone_index;
++        }
++        result.car_start_location = unrealToRep103MapMeters(
++            map_transform,
++            FVector(result.car_start_location.x, result.car_start_location.y, 0.0f));
+     }, true);
+     return result;
+ }
+ 
++void WorldSimApi::loadTrack(const std::vector<msr::airlib::CarApiBase::Cone>& cones,
++    const msr::airlib::CarApiBase::Point2D& start_pos,
++    float start_yaw,
++    const std::vector<msr::airlib::CarApiBase::Point2D>& start_finish_line,
++    const std::vector<msr::airlib::CarApiBase::Point2D>& centerline)
++{
++    UAirBlueprintLib::RunCommandOnGameThread([this, cones, start_pos, start_yaw, start_finish_line, centerline]() {
++        UWorld* world = simmode_->GetWorld();
++        if (!world) {
++            return;
++        }
++
++        TArray<AActor*> actors;
++        UGameplayStatics::GetAllActorsOfClass(world, AActor::StaticClass(), actors);
++        for (AActor* actor : actors) {
++            if (isConeActor(actor)) {
++                actor->SetActorEnableCollision(false);
++                actor->Destroy();
++            }
++        }
++
++        AReferee* referee = (AReferee*) UGameplayStatics::GetActorOfClass(simmode_, simmode_->refereeBP_class_);
++        if (referee) {
++            referee->ClearCones();
++            referee->LoadTrack(centerline, start_pos, start_yaw, start_finish_line);
++        }
++
++        APawn* pawn = simmode_->getVehicleSimApi()->getPawn();
++
++        const float fallback_ground_z = getEnvFloat(TEXT("FSDS_TRACK_GROUND_Z_CM"), 100.0f);
++
++        const float start_ground_z = 100.0f;
++
++        GroundProbeResult start_ground;
++        start_ground.z = start_ground_z;
++        start_ground.hit = true;
++        start_ground.fallback = false;
++        start_ground.source = TEXT("hardcoded_zero");
++        start_ground.actor_name = TEXT("none");
++
++        UAirBlueprintLib::LogMessageString(
++            "FSDS_LOAD_TRACK: ",
++            std::string("cones=") + std::to_string(cones.size())
++                + " start_ground_z_cm=0",
++            LogDebugLevel::Informational);
++
++        UStaticMesh* blue_mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/RaceCourse/Model/Environment/trafficones_scaled/trafficone_mini_blue.trafficone_mini_blue"));
++        UStaticMesh* yellow_mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/RaceCourse/Model/Environment/trafficones_scaled/trafficone_mini_yellow.trafficone_mini_yellow"));
++        UStaticMesh* small_orange_mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/RaceCourse/Model/Environment/trafficones_scaled/trafficone_mini_orange.trafficone_mini_orange"));
++        UStaticMesh* big_orange_mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/RaceCourse/Model/Environment/trafficones_scaled/trafficone_big_orange.trafficone_big_orange"));
++        const auto& map_transform = simmode_->getGlobalNedTransform();
++
++        int cone_idx = 0;
++        auto spawn_cone = [world, &cone_idx](UStaticMesh* mesh, const FVector& ground_location) -> AStaticMeshActor* {
++            if (!mesh) {
++                return nullptr;
++            }
++            const FVector location(
++                ground_location.X,
++                ground_location.Y,
++                ground_location.Z);
++            AStaticMeshActor* actor = world->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), location, FRotator::ZeroRotator);
++            if (actor) {
++                UStaticMeshComponent* comp = actor->GetStaticMeshComponent();
++                actor->Tags.Add(TEXT("Cone"));
++                const FString name_tag(FString::Printf(TEXT("fsds_cone_%04d"), cone_idx++));
++                actor->Tags.Add(FName(*name_tag));
++                comp->SetMobility(EComponentMobility::Movable);
++                comp->SetStaticMesh(mesh);
++                comp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
++                comp->SetNotifyRigidBodyCollision(true);
++                comp->SetMassOverrideInKg(NAME_None, 5.0f, true);
++                actor->UpdateComponentTransforms();
++                alignActorToBoundsMinZ(actor, componentWorldBounds(comp), ground_location.Z);
++                comp->SetSimulatePhysics(true);
++                comp->SetEnableGravity(true);
++                comp->SetPhysicsLinearVelocity(FVector::ZeroVector);
++                comp->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
++            }
++            return actor;
++        };
++
++        for (const auto& cone : cones) {
++            const FVector track_location = rep103MapMetersToUnreal(map_transform, cone.starting_location.x, cone.starting_location.y);
++            const FVector ground_location(track_location.X, track_location.Y, start_ground_z);
++            AStaticMeshActor* spawned = nullptr;
++            switch (cone.color) {
++            case msr::airlib::CarApiBase::ConeColor::Blue:
++                spawned = spawn_cone(blue_mesh, ground_location);
++                if (referee && spawned) {
++                    referee->AppendBlueCone(FTransform(FRotator::ZeroRotator, spawned->GetActorLocation()));
++                    referee->RegisterConeActor(spawned, cone_idx - 1);
++                }
++                break;
++            case msr::airlib::CarApiBase::ConeColor::Yellow:
++                spawned = spawn_cone(yellow_mesh, ground_location);
++                if (referee && spawned) {
++                    referee->AppendYellowCone(FTransform(FRotator::ZeroRotator, spawned->GetActorLocation()));
++                    referee->RegisterConeActor(spawned, cone_idx - 1);
++                }
++                break;
++            case msr::airlib::CarApiBase::ConeColor::OrangeSmall:
++                spawned = spawn_cone(small_orange_mesh, ground_location);
++                if (referee && spawned) {
++                    referee->AppendSmallOrangeCone(FTransform(FRotator::ZeroRotator, spawned->GetActorLocation()));
++                    referee->RegisterConeActor(spawned, cone_idx - 1);
++                }
++                break;
++            default:
++                break;
++            }
++        }
++
++        for (const auto& point : start_finish_line) {
++            const FVector track_location = rep103MapMetersToUnreal(map_transform, point.x, point.y);
++            const FVector ground_location(track_location.X, track_location.Y, start_ground_z);
++            AStaticMeshActor* spawned = spawn_cone(big_orange_mesh, ground_location);
++            if (referee && spawned) {
++                referee->AppendBigOrangeCone(FTransform(FRotator::ZeroRotator, spawned->GetActorLocation()));
++                referee->RegisterConeActor(spawned, cone_idx - 1);
++            }
++        }
++
++        if (pawn) {
++            const FVector start_loc = rep103MapMetersToUnreal(map_transform, start_pos.x, start_pos.y);
++            const FRotator start_rot = rep103YawToUnrealYaw(start_yaw);
++            const FVector dest_loc(start_loc.X, start_loc.Y, start_ground_z);
++
++            // Phase 0: freeze and reset PhysX vehicle state
++            AWheeledVehicle* vehicle = Cast<AWheeledVehicle>(pawn);
++            UWheeledVehicleMovementComponent* movement = vehicle ? vehicle->GetVehicleMovement() : nullptr;
++            TArray<UPrimitiveComponent*> phys_comps;
++            pawn->GetComponents<UPrimitiveComponent>(phys_comps);
++            for (auto* comp : phys_comps) {
++                if (comp->IsSimulatingPhysics()) {
++                    comp->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
++                    comp->SetPhysicsLinearVelocity(FVector::ZeroVector);
++                    comp->SetSimulatePhysics(false);
++                }
++            }
++            if (movement) {
++                movement->ResetMoveState();
++                movement->SetActive(false);
++                movement->SetActive(true, true);
++                auto pv = movement->PVehicle;
++                if (pv) { pv->mWheelsDynData.setToRestState(); }
++                auto pvd = movement->PVehicleDrive;
++                if (pvd) { pvd->mDriveDynData.setToRestState(); }
++            }
++
++            // Phase 1: teleport
++            pawn->SetActorLocationAndRotation(dest_loc, start_rot,
++                false, nullptr, ETeleportType::TeleportPhysics);
++            pawn->UpdateComponentTransforms();
++
++            // Phase 2: re-enable physics
++            for (auto* comp : phys_comps) {
++                comp->SetSimulatePhysics(true);
++            }
++
++            if (referee) {
++                referee->LoadStartPos(pawn->GetActorLocation());
++            }
++        }
++
++        if (APlayerController* pc = world->GetFirstPlayerController()) {
++            const bool has_spring_arm = pawn->FindComponentByClass<USpringArmComponent>() != nullptr;
++            if (!has_spring_arm) {
++                USpringArmComponent* spring_arm = NewObject<USpringArmComponent>(pawn, USpringArmComponent::StaticClass(), TEXT("FollowSpringArm"));
++                spring_arm->RegisterComponent();
++                spring_arm->AttachToComponent(pawn->GetRootComponent(), FAttachmentTransformRules::KeepRelativeTransform);
++                spring_arm->SetRelativeLocation(FVector(-400.0f, 0.0f, 200.0f));
++                spring_arm->TargetArmLength = 600.0f;
++                spring_arm->bDoCollisionTest = false;
++                spring_arm->bInheritPitch = true;
++                spring_arm->bInheritYaw = true;
++                spring_arm->bInheritRoll = false;
++
++                UCameraComponent* follow_camera = NewObject<UCameraComponent>(spring_arm, UCameraComponent::StaticClass(), TEXT("FollowCamera"));
++                follow_camera->RegisterComponent();
++                follow_camera->AttachToComponent(spring_arm, FAttachmentTransformRules::KeepRelativeTransform);
++                follow_camera->SetRelativeLocation(FVector::ZeroVector);
++            }
++            pc->SetViewTarget(pawn);
++        }
++
++        if (world) {
++            ASimModeBase* simmode_for_debug = simmode_;
++            const GroundProbeResult delayed_start_ground = start_ground;
++            const int32 delayed_cone_count = static_cast<int32>(cones.size() + start_finish_line.size());
++            world->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(simmode_for_debug, [simmode_for_debug, delayed_start_ground, delayed_cone_count]() {
++                writeRenderDebugState(
++                    simmode_for_debug,
++                    TEXT("post_load_next_tick"),
++                    delayed_cone_count,
++                    delayed_start_ground);
++            }));
++        }
++
++        writeRenderDebugState(
++            simmode_,
++            TEXT("loadTrack"),
++            static_cast<int32>(cones.size() + start_finish_line.size()),
++            start_ground);
++    }, true);
++}
++
+ bool WorldSimApi::setObjectPose(const std::string& object_name, const WorldSimApi::Pose& pose, bool teleport)
+ {
+     bool result;
+diff -ruN fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/WorldSimApi.h fsds/UE4Project/Plugins/AirSim/Source/WorldSimApi.h
+--- fsds-lfs-assets/UE4Project/Plugins/AirSim/Source/WorldSimApi.h
++++ fsds/UE4Project/Plugins/AirSim/Source/WorldSimApi.h
+@@ -37,6 +37,11 @@
+     virtual std::vector<std::string> listSceneObjects(const std::string& name_regex) const override;
+     virtual Pose getObjectPose(const std::string& object_name) const override;
+     virtual bool setObjectPose(const std::string& object_name, const Pose& pose, bool teleport) override;
++    virtual void loadTrack(const std::vector<msr::airlib::CarApiBase::Cone>& cones,
++        const msr::airlib::CarApiBase::Point2D& start_pos,
++        float start_yaw,
++        const std::vector<msr::airlib::CarApiBase::Point2D>& start_finish_line,
++        const std::vector<msr::airlib::CarApiBase::Point2D>& centerline) override;
+     virtual msr::airlib::CarApiBase::RefereeState getRefereeState() const override;
+ 
+     //----------- Plotting APIs ----------/

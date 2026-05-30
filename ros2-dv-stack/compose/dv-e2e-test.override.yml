@@ -1,0 +1,20 @@
+services:
+  dv-e2e-test:
+    build:
+      context: .
+      dockerfile: docker/test.Dockerfile
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:-kilted}
+    image: dv-stack/e2e-test:local
+    network_mode: host
+    environment:
+      ROS_DISTRO: ${ROS_DISTRO:-kilted}
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
+      RMW_IMPLEMENTATION: rmw_zenoh_cpp
+      ROS_SECURITY_ENABLE: "true"
+      ROS_SECURITY_STRATEGY: "Enforce"
+      ROS_SECURITY_KEYSTORE: "/sros2/keystore"
+      ROS_SECURITY_ENCLAVE_OVERRIDE: "/dv_e2e_probe"
+      DV_E2E_EXPECTED_LAPS: ${DV_E2E_LAPS:-1}
+    volumes:
+      - ./sros2/keystore:/sros2/keystore:ro

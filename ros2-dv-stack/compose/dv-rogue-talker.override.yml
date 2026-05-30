@@ -1,0 +1,26 @@
+# SROS2 access-control verification: injects an unauthorized ROS 2 node.
+# Apply with:
+#   docker compose -f docker-compose.yml \
+#                  -f compose/dv-e2e-lap.override.yml \
+#                  -f compose/dv-e2e-test.override.yml \
+#                  -f compose/dv-rogue-talker.override.yml
+
+services:
+  rogue-talker:
+    build:
+      context: .
+      dockerfile: docker/rogue-talker.Dockerfile
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:-kilted}
+    image: dv-stack/rogue-talker:local
+    network_mode: host
+    environment:
+      ROS_DISTRO: ${ROS_DISTRO:-kilted}
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
+      RMW_IMPLEMENTATION: rmw_zenoh_cpp
+      PYTHONUNBUFFERED: "1"
+      # NOTE: No ROS_SECURITY_* variables are set.
+      # NOTE: No keystore volume is mounted.
+    depends_on:
+      zenoh-remote-api:
+        condition: service_healthy

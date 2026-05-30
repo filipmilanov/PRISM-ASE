@@ -142,9 +142,11 @@ DvPathFollowerNode::DvPathFollowerNode(const rclcpp::NodeOptions & options)
       "Limited-laps mode enabled (max_laps=" << max_laps_ << "): will safe-stop after lap threshold");
   }
 
-  // --- Publisher ---
+  // --- Publishers ---
   control_pub_ = this->create_publisher<fs_msgs::msg::ControlCommand>(
     "/fsds/control_command", rclcpp::QoS(1).reliable());
+  controller_probe_pub_ = this->create_publisher<fs_msgs::msg::ControllerProbe>(
+    "/fsds/testing_only/controller_probe", rclcpp::QoS(1).reliable());
 
   // --- Control timer ---
   recreate_control_timer();
@@ -227,7 +229,7 @@ void DvPathFollowerNode::control_timer_callback()
 {
   // --- One-lap completed latch (test-only) ---
   if (max_laps_reached_.load()) {
-    publish_safe_stop();
+    publish_safe_stop(2);  // SAFE_STOP_MAX_LAPS
     return;
   }
 
@@ -239,6 +241,7 @@ void DvPathFollowerNode::control_timer_callback()
   bool odom_ok = is_odom_valid();
   bool track_ok = is_track_valid();
   if (!odom_ok || !track_ok) {
+    uint8_t mode = !odom_ok ? 1 : 3;  // SAFE_STOP_ODOM_TIMEOUT : SAFE_STOP_NO_TRAJECTORY
     if (odom_received_ && !odom_ok && !track_ok) {
       if (!odom_timeout_warned_) {
         RCLCPP_ERROR_STREAM_THROTTLE(this->get_logger(), *this->get_clock(), 5000,
@@ -260,7 +263,7 @@ void DvPathFollowerNode::control_timer_callback()
         << " odom_received=" << odom_received_
         << " elapsed=" << (this->now() - node_start_time_).seconds() << "s");
     }
-    publish_safe_stop();
+    publish_safe_stop(mode);
     return;
   }
 
@@ -269,7 +272,7 @@ void DvPathFollowerNode::control_timer_callback()
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
     if (!last_odom_) {
-      publish_safe_stop();
+      publish_safe_stop(1);  // SAFE_STOP_ODOM_TIMEOUT
       return;
     }
     vehicle_x = last_odom_->pose.pose.position.x;
@@ -292,7 +295,7 @@ void DvPathFollowerNode::control_timer_callback()
   // Nan guard: protect against corrupted odometry
   if (!std::isfinite(current_speed) || !std::isfinite(vehicle_x) ||
       !std::isfinite(vehicle_y) || !std::isfinite(vehicle_yaw)) {
-    publish_safe_stop();
+    publish_safe_stop(1);  // SAFE_STOP_ODOM_TIMEOUT (corrupted odometry)
     return;
   }
 
@@ -327,6 +330,29 @@ void DvPathFollowerNode::control_timer_callback()
   cmd_msg.brake = ctrl.brake;
 
   control_pub_->publish(cmd_msg);
+
+  // --- Publish controller debug telemetry ---
+  {
+    fs_msgs::msg::ControllerProbe probe_msg;
+    probe_msg.header.stamp = this->now();
+    probe_msg.header.frame_id = "fsds/FSCar";
+    probe_msg.cross_track_error = pure_pursuit_.getLastCrossTrackError();
+    probe_msg.heading_error = pure_pursuit_.getLastHeadingError();
+    probe_msg.speed_error = longitudinal_.getLastSpeedError();
+    probe_msg.lookahead_distance = pure_pursuit_.getLastLookaheadDistance();
+    probe_msg.path_curvature = pure_pursuit_.getLastPathCurvature();
+    probe_msg.arc_length_position = pure_pursuit_.getLastArcLengthPosition();
+    probe_msg.current_speed_mps = current_speed;
+    probe_msg.target_speed_mps = target_speed_mps_;
+    probe_msg.steering_cmd = steering_cmd;
+    probe_msg.steering_raw_rad = pure_pursuit_.getLastRawSteering();
+    probe_msg.throttle_cmd = ctrl.throttle;
+    probe_msg.brake_cmd = ctrl.brake;
+    probe_msg.integrator = longitudinal_.getIntegratorState();
+    probe_msg.longitudinal_saturated = longitudinal_.getLastSaturated();
+    probe_msg.controller_mode = 0;  // NORMAL
+    controller_probe_pub_->publish(probe_msg);
+  }
 }
 
 rcl_interfaces::msg::SetParametersResult
@@ -510,7 +536,7 @@ bool DvPathFollowerNode::is_track_valid() const
   return has_valid_trajectory_;
 }
 
-void DvPathFollowerNode::publish_safe_stop()
+void DvPathFollowerNode::publish_safe_stop(uint8_t controller_mode)
 {
   longitudinal_.reset();
   last_steering_ = 0.0;
@@ -523,6 +549,29 @@ void DvPathFollowerNode::publish_safe_stop()
   cmd_msg.brake = 1.0;
 
   control_pub_->publish(cmd_msg);
+
+  // --- Publish controller debug telemetry (safe-stop state) ---
+  {
+    fs_msgs::msg::ControllerProbe probe_msg;
+    probe_msg.header.stamp = this->now();
+    probe_msg.header.frame_id = "fsds/FSCar";
+    probe_msg.cross_track_error = pure_pursuit_.getLastCrossTrackError();
+    probe_msg.heading_error = pure_pursuit_.getLastHeadingError();
+    probe_msg.speed_error = longitudinal_.getLastSpeedError();
+    probe_msg.lookahead_distance = pure_pursuit_.getLastLookaheadDistance();
+    probe_msg.path_curvature = pure_pursuit_.getLastPathCurvature();
+    probe_msg.arc_length_position = pure_pursuit_.getLastArcLengthPosition();
+    probe_msg.current_speed_mps = 0.0;
+    probe_msg.target_speed_mps = target_speed_mps_;
+    probe_msg.steering_cmd = 0.0;
+    probe_msg.steering_raw_rad = 0.0;
+    probe_msg.throttle_cmd = 0.0;
+    probe_msg.brake_cmd = 1.0;
+    probe_msg.integrator = 0.0;
+    probe_msg.longitudinal_saturated = false;
+    probe_msg.controller_mode = controller_mode;
+    controller_probe_pub_->publish(probe_msg);
+  }
 }
 
 void DvPathFollowerNode::recreate_control_timer()

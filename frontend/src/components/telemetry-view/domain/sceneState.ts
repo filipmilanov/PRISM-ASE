@@ -1,9 +1,5 @@
-import type { SceneEvent } from './sceneEvents'
-import type { CarDatum, ConeDatum, ConnectionState, Point2D } from '../../../zenoh/types'
-
-export type TopicName = 'cones' | 'centerline' | 'carstate'
-
-export type TopicFreshness = Record<TopicName, number | null>
+import type { SceneEvent, ParamState } from './sceneEvents'
+import type { CarDatum, ConnectionState, ControllerProbeDatum, WheelStatesDatum } from '../../../zenoh/types'
 
 export type SceneSnapshot = {
   connection: {
@@ -11,12 +7,13 @@ export type SceneSnapshot = {
     message: string
     updatedAtMs: number | null
   }
-  cones: ConeDatum[]
-  centerline: Point2D[]
   car: CarDatum | null
-  topicFreshness: TopicFreshness
-  coneHash: string | null
-  centerlineHash: string | null
+  controlCommand: { throttle: number; steering: number; brake: number } | null
+  extraInfo: { dooCounter: number; laps: number } | null
+  controllerProbe: ControllerProbeDatum | null
+  wheelStates: WheelStatesDatum | null
+  simTimeSec: number | null
+  parameters: Map<string, ParamState>
 }
 
 export class SceneState {
@@ -26,19 +23,16 @@ export class SceneState {
       message: 'Waiting for browser startup',
       updatedAtMs: null,
     },
-    cones: [],
-    centerline: [],
     car: null,
-    topicFreshness: {
-      cones: null,
-      centerline: null,
-      carstate: null,
-    },
-    coneHash: null,
-    centerlineHash: null,
+    controlCommand: null,
+    extraInfo: null,
+    controllerProbe: null,
+    wheelStates: null,
+    simTimeSec: null,
+    parameters: new Map(),
   }
 
-  apply(event: SceneEvent, nowMs = Date.now()): { snapshot: SceneSnapshot; changed: boolean } {
+  apply(event: SceneEvent): { snapshot: SceneSnapshot; changed: boolean } {
     switch (event.type) {
       case 'status':
         this.snapshot = {
@@ -50,32 +44,6 @@ export class SceneState {
           },
         }
         return { snapshot: this.getSnapshot(), changed: true }
-      case 'cones': {
-        const coneHash = hashCones(event.cones)
-        if (coneHash === this.snapshot.coneHash) {
-          return { snapshot: this.getSnapshot(), changed: false }
-        }
-        this.snapshot = {
-          ...this.snapshot,
-          cones: event.cones,
-          coneHash,
-          topicFreshness: { ...this.snapshot.topicFreshness, cones: nowMs },
-        }
-        return { snapshot: this.getSnapshot(), changed: true }
-      }
-      case 'centerline': {
-        const centerlineHash = hashPath(event.path)
-        if (centerlineHash === this.snapshot.centerlineHash) {
-          return { snapshot: this.getSnapshot(), changed: false }
-        }
-        this.snapshot = {
-          ...this.snapshot,
-          centerline: event.path,
-          centerlineHash,
-          topicFreshness: { ...this.snapshot.topicFreshness, centerline: nowMs },
-        }
-        return { snapshot: this.getSnapshot(), changed: true }
-      }
       case 'car':
         if (
           this.snapshot.car?.stampNs !== null &&
@@ -87,9 +55,53 @@ export class SceneState {
         this.snapshot = {
           ...this.snapshot,
           car: event.car,
-          topicFreshness: { ...this.snapshot.topicFreshness, carstate: nowMs },
         }
         return { snapshot: this.getSnapshot(), changed: true }
+      case 'controlCommand':
+        this.snapshot = {
+          ...this.snapshot,
+          controlCommand: {
+            throttle: event.throttle,
+            steering: event.steering,
+            brake: event.brake,
+          },
+        }
+        return { snapshot: this.getSnapshot(), changed: true }
+      case 'extraInfo':
+        this.snapshot = {
+          ...this.snapshot,
+          extraInfo: {
+            dooCounter: event.dooCounter,
+            laps: event.laps,
+          },
+        }
+        return { snapshot: this.getSnapshot(), changed: true }
+      case 'controllerProbe':
+        this.snapshot = {
+          ...this.snapshot,
+          controllerProbe: event.probe,
+        }
+        return { snapshot: this.getSnapshot(), changed: true }
+      case 'wheelStates':
+        this.snapshot = {
+          ...this.snapshot,
+          wheelStates: event.wheelStates,
+        }
+        return { snapshot: this.getSnapshot(), changed: true }
+      case 'simClock':
+        this.snapshot = {
+          ...this.snapshot,
+          simTimeSec: event.simTimeSec,
+        }
+        return { snapshot: this.getSnapshot(), changed: true }
+      case 'parameters': {
+        const next = new Map(this.snapshot.parameters)
+        for (const p of event.params) {
+          next.set(p.name, p)
+        }
+        this.snapshot = { ...this.snapshot, parameters: next }
+        return { snapshot: this.getSnapshot(), changed: true }
+      }
     }
   }
 
@@ -97,30 +109,19 @@ export class SceneState {
     return {
       ...this.snapshot,
       connection: { ...this.snapshot.connection },
-      cones: [...this.snapshot.cones],
-      centerline: [...this.snapshot.centerline],
-      topicFreshness: { ...this.snapshot.topicFreshness },
+      controlCommand: this.snapshot.controlCommand
+        ? { ...this.snapshot.controlCommand }
+        : null,
+      extraInfo: this.snapshot.extraInfo
+        ? { ...this.snapshot.extraInfo }
+        : null,
+      controllerProbe: this.snapshot.controllerProbe
+        ? { ...this.snapshot.controllerProbe }
+        : null,
+      wheelStates: this.snapshot.wheelStates
+        ? { ...this.snapshot.wheelStates }
+        : null,
+      parameters: new Map(this.snapshot.parameters),
     }
   }
-}
-
-export function hashCones(cones: ConeDatum[]): string {
-  return cones
-    .map((cone) =>
-      [
-        stableNumber(cone.x),
-        stableNumber(cone.y),
-        cone.color,
-        cone.confidence === undefined ? '' : stableNumber(cone.confidence),
-      ].join(','),
-    )
-    .join('|')
-}
-
-export function hashPath(path: Point2D[]): string {
-  return path.map((point) => `${stableNumber(point.x)},${stableNumber(point.y)}`).join('|')
-}
-
-function stableNumber(value: number): string {
-  return value.toFixed(4)
 }

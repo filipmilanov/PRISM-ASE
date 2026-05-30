@@ -10,6 +10,7 @@ find_package(rosidl_default_generators REQUIRED)
 set(msg_files
   msg/Cone.msg
   msg/ControlCommand.msg
+  msg/ControllerProbe.msg
   msg/ExtraInfo.msg
   msg/FinishedSignal.msg
   msg/GoSignal.msg

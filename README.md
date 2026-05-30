@@ -208,14 +208,10 @@ PRISM uses a three-tier architecture:
 1. Read [WORKFLOW_GUIDE.md](ci-testing/WORKFLOW_GUIDE.md) for complete workflow guide
 2. Create feature branch following naming convention: `type/scope/description`
 3. Make changes and commit with Conventional Commits format
-4. Push branch and create merge request with appropriate template
+4. Push branch and create Merge Request with appropriate MR template (Default or Release)
 5. Request review from adjacent role team member
-6. After approval, squash merge to master (keep branch for traceability)
-7. Push branch and create Merge Request
-8. Use appropriate MR template (Default or Release)
-9. Request review from adjacent role team member
-10. Address feedback and obtain approval
-11. Merge with appropriate strategy (squash or merge commit)
+6. Address feedback and obtain approval
+7. Merge with appropriate strategy (squash or merge commit)
 
 ## License
 

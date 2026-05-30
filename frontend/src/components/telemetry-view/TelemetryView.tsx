@@ -1,103 +1,120 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
-import PauseIcon from '@mui/icons-material/Pause'
-import PlayArrowIcon from '@mui/icons-material/PlayArrow'
+import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord'
+import StopIcon from '@mui/icons-material/Stop'
 
 import { ConnectionStatusBadge, type ConnectionStatusType } from '../shared/ConnectionStatusBadge'
 import { LayoutHelp } from './LayoutHelp'
-import { TelemetryCards } from './TelemetryCards'
-import { TopicFreshness } from './TopicFreshness'
-import { UrlConfig } from './UrlConfig'
 import type { SceneEvent, VisualizationSink } from './domain/sceneEvents'
 import { SceneState, type SceneSnapshot } from './domain/sceneState'
-import { RerunPanel } from './rerun/RerunPanel'
+import { RerunPanel, type RerunPanelHandle } from './rerun/RerunPanel'
 import type { RerunSinkStatus } from './rerun/RerunSink'
+import { nextSegmentName } from './rerun/segmentNaming'
 import { loadBrowserContract } from '../../zenoh/browserContract'
 import { LiveStream } from '../../zenoh/liveStream'
 import { rerunEpochMsFromLocation, zenohUrlFromLocation } from '../../zenoh/zenohUrl'
+import { useRecordingGuard } from '../../context/RecordingGuardContext'
 import '../../styles.css'
 
-export default function TelemetryView() {
+export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
+  const { t } = useTranslation()
+  const { isRecordingRef, stopRecordingRef } = useRecordingGuard()
   const zenohUrl = useMemo(() => zenohUrlFromLocation(window.location), [])
   const rerunEpochMs = useMemo(() => rerunEpochMsFromLocation(window.location), [])
   const sceneStateRef = useRef(new SceneState())
-  const sinkRef = useRef<VisualizationSink | null>(null)
-  const pauseBufferRef = useRef<SceneEvent[]>([])
-  const streamPausedRef = useRef(false)
-  const resumingRef = useRef(false)
+  const rerunPanelRef = useRef<RerunPanelHandle>(null)
+  const recordingSinkRef = useRef<VisualizationSink | null>(null)
+  const streamRef = useRef<LiveStream | null>(null)
+  const isVisibleRef = useRef(isVisible)
+  isVisibleRef.current = isVisible
+  const latestSnapshotRef = useRef<SceneSnapshot>(new SceneState().getSnapshot())
+  const frameScheduledRef = useRef(false)
   const [snapshot, setSnapshot] = useState<SceneSnapshot>(new SceneState().getSnapshot())
   const [rerunStatus, setRerunStatus] = useState<RerunSinkStatus>({
     state: 'ready',
-    message: 'Starting Rerun viewer',
+    message: t('telemetryView.startingRerunViewer'),
   })
-  const [streamPaused, setStreamPaused] = useState(false)
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [isRecording, setIsRecording] = useState(false)
   const [rerunEpochId, setRerunEpochId] = useState(0)
   const [rerunEpochStartedAtMs, setRerunEpochStartedAtMs] = useState<number | null>(null)
   const [transitionFrame, setTransitionFrame] = useState<string | null>(null)
-  const rerunEpochRemainingMs =
-    rerunEpochMs !== null && rerunEpochStartedAtMs !== null
-      ? Math.max(0, rerunEpochMs - (nowMs - rerunEpochStartedAtMs))
-      : null
+
+  const scheduleUpdate = useCallback((nextSnapshot: SceneSnapshot) => {
+    latestSnapshotRef.current = nextSnapshot
+    if (!frameScheduledRef.current) {
+      frameScheduledRef.current = true
+      requestAnimationFrame(() => {
+        frameScheduledRef.current = false
+        setSnapshot(latestSnapshotRef.current)
+      })
+    }
+  }, [])
 
   const handleSceneEvent = useCallback((event: SceneEvent) => {
-    const { snapshot: nextSnapshot, changed } = sceneStateRef.current.apply(event)
-    if (changed) {
-      setSnapshot(nextSnapshot)
-    }
-    if (streamPausedRef.current || resumingRef.current) {
-      pauseBufferRef.current.push(event)
+    if (!isVisibleRef.current) {
       return
     }
-    void sinkRef.current?.handleEvent(event)
-  }, [])
+    const { snapshot: nextSnapshot, changed } = sceneStateRef.current.apply(event)
+    if (changed) {
+      scheduleUpdate(nextSnapshot)
+    }
+    // Only forward to recording sink when a recording is active
+    void recordingSinkRef.current?.handleEvent(event)
+  }, [scheduleUpdate])
 
   const handleRerunStatus = useCallback((status: RerunSinkStatus) => {
     setRerunStatus(status)
   }, [])
 
-  const handleSinkReady = useCallback((sink: VisualizationSink | null) => {
-    sinkRef.current = sink
-    if (sink !== null) {
-      setRerunEpochStartedAtMs(Date.now())
-      replaySnapshotToSink(sink, sceneStateRef.current.getSnapshot())
-      setTransitionFrame(null)
+  const handleSinkReady = useCallback((_sink: VisualizationSink | null) => {
+    setRerunEpochStartedAtMs(Date.now())
+    setTransitionFrame(null)
+  }, [])
+
+  const stopRecording = useCallback(() => {
+    if (!isRecordingRef.current) {
+      return
+    }
+    recordingSinkRef.current?.dispose?.()
+    recordingSinkRef.current = null
+    isRecordingRef.current = false
+    setIsRecording(false)
+  }, [])
+
+  useEffect(() => {
+    stopRecordingRef.current = stopRecording
+  }, [stopRecording, stopRecordingRef])
+
+  const startRecording = useCallback(async () => {
+    if (isRecordingRef.current) {
+      return
+    }
+    const panel = rerunPanelRef.current
+    if (panel === null) {
+      return // viewer not ready yet
+    }
+    const segmentName = nextSegmentName()
+    try {
+      const recordingSink = await panel.createRecordingSink(segmentName)
+      replaySnapshotToSink(recordingSink, sceneStateRef.current.getSnapshot())
+      recordingSinkRef.current = recordingSink
+      isRecordingRef.current = true
+      setIsRecording(true)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      console.error('Failed to start recording:', message)
     }
   }, [])
 
   const rotateRerunEpoch = useCallback(() => {
+    stopRecording()
     setRerunEpochStartedAtMs(null)
     setRerunEpochId((epochId) => epochId + 1)
-  }, [])
-
-  const pauseStream = useCallback(() => {
-    streamPausedRef.current = true
-    setStreamPaused(true)
-  }, [])
-
-  const resumeStream = useCallback(() => {
-    if (!streamPausedRef.current || resumingRef.current) {
-      return
-    }
-    resumingRef.current = true
-    void flushPausedEvents({
-      getSink: () => sinkRef.current,
-      onComplete: () => {
-        resumingRef.current = false
-        streamPausedRef.current = false
-        setStreamPaused(false)
-      },
-      pausedEventsRef: pauseBufferRef,
-    })
-  }, [])
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
+  }, [stopRecording])
 
   useEffect(() => {
     if (rerunEpochMs === null || rerunEpochStartedAtMs === null) {
@@ -128,6 +145,7 @@ export default function TelemetryView() {
           },
         })
         await stream.start()
+        streamRef.current = stream
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         handleSceneEvent({ type: 'status', state: 'error', message, receivedAtMs: Date.now() })
@@ -138,14 +156,26 @@ export default function TelemetryView() {
     return () => {
       cancelled = true
       void stream?.stop()
+      recordingSinkRef.current?.dispose?.()
+      recordingSinkRef.current = null
+      streamRef.current = null
     }
   }, [handleSceneEvent, zenohUrl])
+
+  useEffect(() => {
+    if (isVisible) {
+      streamRef.current?.resume()
+    } else {
+      streamRef.current?.pause()
+    }
+  }, [isVisible])
 
   return (
     <Box sx={{ height: 'calc(100vh - 64px)', p: 3 }}>
       <Box sx={{ display: 'flex', height: '100%', gap: 2 }}>
         <Box sx={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'auto' }}>
           <RerunPanel
+            ref={rerunPanelRef}
             rotationToken={rerunEpochId}
             onSinkReady={handleSinkReady}
             onStatus={handleRerunStatus}
@@ -169,34 +199,36 @@ export default function TelemetryView() {
         >
           <Paper sx={{ p: 2 }}>
             <Typography variant="h6" sx={{ mb: 2 }}>
-              Stream Control
+              {t('telemetryView.recordingControl')}
             </Typography>
             <Button
               fullWidth
               variant="contained"
-              onClick={streamPaused ? resumeStream : pauseStream}
-              startIcon={streamPaused ? <PlayArrowIcon /> : <PauseIcon />}
-              color={streamPaused ? 'success' : 'warning'}
+              onClick={isRecording ? stopRecording : startRecording}
+              startIcon={isRecording ? <StopIcon /> : <FiberManualRecordIcon />}
+              color={isRecording ? 'error' : 'primary'}
             >
-              {streamPaused ? 'Resume Data Stream' : 'Pause Data Stream'}
+              {isRecording
+                ? t('telemetryView.stopRecording')
+                : t('telemetryView.startRecording')}
             </Button>
             <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-              {streamPaused
-                ? 'Data stream is paused. Click to resume receiving telemetry data.'
-                : 'Currently receiving live telemetry data. Click to pause.'}
+              {isRecording
+                ? t('telemetryView.recordingDescription')
+                : t('telemetryView.notRecordingDescription')}
             </Typography>
           </Paper>
           <Paper sx={{ p: 2 }}>
             <Typography variant="h6" sx={{ mb: 2 }}>
-              Connection Status
+              {t('telemetryView.connectionStatus')}
             </Typography>
             <ConnectionStatusBadge
-              label="Zenoh"
+              label={t('telemetryView.zenoh')}
               status={snapshot.connection.state as ConnectionStatusType}
               message={snapshot.connection.message}
             />
             <ConnectionStatusBadge
-              label="Rerun"
+              label={t('telemetryView.rerun')}
               status={rerunStatus.state === 'ready' ? 'ready' : 'error'}
               message={rerunStatus.message}
             />
@@ -205,21 +237,13 @@ export default function TelemetryView() {
             <Box
               sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}
             >
-              <Typography variant="h6">Layout</Typography>
+              <Typography variant="h6">{t('telemetryView.layout')}</Typography>
               <LayoutHelp variant="icon" />
             </Box>
             <Typography variant="body2" color="text.secondary">
-              Customize visualization panels
+              {t('telemetryView.customizeLayout')}
             </Typography>
           </Paper>
-          <TelemetryCards snapshot={snapshot} />
-          <TopicFreshness snapshot={snapshot} nowMs={nowMs} />
-          <UrlConfig
-            rerunEpochId={rerunEpochId + 1}
-            rerunEpochMs={rerunEpochMs}
-            rerunEpochRemainingMs={rerunEpochRemainingMs}
-            zenohUrl={zenohUrl}
-          />
         </Box>
       </Box>
     </Box>
@@ -227,14 +251,45 @@ export default function TelemetryView() {
 }
 
 function replaySnapshotToSink(sink: VisualizationSink, snapshot: SceneSnapshot): void {
-  if (snapshot.cones.length > 0) {
-    sink.handleEvent({ type: 'cones', cones: snapshot.cones, stampNs: null })
-  }
-  if (snapshot.centerline.length > 0) {
-    sink.handleEvent({ type: 'centerline', path: snapshot.centerline, stampNs: null })
-  }
+  const fallbackStampNs = BigInt(Date.now()) * 1_000_000n
   if (snapshot.car !== null) {
     sink.handleEvent({ type: 'car', car: snapshot.car })
+  }
+  if (snapshot.controlCommand !== null) {
+    sink.handleEvent({
+      type: 'controlCommand',
+      throttle: snapshot.controlCommand.throttle,
+      steering: snapshot.controlCommand.steering,
+      brake: snapshot.controlCommand.brake,
+      stampNs: fallbackStampNs,
+    })
+  }
+  if (snapshot.extraInfo !== null) {
+    sink.handleEvent({
+      type: 'extraInfo',
+      dooCounter: snapshot.extraInfo.dooCounter,
+      laps: snapshot.extraInfo.laps,
+      stampNs: fallbackStampNs,
+    })
+  }
+  if (snapshot.controllerProbe !== null) {
+    sink.handleEvent({
+      type: 'controllerProbe',
+      probe: { ...snapshot.controllerProbe, stampNs: fallbackStampNs },
+    })
+  }
+  if (snapshot.wheelStates !== null) {
+    sink.handleEvent({
+      type: 'wheelStates',
+      wheelStates: { ...snapshot.wheelStates, stampNs: fallbackStampNs },
+    })
+  }
+  if (snapshot.simTimeSec !== null) {
+    sink.handleEvent({
+      type: 'simClock',
+      simTimeSec: snapshot.simTimeSec,
+      stampNs: fallbackStampNs,
+    })
   }
   sink.handleEvent({
     type: 'status',
@@ -242,30 +297,4 @@ function replaySnapshotToSink(sink: VisualizationSink, snapshot: SceneSnapshot):
     message: snapshot.connection.message,
     receivedAtMs: snapshot.connection.updatedAtMs ?? Date.now(),
   })
-}
-
-async function flushPausedEvents({
-  getSink,
-  onComplete,
-  pausedEventsRef,
-}: {
-  getSink: () => VisualizationSink | null
-  onComplete: () => void
-  pausedEventsRef: { current: SceneEvent[] }
-}): Promise<void> {
-  try {
-    const sink = getSink()
-    if (sink === null) {
-      return
-    }
-    while (pausedEventsRef.current.length > 0) {
-      const buffered = pausedEventsRef.current
-      pausedEventsRef.current = []
-      for (const event of buffered) {
-        await sink.handleEvent(event)
-      }
-    }
-  } finally {
-    onComplete()
-  }
 }

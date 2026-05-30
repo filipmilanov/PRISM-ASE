@@ -8,6 +8,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <fs_msgs/msg/control_command.hpp>
+#include <fs_msgs/msg/controller_probe.hpp>
 #include <fs_msgs/msg/extra_info.hpp>
 #include <fs_msgs/msg/track.hpp>
 
@@ -35,7 +36,7 @@ private:
 
   bool is_odom_valid() const;
   bool is_track_valid() const;
-  void publish_safe_stop();
+  void publish_safe_stop(uint8_t controller_mode);
   void recreate_control_timer();
 
   OnSetParametersCallbackHandle::SharedPtr param_callback_handle_;
@@ -44,6 +45,7 @@ private:
   rclcpp::Subscription<fs_msgs::msg::Track>::SharedPtr track_sub_;
   rclcpp::Subscription<fs_msgs::msg::ExtraInfo>::SharedPtr extra_info_sub_;
   rclcpp::Publisher<fs_msgs::msg::ControlCommand>::SharedPtr control_pub_;
+  rclcpp::Publisher<fs_msgs::msg::ControllerProbe>::SharedPtr controller_probe_pub_;
   rclcpp::TimerBase::SharedPtr control_timer_;
 
   mutable std::mutex state_mutex_;

@@ -5,7 +5,14 @@
     "subtitle": "PRISM is a web-based configuration and visualization system for the TU Wien Racing driverless car, designed to let trackside operators view, edit, validate, and deploy autonomous-driving configuration data from a tablet or laptop browser."
   },
   "testbed": {
-    "overline": "[MS1] FR-08 PRISM Integration Testbed"
+    "overline": "PRISM — Connection & Simulation Control"
+  },
+  "parameterTuning": {
+    "overline": "PRISM — Parameter Tuning",
+    "heading": "Parameter Tuning",
+    "subtitle": "View and edit tunable parameters for {{categories}}.",
+    "noteLabel": "Note:",
+    "noteText": "Parameters are applied live via ROS 2 parameter services. Changes take effect immediately. Client-side validation mirrors server-side constraints where possible."
   },
   "loader": {
     "ariaLabel": "Loading"
@@ -17,5 +24,130 @@
       "info": "Info",
       "success": "Success"
     }
+  },
+  "connectionStatus": {
+    "connected": "Connected",
+    "live": "Live",
+    "ready": "Ready",
+    "connecting": "Connecting",
+    "error": "Error",
+    "errorReason": "Error: {{reason}}",
+    "disconnected": "Disconnected"
+  },
+  "parameterPanel": {
+    "tunableParameters": "Tunable Parameters",
+    "loadedCount": "{{loaded}}/{{total}} loaded",
+    "refreshAll": "Refresh all parameters",
+    "disconnected": "Zenoh disconnected — parameter control unavailable.",
+    "columnParameter": "Parameter",
+    "columnValue": "Value",
+    "columnType": "Type",
+    "columnUpdated": "Updated",
+    "clickToEdit": "Click to edit",
+    "default": "default",
+    "secondsAgo": "{{age}}s ago",
+    "minutesAgo": "{{age}}m ago",
+    "hoursAgo": "{{age}}h ago",
+    "nullAge": "—",
+    "updatedSuccess": "{{name}} updated",
+    "fetchFailed": "Failed to fetch parameters: {{message}}",
+    "refreshFailed": "Failed to fetch parameters: {{message}}"
+  },
+  "simControl": {
+    "simulationControl": "Simulation Control",
+    "simulationPaused": "Simulation is paused",
+    "simulationRunning": "Simulation is running",
+    "resume": "Resume",
+    "pause": "Pause",
+    "confirmReset": "Confirm Reset",
+    "cancel": "Cancel",
+    "reset": "Reset",
+    "loadRandomTrack": "Load Random Track",
+    "lengthM": "Length (m)",
+    "widthM": "Width (m)",
+    "seed": "Seed",
+    "serviceCallFailed": "Service call failed",
+    "noteLabel": "Note:",
+    "noteText": "Simulation starts paused. Use the controls above to resume, pause, or reset. Authentication is handled by SROS2 at the transport layer (keystore + enclaves + access lists)."
+  },
+  "telemetryView": {
+    "recordingControl": "Recording Control",
+    "startRecording": "Record",
+    "stopRecording": "Stop",
+    "recordingDescription": "Recording telemetry data to a new segment. Click Stop to finalize.",
+    "notRecordingDescription": "Browse and replay recorded segments using the Rerun Sources panel. Click Record to capture a new segment.",
+    "connectionStatus": "Connection Status",
+    "zenoh": "Zenoh",
+    "rerun": "Rerun",
+    "layout": "Layout",
+    "customizeLayout": "Customize visualization panels",
+    "startingRerunViewer": "Starting Rerun viewer",
+    "recordingActiveTitle": "Recording in progress",
+    "recordingActiveMessage": "Navigating away will stop the current recording. Recorded data up to this point will be preserved.",
+    "stayOnPage": "Stay on this page",
+    "stopRecordingAndLeave": "Stop Recording & Leave"
+  },
+  "connection": {
+    "heading": "Connection & Simulation Control",
+    "subtitle": "Zenoh router connection and simulation control.",
+    "connectionStatus": "Connection Status",
+    "routerUrl": "Router URL",
+    "noteLabel": "Note:",
+    "noteText": "Simulation starts paused. Use the controls above to resume, pause, or reset. Authentication is handled by SROS2 at the transport layer (keystore + enclaves + access lists)."
+  },
+  "errorBoundary": {
+    "heading": "Something went wrong",
+    "fallbackMessage": "An unexpected error occurred",
+    "reloadPage": "Reload Page",
+    "tryAgain": "Try Again"
+  },
+  "sidebar": {
+    "connection": "Connection & Simulation Control",
+    "parameterTuning": "Parameter Tuning",
+    "telemetry": "Telemetry Recording",
+    "rosTopics": "ROS Topics",
+    "poweredBy": "Powered by"
+  },
+  "rosTopics": {
+    "overline": "PRISM — ROS Topics",
+    "heading": "ROS Topics",
+    "subtitle": "Subscribe to individual ROS topics and view their real-time decoded values.",
+    "availableTopics": "Available Topics",
+    "selectedCount": "{{count}} selected",
+    "noSelection": "Select topics from the list to view their live values.",
+    "updatedAgo": "{{age}}s ago",
+    "waitingForData": "Waiting for data...",
+    "noSchema": "Schema not available for this topic",
+    "live": "Receiving samples",
+    "connectToSubscribe": "Zenoh not connected — connect to subscribe.",
+    "subscriberError": "Subscription error: {{message}}",
+    "deserializationError": "Deserialization error: {{message}}",
+    "fsdsTopicsOnly": "Only /fsds/* topics are shown here."
+  },
+  "layoutHelp": {
+    "layoutHelp": "Layout Help",
+    "layoutManagementGuide": "Layout Management Guide",
+    "guideDescription": "Customize your visualization layout by saving and loading different panel arrangements.",
+    "openLayoutMenu": "Open Layout Menu",
+    "openLayoutMenuDesc": "Click the <1>Rerun logo</1> in the top-left corner of the visualization panel.",
+    "openLayoutMenuTip": "The menu icon is located at the very top-left of the Rerun viewer",
+    "saveCurrentLayout": "Save Current Layout",
+    "saveDescLead": "To save your current panel arrangement:",
+    "saveStep1": "Arrange panels as you prefer (drag borders to resize, use panel controls to split/merge)",
+    "saveStep2": "Click <1>Rerun logo → \"Save blueprint...\"</1>",
+    "saveStep3": "The .rbl file will be saved to your browser's download location",
+    "saveTipLabel": "Tip:",
+    "saveTipText": "Name your layout descriptively (e.g., \"dashboard_view.rbl\")",
+    "loadLayout": "Load a Layout",
+    "loadDescLead": "To load a saved layout:",
+    "loadStep1": "Click <1>Rerun logo → \"Open file...\"</1>",
+    "loadStep2": "Navigate to your browser's download location to select the .rbl file",
+    "loadStep3": "Select the .rbl file you want to load",
+    "loadStep4": "The layout will be applied immediately!",
+    "loadTipLabel": "Available layouts:",
+    "loadTipText": "layout.rbl (default), and any custom layouts you or your team saved",
+    "previous": "Previous",
+    "next": "Next",
+    "close": "Close"
   }
 }

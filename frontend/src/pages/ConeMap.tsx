@@ -80,6 +80,9 @@ export default function ConeMap() {
   const [showCones, setShowCones] = useState(true)
   const [showTrack, setShowTrack] = useState(true)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [skipDeleteDialog, setSkipDeleteDialog] = useState(
+    () => sessionStorage.getItem('skipDeleteDialog') === 'true',
+  )
   const [resetAnchorEl, setResetAnchorEl] = useState<HTMLElement | null>(null)
   const [resetOptions, setResetOptions] = useState({ cones: false, track: false, camera: false })
   const editOpen = Boolean(editAnchorEl)
@@ -117,12 +120,25 @@ export default function ConeMap() {
     setResetAnchorEl(null)
   }
 
+  const handleDeleteRequest = () => {
+    if (skipDeleteDialog && present.selectedId) {
+      dispatch({ type: 'removeCone', id: present.selectedId })
+      return
+    }
+    setDeleteOpen(true)
+  }
+
+  const handleSkipDeleteChange = (checked: boolean) => {
+    setSkipDeleteDialog(checked)
+    sessionStorage.setItem('skipDeleteDialog', String(checked))
+  }
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
         <Box>
           <Typography variant="h4" sx={{ color: 'text.primary', fontWeight: 600 }}>
-            Track Map Editor
+            Track Editor
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             Touch: One finger pan, two fingers rotate. Double-tap empty ground to add a cone.
@@ -286,7 +302,7 @@ export default function ConeMap() {
               <Button
                 color="error"
                 variant="outlined"
-                onClick={() => setDeleteOpen(true)}
+                onClick={handleDeleteRequest}
                 disabled={!present.selectedId}
                 fullWidth
               >
@@ -300,6 +316,15 @@ export default function ConeMap() {
                 <DialogContentText>
                   This will permanently remove the selected cone from the map.
                 </DialogContentText>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={skipDeleteDialog}
+                      onChange={(e) => handleSkipDeleteChange(e.target.checked)}
+                    />
+                  }
+                  label="Do not ask me again"
+                />
               </DialogContent>
               <DialogActions>
                 <Button onClick={() => setDeleteOpen(false)}>Cancel</Button>

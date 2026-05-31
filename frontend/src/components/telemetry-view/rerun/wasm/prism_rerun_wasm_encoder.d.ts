@@ -1,6 +1,3 @@
-/* tslint:disable */
-/* eslint-disable */
-
 export class RerunWasmEncoder {
     free(): void;
     [Symbol.dispose](): void;

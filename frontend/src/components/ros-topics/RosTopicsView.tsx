@@ -77,7 +77,9 @@ export default function RosTopicsView() {
   const teardownAll = useCallback(() => {
     const subs = subscribersRef.current
     for (const [, subscriber] of subs) {
-      void subscriber.undeclare()
+      if (subscriber) {
+        void subscriber.undeclare()
+      }
     }
     subs.clear()
   }, [])
@@ -143,11 +145,8 @@ export default function RosTopicsView() {
 
       const schemaKey = rosTypeToSchemaKey(meta.rosType)
       if (!(schemaKey in SCHEMAS)) {
-        setTopicErrors((prev) => {
-          const next = new Map(prev)
-          next.set(rosPath, t('rosTopics.noSchema'))
-          return next
-        })
+        pendingErrorsRef.current.set(rosPath, t('rosTopics.noSchema'))
+        scheduleFlush()
         continue
       }
 
@@ -155,11 +154,8 @@ export default function RosTopicsView() {
       try {
         reader = getReader(schemaKey)
       } catch {
-        setTopicErrors((prev) => {
-          const next = new Map(prev)
-          next.set(rosPath, t('rosTopics.noSchema'))
-          return next
-        })
+        pendingErrorsRef.current.set(rosPath, t('rosTopics.noSchema'))
+        scheduleFlush()
         continue
       }
 
@@ -214,7 +210,7 @@ export default function RosTopicsView() {
       }
       subscribersRef.current.delete(rosPath)
     }
-  }, [session, contract, selectedTopics, hasSession, teardownAll, t])
+  }, [session, contract, selectedTopics, hasSession, teardownAll, t, scheduleFlush])
 
   // Cleanup on unmount.
   useEffect(() => {

@@ -16,6 +16,7 @@ export interface RecordingGuard {
 
 const RecordingGuardContext = createContext<RecordingGuard | null>(null)
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useRecordingGuard(): RecordingGuard {
   const ctx = useContext(RecordingGuardContext)
   if (!ctx) {

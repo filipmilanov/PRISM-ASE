@@ -30,7 +30,6 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
   const recordingSinkRef = useRef<VisualizationSink | null>(null)
   const streamRef = useRef<LiveStream | null>(null)
   const isVisibleRef = useRef(isVisible)
-  isVisibleRef.current = isVisible
   const latestSnapshotRef = useRef<SceneSnapshot>(new SceneState().getSnapshot())
   const frameScheduledRef = useRef(false)
   const [snapshot, setSnapshot] = useState<SceneSnapshot>(new SceneState().getSnapshot())
@@ -70,7 +69,7 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
     setRerunStatus(status)
   }, [])
 
-  const handleSinkReady = useCallback((_sink: VisualizationSink | null) => {
+  const handleSinkReady = useCallback(() => {
     setRerunEpochStartedAtMs(Date.now())
     setTransitionFrame(null)
   }, [])
@@ -83,7 +82,11 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
     recordingSinkRef.current = null
     isRecordingRef.current = false
     setIsRecording(false)
-  }, [])
+  }, [isRecordingRef])
+
+  useEffect(() => {
+    isVisibleRef.current = isVisible
+  }, [isVisible])
 
   useEffect(() => {
     stopRecordingRef.current = stopRecording
@@ -108,7 +111,7 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
       const message = error instanceof Error ? error.message : String(error)
       console.error('Failed to start recording:', message)
     }
-  }, [])
+  }, [isRecordingRef])
 
   const rotateRerunEpoch = useCallback(() => {
     stopRecording()

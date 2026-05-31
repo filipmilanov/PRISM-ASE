@@ -36,6 +36,7 @@ export interface ParameterStateContextValue {
 
 const ParameterStateContext = createContext<ParameterStateContextValue | null>(null)
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useParameterState(): ParameterStateContextValue {
   const ctx = useContext(ParameterStateContext)
   if (!ctx) {

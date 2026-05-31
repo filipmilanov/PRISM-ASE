@@ -17,6 +17,7 @@ export interface SimControlState {
 
 const SimControlStateContext = createContext<SimControlState | null>(null)
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useSimControlState(): SimControlState {
   const ctx = useContext(SimControlStateContext)
   if (!ctx) {

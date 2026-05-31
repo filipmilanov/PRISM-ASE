@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Box from '@mui/material/Box'
 import Chip from '@mui/material/Chip'
@@ -18,14 +18,30 @@ type TopicValueCardProps = {
   error: string | null
 }
 
+/**
+ * Returns the current time, backed by `setInterval` so that time reads
+ * never happen during render.  The first returned value is 0 (treated as
+ * "not yet initialised") until the first interval fires.
+ */
+function useNow(): number {
+  const [now, setNow] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 5000)
+    return () => clearInterval(id)
+  }, [])
+  return now
+}
+
 export function TopicValueCard({ rosPath, rosType, sample, error }: TopicValueCardProps) {
   const { t } = useTranslation()
+  const now = useNow()
 
-  const ageLabel = useMemo(() => {
-    if (!sample) return null
-    const ageSec = Math.round((Date.now() - sample.receivedAtMs) / 100) / 10
-    return t('rosTopics.updatedAgo', { age: ageSec })
-  }, [sample, t])
+  const ageLabel =
+    sample !== null && now !== 0
+      ? t('rosTopics.updatedAgo', {
+          age: Math.round((now - sample.receivedAtMs) / 100) / 10,
+        })
+      : null
 
   return (
     <Paper sx={{ p: 2, minWidth: 0 }}>

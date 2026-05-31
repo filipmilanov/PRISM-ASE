@@ -41,10 +41,7 @@ export function ZenohBrowserConnectionPrototype() {
             <Typography variant="h6" sx={{ color: 'text.primary' }}>
               {t('connection.connectionStatus')}
             </Typography>
-            <ConnectionStatusBadge
-              status={status}
-              message={error}
-            />
+            <ConnectionStatusBadge status={status} message={error} />
           </Box>
           <Box
             sx={{

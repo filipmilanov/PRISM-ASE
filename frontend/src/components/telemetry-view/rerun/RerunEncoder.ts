@@ -129,10 +129,30 @@ export class WasmBrowserRerunEncoder implements BrowserRerunEncoder {
   encodeCarTelemetry(car: CarDatum, timelineNs?: number): EncodedRerunChunk[] {
     const lateralAccel = car.velocity.linear.x * car.velocity.angular.z
     const commands: WasmCommand[] = [
-      { type: 'scalar', entity_path: EntityPath.speed, value: car.velocity.linear.x, timeline_ns: timelineNs },
-      { type: 'scalar', entity_path: EntityPath.yaw, value: yawFromQuat(car.pose.orientation), timeline_ns: timelineNs },
-      { type: 'scalar', entity_path: EntityPath.yawRate, value: car.velocity.angular.z, timeline_ns: timelineNs },
-      { type: 'scalar', entity_path: EntityPath.lateralAcceleration, value: lateralAccel, timeline_ns: timelineNs },
+      {
+        type: 'scalar',
+        entity_path: EntityPath.speed,
+        value: car.velocity.linear.x,
+        timeline_ns: timelineNs,
+      },
+      {
+        type: 'scalar',
+        entity_path: EntityPath.yaw,
+        value: yawFromQuat(car.pose.orientation),
+        timeline_ns: timelineNs,
+      },
+      {
+        type: 'scalar',
+        entity_path: EntityPath.yawRate,
+        value: car.velocity.angular.z,
+        timeline_ns: timelineNs,
+      },
+      {
+        type: 'scalar',
+        entity_path: EntityPath.lateralAcceleration,
+        value: lateralAccel,
+        timeline_ns: timelineNs,
+      },
     ]
     return this.commandsToChunks(commands)
   }
@@ -143,45 +163,160 @@ export class WasmBrowserRerunEncoder implements BrowserRerunEncoder {
         const timelineNs = stampNsAsNumber(event.car.stampNs)
         const lateralAccel = event.car.velocity.linear.x * event.car.velocity.angular.z
         return [
-          { type: 'scalar', entity_path: EntityPath.speed, value: event.car.velocity.linear.x, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.yaw, value: yawFromQuat(event.car.pose.orientation), timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.yawRate, value: event.car.velocity.angular.z, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.lateralAcceleration, value: lateralAccel, timeline_ns: timelineNs },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.speed,
+            value: event.car.velocity.linear.x,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.yaw,
+            value: yawFromQuat(event.car.pose.orientation),
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.yawRate,
+            value: event.car.velocity.angular.z,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.lateralAcceleration,
+            value: lateralAccel,
+            timeline_ns: timelineNs,
+          },
         ]
       }
       case 'controlCommand': {
         const timelineNs = stampNsAsNumber(event.stampNs)
         return [
-          { type: 'scalar', entity_path: EntityPath.throttle, value: event.throttle, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.steering, value: event.steering, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.brake, value: event.brake, timeline_ns: timelineNs },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.throttle,
+            value: event.throttle,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.steering,
+            value: event.steering,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.brake,
+            value: event.brake,
+            timeline_ns: timelineNs,
+          },
         ]
       }
       case 'extraInfo': {
         const timelineNs = stampNsAsNumber(event.stampNs)
         return [
-          { type: 'scalar', entity_path: EntityPath.dooCounter, value: event.dooCounter, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.laps, value: event.laps, timeline_ns: timelineNs },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.dooCounter,
+            value: event.dooCounter,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.laps,
+            value: event.laps,
+            timeline_ns: timelineNs,
+          },
         ]
       }
       case 'controllerProbe': {
         const d = event.probe
         const timelineNs = stampNsAsNumber(d.stampNs)
         const commands: WasmCommand[] = [
-          { type: 'scalar', entity_path: EntityPath.crossTrackError, value: d.crossTrackError, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.headingError, value: d.headingError, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.speedError, value: d.speedError, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.lookaheadDistance, value: d.lookaheadDistance, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.pathCurvature, value: d.pathCurvature, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.arcLengthPosition, value: d.arcLengthPosition, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.currentSpeed, value: d.currentSpeedMps, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.targetSpeed, value: d.targetSpeedMps, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.steeringCmd, value: d.steeringCmd, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.steeringRawRad, value: d.steeringRawRad, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.throttleCmd, value: d.throttleCmd, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.brakeCmd, value: d.brakeCmd, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.integrator, value: d.integrator, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.longitudinalSaturated, value: d.longitudinalSaturated ? 1 : 0, timeline_ns: timelineNs },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.crossTrackError,
+            value: d.crossTrackError,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.headingError,
+            value: d.headingError,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.speedError,
+            value: d.speedError,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.lookaheadDistance,
+            value: d.lookaheadDistance,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.pathCurvature,
+            value: d.pathCurvature,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.arcLengthPosition,
+            value: d.arcLengthPosition,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.currentSpeed,
+            value: d.currentSpeedMps,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.targetSpeed,
+            value: d.targetSpeedMps,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.steeringCmd,
+            value: d.steeringCmd,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.steeringRawRad,
+            value: d.steeringRawRad,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.throttleCmd,
+            value: d.throttleCmd,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.brakeCmd,
+            value: d.brakeCmd,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.integrator,
+            value: d.integrator,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.longitudinalSaturated,
+            value: d.longitudinalSaturated ? 1 : 0,
+            timeline_ns: timelineNs,
+          },
         ]
         // Emit TextLog when controller mode changes (state timeline)
         if (d.controllerMode !== this.lastControllerMode) {
@@ -200,18 +335,53 @@ export class WasmBrowserRerunEncoder implements BrowserRerunEncoder {
         const w = event.wheelStates
         const timelineNs = stampNsAsNumber(w.stampNs)
         return [
-          { type: 'scalar', entity_path: EntityPath.wheelFlRpm, value: w.flRpm, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.wheelFrRpm, value: w.frRpm, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.wheelRlRpm, value: w.rlRpm, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.wheelRrRpm, value: w.rrRpm, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.wheelFlSteering, value: w.flSteeringAngle, timeline_ns: timelineNs },
-          { type: 'scalar', entity_path: EntityPath.wheelFrSteering, value: w.frSteeringAngle, timeline_ns: timelineNs },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.wheelFlRpm,
+            value: w.flRpm,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.wheelFrRpm,
+            value: w.frRpm,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.wheelRlRpm,
+            value: w.rlRpm,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.wheelRrRpm,
+            value: w.rrRpm,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.wheelFlSteering,
+            value: w.flSteeringAngle,
+            timeline_ns: timelineNs,
+          },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.wheelFrSteering,
+            value: w.frSteeringAngle,
+            timeline_ns: timelineNs,
+          },
         ]
       }
       case 'simClock': {
         const timelineNs = stampNsAsNumber(event.stampNs)
         return [
-          { type: 'scalar', entity_path: EntityPath.simTime, value: event.simTimeSec, timeline_ns: timelineNs },
+          {
+            type: 'scalar',
+            entity_path: EntityPath.simTime,
+            value: event.simTimeSec,
+            timeline_ns: timelineNs,
+          },
         ]
       }
       case 'status':

@@ -176,7 +176,10 @@ export default function RosTopicsView() {
             } catch (err) {
               const message = err instanceof Error ? err.message : String(err)
               pendingSamplesRef.current.delete(rosPath)
-              pendingErrorsRef.current.set(rosPath, t('rosTopics.deserializationError', { message }))
+              pendingErrorsRef.current.set(
+                rosPath,
+                t('rosTopics.deserializationError', { message }),
+              )
               scheduleFlush()
             }
           },

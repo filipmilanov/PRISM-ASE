@@ -50,7 +50,5 @@ export function SimControlStateProvider({ children }: { children: ReactNode }) {
     [enableRandomTrack, randLength, randWidth, randSeed],
   )
 
-  return (
-    <SimControlStateContext.Provider value={value}>{children}</SimControlStateContext.Provider>
-  )
+  return <SimControlStateContext.Provider value={value}>{children}</SimControlStateContext.Provider>
 }

@@ -1,7 +1,13 @@
 import { Box, Chip, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 
-export type ConnectionStatusType = 'connected' | 'connecting' | 'disconnected' | 'error' | 'live' | 'ready'
+export type ConnectionStatusType =
+  | 'connected'
+  | 'connecting'
+  | 'disconnected'
+  | 'error'
+  | 'live'
+  | 'ready'
 
 interface ConnectionStatusBadgeProps {
   label?: string
@@ -17,11 +23,7 @@ function deriveErrorReason(message: string): string {
   return words.join(' ') || ''
 }
 
-export function ConnectionStatusBadge({
-  label,
-  status,
-  message,
-}: ConnectionStatusBadgeProps) {
+export function ConnectionStatusBadge({ label, status, message }: ConnectionStatusBadgeProps) {
   const { t } = useTranslation()
 
   const getStatusColor = (): 'default' | 'success' | 'error' | 'warning' => {
@@ -60,7 +62,14 @@ export function ConnectionStatusBadge({
 
   return (
     <Box sx={{ mb: label ? 1.5 : 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: message && status !== 'error' ? 0.25 : 0 }}>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          mb: message && status !== 'error' ? 0.25 : 0,
+        }}
+      >
         {label && (
           <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
             {label}

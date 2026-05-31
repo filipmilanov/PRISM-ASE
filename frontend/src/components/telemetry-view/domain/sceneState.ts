@@ -1,5 +1,10 @@
 import type { SceneEvent, ParamState } from './sceneEvents'
-import type { CarDatum, ConnectionState, ControllerProbeDatum, WheelStatesDatum } from '../../../zenoh/types'
+import type {
+  CarDatum,
+  ConnectionState,
+  ControllerProbeDatum,
+  WheelStatesDatum,
+} from '../../../zenoh/types'
 
 export type SceneSnapshot = {
   connection: {
@@ -109,18 +114,10 @@ export class SceneState {
     return {
       ...this.snapshot,
       connection: { ...this.snapshot.connection },
-      controlCommand: this.snapshot.controlCommand
-        ? { ...this.snapshot.controlCommand }
-        : null,
-      extraInfo: this.snapshot.extraInfo
-        ? { ...this.snapshot.extraInfo }
-        : null,
-      controllerProbe: this.snapshot.controllerProbe
-        ? { ...this.snapshot.controllerProbe }
-        : null,
-      wheelStates: this.snapshot.wheelStates
-        ? { ...this.snapshot.wheelStates }
-        : null,
+      controlCommand: this.snapshot.controlCommand ? { ...this.snapshot.controlCommand } : null,
+      extraInfo: this.snapshot.extraInfo ? { ...this.snapshot.extraInfo } : null,
+      controllerProbe: this.snapshot.controllerProbe ? { ...this.snapshot.controllerProbe } : null,
+      wheelStates: this.snapshot.wheelStates ? { ...this.snapshot.wheelStates } : null,
       parameters: new Map(this.snapshot.parameters),
     }
   }

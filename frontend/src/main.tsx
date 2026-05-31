@@ -112,7 +112,12 @@ export function Shell() {
                 >
                   <HubIcon />
                 </ListItemIcon>
-                {drawerHovered && <ListItemText primary={t('sidebar.connection')} slotProps={{ primary: { noWrap: true } }} />}
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.connection')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
               </ListItemButton>
             </Tooltip>
             <Tooltip title={!drawerHovered ? t('sidebar.parameterTuning') : ''} placement="right">
@@ -128,7 +133,12 @@ export function Shell() {
                 >
                   <TuneIcon />
                 </ListItemIcon>
-                {drawerHovered && <ListItemText primary={t('sidebar.parameterTuning')} slotProps={{ primary: { noWrap: true } }} />}
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.parameterTuning')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
               </ListItemButton>
             </Tooltip>
             <Tooltip title={!drawerHovered ? t('sidebar.rosTopics') : ''} placement="right">
@@ -144,7 +154,12 @@ export function Shell() {
                 >
                   <ListAltIcon />
                 </ListItemIcon>
-                {drawerHovered && <ListItemText primary={t('sidebar.rosTopics')} slotProps={{ primary: { noWrap: true } }} />}
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.rosTopics')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
               </ListItemButton>
             </Tooltip>
             <Tooltip title={!drawerHovered ? t('sidebar.telemetry') : ''} placement="right">
@@ -160,7 +175,12 @@ export function Shell() {
                 >
                   <TimelineIcon />
                 </ListItemIcon>
-                {drawerHovered && <ListItemText primary={t('sidebar.telemetry')} slotProps={{ primary: { noWrap: true } }} />}
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.telemetry')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
               </ListItemButton>
             </Tooltip>
           </List>
@@ -187,9 +207,7 @@ export function Shell() {
             <TelemetryView isVisible={location.pathname === '/telemetry'} />
           </ErrorBoundary>
         </Box>
-        <Box
-          sx={{ display: location.pathname === '/topics' ? 'block' : 'none', height: '100%' }}
-        >
+        <Box sx={{ display: location.pathname === '/topics' ? 'block' : 'none', height: '100%' }}>
           <ErrorBoundary>
             <RosTopicsView />
           </ErrorBoundary>

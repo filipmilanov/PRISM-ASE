@@ -1,5 +1,4 @@
-const RECORDINGS_DIR: string =
-  import.meta.env.VITE_PRISM_RECORDINGS_DIR || 'rerun-recordings'
+const RECORDINGS_DIR: string = import.meta.env.VITE_PRISM_RECORDINGS_DIR || 'rerun-recordings'
 
 async function getRecordingsDir(): Promise<FileSystemDirectoryHandle> {
   const root = await navigator.storage.getDirectory()

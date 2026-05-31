@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-  useRef,
-} from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import { useZenohSession } from './useZenohSession'
 import {
@@ -155,11 +147,7 @@ export function ParameterStateProvider({ children }: { children: React.ReactNode
   // ------------------------------------------------------------------
 
   const commitEdit = useCallback(
-    async (
-      name: string,
-      spec: ParamSpec,
-      value: number | boolean,
-    ): Promise<string | null> => {
+    async (name: string, spec: ParamSpec, value: number | boolean): Promise<string | null> => {
       if (!session || !keyExprs) return 'Not connected'
 
       try {

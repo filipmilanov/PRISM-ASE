@@ -62,26 +62,26 @@ Data flows from the Zenoh router (WebSocket at `ws://localhost:10000`) through t
 
 ## Pages / Routes
 
-| Route | Component | Description |
-|---|---|---|
-| `/home` | `HomePage` | Dashboard / landing page |
-| `/zenoh` | `ZenohBrowserConnectionPrototype` | Connection management and sim control |
-| `/parameters` | `ParameterTuningPage` | View and edit autonomous driving parameters |
-| `/topics` | `RosTopicsView` | Live ROS topic browser |
-| `/telemetry` | `TelemetryView` | 3D telemetry visualization via Rerun |
+| Route         | Component                         | Description                                 |
+| ------------- | --------------------------------- | ------------------------------------------- |
+| `/home`       | `HomePage`                        | Dashboard / landing page                    |
+| `/zenoh`      | `ZenohBrowserConnectionPrototype` | Connection management and sim control       |
+| `/parameters` | `ParameterTuningPage`             | View and edit autonomous driving parameters |
+| `/topics`     | `RosTopicsView`                   | Live ROS topic browser                      |
+| `/telemetry`  | `TelemetryView`                   | 3D telemetry visualization via Rerun        |
 
 The sidebar provides navigation between all five pages. `/telemetry` and `/topics` preserve component state across tab switches via conditional rendering.
 
 ## Key Dependencies
 
-| Package | Purpose |
-|---|---|
-| `@eclipse-zenoh/zenoh-ts` | Zenoh WebSocket client |
-| `@rerun-io/web-viewer` | 3D telemetry visualization |
+| Package                                                | Purpose                           |
+| ------------------------------------------------------ | --------------------------------- |
+| `@eclipse-zenoh/zenoh-ts`                              | Zenoh WebSocket client            |
+| `@rerun-io/web-viewer`                                 | 3D telemetry visualization        |
 | `@foxglove/rosmsg` / `@foxglove/rosmsg2-serialization` | ROS 2 CDR message deserialization |
-| `@mui/material` + `@mui/icons-material` | UI component library |
-| `react-router-dom` | Client-side routing |
-| `i18next` / `react-i18next` | Internationalization |
+| `@mui/material` + `@mui/icons-material`                | UI component library              |
+| `react-router-dom`                                     | Client-side routing               |
+| `i18next` / `react-i18next`                            | Internationalization              |
 
 ## Internationalization
 
@@ -175,6 +175,7 @@ To test with the full PRISM stack (simulator + ROS2 DV stack + frontend):
    ```
 
    For visual (X11) output, use:
+
    ```bash
    ./run-prism-demo.sh --visual-output
    ```
@@ -199,5 +200,3 @@ To test with the full PRISM stack (simulator + ROS2 DV stack + frontend):
 
    `VITE_ZENOH_ROUTER_URL` defaults to `ws://localhost:10000`, so you can skip setting
    it when running locally with default settings.
-
-

@@ -144,7 +144,10 @@ export function ParameterPanel() {
             {t('parameterPanel.tunableParameters')}
           </Typography>
           <Chip
-            label={t('parameterPanel.loadedCount', { loaded: loadedCount, total: PARAMETER_CATALOG.length })}
+            label={t('parameterPanel.loadedCount', {
+              loaded: loadedCount,
+              total: PARAMETER_CATALOG.length,
+            })}
             size="small"
             sx={{
               bgcolor:
@@ -363,7 +366,9 @@ export function ParameterPanel() {
                               fontFamily: 'monospace',
                             }}
                           >
-                            {isDefault ? t('parameterPanel.default') : formatAge(state?.updatedAt ?? null)}
+                            {isDefault
+                              ? t('parameterPanel.default')
+                              : formatAge(state?.updatedAt ?? null)}
                           </Typography>
                         </TableCell>
                       </TableRow>

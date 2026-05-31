@@ -18,26 +18,36 @@ export interface RerunPanelHandle {
   createRecordingSink(segmentName: string): Promise<VisualizationSink>
 }
 
-export const RerunPanel = forwardRef<RerunPanelHandle, Props>(
-  function RerunPanel({ onSinkReady, onStatus, onTransitionFrame, rotationToken }, ref) {
+export const RerunPanel = forwardRef<RerunPanelHandle, Props>(function RerunPanel(
+  { onSinkReady, onStatus, onTransitionFrame, rotationToken },
+  ref,
+) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const viewerRef = useRef<WebViewer | null>(null)
 
-  useImperativeHandle(ref, () => ({
-    async createRecordingSink(segmentName: string): Promise<VisualizationSink> {
-      const viewer = viewerRef.current
-      if (viewer === null) {
-        throw new Error('Rerun viewer not ready yet')
-      }
-      const encoder = await createBrowserRerunEncoder(RECORDING_NAME, segmentName)
-      const channel = viewer.open_channel(segmentName)
-      return new RerunSink(channel, (status) => {
-        if (status.state === 'error') {
-          console.error('[RerunSink recording] encoding error:', status.message)
+  useImperativeHandle(
+    ref,
+    () => ({
+      async createRecordingSink(segmentName: string): Promise<VisualizationSink> {
+        const viewer = viewerRef.current
+        if (viewer === null) {
+          throw new Error('Rerun viewer not ready yet')
         }
-      }, encoder)
-    },
-  }), [])
+        const encoder = await createBrowserRerunEncoder(RECORDING_NAME, segmentName)
+        const channel = viewer.open_channel(segmentName)
+        return new RerunSink(
+          channel,
+          (status) => {
+            if (status.state === 'error') {
+              console.error('[RerunSink recording] encoding error:', status.message)
+            }
+          },
+          encoder,
+        )
+      },
+    }),
+    [],
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -88,5 +98,4 @@ export const RerunPanel = forwardRef<RerunPanelHandle, Props>(
       <div className="rerun-panel" ref={containerRef} />
     </div>
   )
-},
-)
+})

@@ -75,8 +75,7 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
           <Paper sx={{ p: 1.5, bgcolor: 'success.900', mt: 2 }}>
             <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <FileDownloadIcon fontSize="small" color="success" />
-              <strong>{t('layoutHelp.saveTipLabel')}</strong>{' '}
-              {t('layoutHelp.saveTipText')}
+              <strong>{t('layoutHelp.saveTipLabel')}</strong> {t('layoutHelp.saveTipText')}
             </Typography>
           </Paper>
         </>
@@ -110,8 +109,7 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
           <Paper sx={{ p: 1.5, bgcolor: 'info.900', mt: 2 }}>
             <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <FileUploadIcon fontSize="small" color="info" />
-              <strong>{t('layoutHelp.loadTipLabel')}</strong>{' '}
-              {t('layoutHelp.loadTipText')}
+              <strong>{t('layoutHelp.loadTipLabel')}</strong> {t('layoutHelp.loadTipText')}
             </Typography>
           </Paper>
         </>

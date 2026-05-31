@@ -148,16 +148,35 @@ function isAllZeroCovariance(
 /**
  * Recursively renders a decoded ROS message value as an indented tree.
  */
-function ValueTree({ label, value, depth, rosPath }: { label?: string; value: unknown; depth: number; rosPath?: string }) {
+function ValueTree({
+  label,
+  value,
+  depth,
+  rosPath,
+}: {
+  label?: string
+  value: unknown
+  depth: number
+  rosPath?: string
+}) {
   const paddingLeft = depth * 1.5
 
   if (value === null || value === undefined) {
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography variant="body2" component="span" sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+        <Typography
+          variant="body2"
+          component="span"
+          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+        >
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
-        <Typography variant="body2" component="span" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+        <Typography
+          variant="body2"
+          component="span"
+          color="text.secondary"
+          sx={{ fontStyle: 'italic' }}
+        >
           null
         </Typography>
       </Box>
@@ -167,7 +186,11 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
   if (typeof value === 'boolean') {
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography variant="body2" component="span" sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+        <Typography
+          variant="body2"
+          component="span"
+          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+        >
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Chip
@@ -185,7 +208,11 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
     const formatted = Number.isInteger(value) ? String(value) : value.toFixed(6)
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography variant="body2" component="span" sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+        <Typography
+          variant="body2"
+          component="span"
+          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+        >
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Typography
@@ -202,7 +229,11 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
   if (typeof value === 'bigint') {
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography variant="body2" component="span" sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+        <Typography
+          variant="body2"
+          component="span"
+          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+        >
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Typography
@@ -219,7 +250,11 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
   if (typeof value === 'string') {
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography variant="body2" component="span" sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+        <Typography
+          variant="body2"
+          component="span"
+          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+        >
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Typography
@@ -237,7 +272,11 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
     const bytes = value instanceof ArrayBuffer ? new Uint8Array(value) : value
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography variant="body2" component="span" sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+        <Typography
+          variant="body2"
+          component="span"
+          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+        >
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Typography variant="body2" component="span" color="text.secondary">
@@ -251,7 +290,11 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
     const dim = Math.sqrt(value.length)
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography variant="body2" component="span" sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+        <Typography
+          variant="body2"
+          component="span"
+          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+        >
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Typography
@@ -259,7 +302,9 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
           component="span"
           sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'primary.light' }}
         >
-          0{toSubscript(dim)}{SUBSCRIPT_X}{toSubscript(dim)}
+          0{toSubscript(dim)}
+          {SUBSCRIPT_X}
+          {toSubscript(dim)}
         </Typography>
       </Box>
     )
@@ -267,8 +312,7 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
 
   if (Array.isArray(value)) {
     const suppressExpansion =
-      rosPath === '/fsds/prism/testing_only/track' &&
-      (label === 'track' || label === 'centerline')
+      rosPath === '/fsds/prism/testing_only/track' && (label === 'track' || label === 'centerline')
 
     return (
       <Box sx={{ pl: paddingLeft }}>
@@ -281,12 +325,23 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
         {!suppressExpansion && (
           <>
             {value.slice(0, 50).map((item, index) => (
-              <ValueTree key={index} label={`[${index}]`} value={item} depth={depth + 1} rosPath={rosPath} />
+              <ValueTree
+                key={index}
+                label={`[${index}]`}
+                value={item}
+                depth={depth + 1}
+                rosPath={rosPath}
+              />
             ))}
             {value.length > 50 ? (
               <Typography
                 variant="body2"
-                sx={{ pl: (depth + 1) * 1.5, fontFamily: 'monospace', fontSize: '0.75rem', color: 'text.secondary' }}
+                sx={{
+                  pl: (depth + 1) * 1.5,
+                  fontFamily: 'monospace',
+                  fontSize: '0.75rem',
+                  color: 'text.secondary',
+                }}
               >
                 … {value.length - 50} more items
               </Typography>
@@ -302,7 +357,11 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
     if (entries.length === 0) {
       return (
         <Box sx={{ pl: paddingLeft }}>
-          <Typography variant="body2" component="span" sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+          <Typography
+            variant="body2"
+            component="span"
+            sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+          >
             {label !== undefined ? `${label}: ` : ''}
           </Typography>
           <Typography variant="body2" component="span" color="text.secondary">
@@ -314,7 +373,10 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
     return (
       <Box sx={{ pl: paddingLeft }}>
         {label !== undefined ? (
-          <Typography variant="body2" sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'grey.400' }}>
+          <Typography
+            variant="body2"
+            sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'grey.400' }}
+          >
             {label}:
           </Typography>
         ) : null}
@@ -328,7 +390,11 @@ function ValueTree({ label, value, depth, rosPath }: { label?: string; value: un
   // Fallback for any other type
   return (
     <Box sx={{ pl: paddingLeft }}>
-      <Typography variant="body2" component="span" sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+      <Typography
+        variant="body2"
+        component="span"
+        sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+      >
         {label !== undefined ? `${label}: ` : ''}
       </Typography>
       <Typography variant="body2" component="span" color="text.secondary">

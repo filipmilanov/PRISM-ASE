@@ -53,17 +53,20 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
     }
   }, [])
 
-  const handleSceneEvent = useCallback((event: SceneEvent) => {
-    if (!isVisibleRef.current) {
-      return
-    }
-    const { snapshot: nextSnapshot, changed } = sceneStateRef.current.apply(event)
-    if (changed) {
-      scheduleUpdate(nextSnapshot)
-    }
-    // Only forward to recording sink when a recording is active
-    void recordingSinkRef.current?.handleEvent(event)
-  }, [scheduleUpdate])
+  const handleSceneEvent = useCallback(
+    (event: SceneEvent) => {
+      if (!isVisibleRef.current) {
+        return
+      }
+      const { snapshot: nextSnapshot, changed } = sceneStateRef.current.apply(event)
+      if (changed) {
+        scheduleUpdate(nextSnapshot)
+      }
+      // Only forward to recording sink when a recording is active
+      void recordingSinkRef.current?.handleEvent(event)
+    },
+    [scheduleUpdate],
+  )
 
   const handleRerunStatus = useCallback((status: RerunSinkStatus) => {
     setRerunStatus(status)
@@ -211,9 +214,7 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
               startIcon={isRecording ? <StopIcon /> : <FiberManualRecordIcon />}
               color={isRecording ? 'error' : 'primary'}
             >
-              {isRecording
-                ? t('telemetryView.stopRecording')
-                : t('telemetryView.startRecording')}
+              {isRecording ? t('telemetryView.stopRecording') : t('telemetryView.startRecording')}
             </Button>
             <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
               {isRecording

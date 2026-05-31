@@ -1,0 +1,31 @@
+name: ${COMPOSE_PROJECT_NAME:-fsds-bridge}
+
+services:
+  zenoh-router:
+    profiles: ["bridge"]
+    network_mode: !reset null
+    ports:
+      - "7447:7447"
+      - "8000:8000"
+
+  fsds-simulator:
+    profiles: ["bridge"]
+    network_mode: !reset null
+    ports:
+      - "41451:41451"
+
+  fsds-bridge:
+    profiles: ["bridge"]
+    network_mode: !reset null
+    environment:
+      ZENOH_ROUTER_HOST: zenoh-router
+      ZENOH_SESSION_CONFIG_URI: /config/zenoh/session.bridge.json5
+      FSDS_BRIDGE_RPC_HOST: fsds-simulator
+
+  autonomy-test-client:
+    profiles: ["bridge"]
+    network_mode: !reset null
+    environment:
+      ZENOH_ROUTER_HOST: zenoh-router
+      ZENOH_SESSION_CONFIG_URI: /config/zenoh/session.bridge.json5
+

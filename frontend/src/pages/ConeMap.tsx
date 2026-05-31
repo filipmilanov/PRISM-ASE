@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import type { MouseEvent } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import Paper from '@mui/material/Paper'
@@ -10,6 +11,8 @@ import IconButton from '@mui/material/IconButton'
 import Popover from '@mui/material/Popover'
 import Switch from '@mui/material/Switch'
 import FormControlLabel from '@mui/material/FormControlLabel'
+import FormGroup from '@mui/material/FormGroup'
+import Checkbox from '@mui/material/Checkbox'
 import Dialog from '@mui/material/Dialog'
 import DialogTitle from '@mui/material/DialogTitle'
 import DialogContent from '@mui/material/DialogContent'
@@ -77,17 +80,41 @@ export default function ConeMap() {
   const [showCones, setShowCones] = useState(true)
   const [showTrack, setShowTrack] = useState(true)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [resetAnchorEl, setResetAnchorEl] = useState<HTMLElement | null>(null)
+  const [resetOptions, setResetOptions] = useState({ cones: false, track: false, camera: false })
   const editOpen = Boolean(editAnchorEl)
+  const resetOpen = Boolean(resetAnchorEl)
 
-  const handleReset = () => {
-    const resetCones = initialConesRef.current ?? liveCones
-    const resetTrack = initialTrackRef.current ?? track
-    dispatch({ type: 'reset', cones: resetCones })
-    setTrackOverride(resetTrack.length > 0 ? resetTrack : null)
-    if (moveSelectedEnabled) setMoveSelectedEnabled()
-    setEditAnchorEl(null)
-    setDeleteOpen(false)
-    setResetToken((value) => value + 1)
+  const handleResetApply = () => {
+    const { cones: resetConesEnabled, track: resetTrackEnabled, camera: resetCameraEnabled } = resetOptions
+    if (!resetConesEnabled && !resetTrackEnabled && !resetCameraEnabled) return
+
+    if (resetConesEnabled) {
+      const resetCones = initialConesRef.current ?? liveCones
+      dispatch({ type: 'reset', cones: resetCones })
+      if (moveSelectedEnabled) setMoveSelectedEnabled()
+      setEditAnchorEl(null)
+      setDeleteOpen(false)
+    }
+
+    if (resetTrackEnabled) {
+      const resetTrack = initialTrackRef.current ?? track
+      setTrackOverride(resetTrack.length > 0 ? resetTrack : null)
+    }
+
+    if (resetCameraEnabled) {
+      setResetToken((value) => value + 1)
+    }
+
+    setResetAnchorEl(null)
+  }
+
+  const handleResetOpen = (event: MouseEvent<HTMLElement>) => {
+    setResetAnchorEl(event.currentTarget)
+  }
+
+  const handleResetClose = () => {
+    setResetAnchorEl(null)
   }
 
   return (
@@ -107,7 +134,7 @@ export default function ConeMap() {
         <Stack direction="row" spacing={1}>
           <Button variant="contained" size="small">Import</Button>
           <Button variant="contained" size="small">Export</Button>
-          <Button variant="contained" size="small" onClick={handleReset}>Reset</Button>
+          <Button variant="contained" size="small" onClick={handleResetOpen}>Reset</Button>
         </Stack>
       </Box>
 
@@ -307,6 +334,67 @@ export default function ConeMap() {
                   : 'Select a cone first'}
               </Typography>
             </Stack>
+          </Stack>
+        </Popover>
+
+        <Popover
+          open={resetOpen}
+          anchorEl={resetAnchorEl}
+          onClose={handleResetClose}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          slotProps={{
+            paper: {
+              sx: {
+                width: { xs: 'calc(100vw - 24px)', sm: 320 },
+                maxWidth: 360,
+                p: 2,
+                bgcolor: 'rgba(18, 18, 18, 0.95)',
+                backdropFilter: 'blur(10px)',
+                border: '1px solid',
+                borderColor: 'divider',
+              },
+            },
+          }}
+        >
+          <Stack spacing={2}>
+            <Typography variant="subtitle1">Reset</Typography>
+            <FormGroup>
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={resetOptions.cones}
+                    onChange={(e) => setResetOptions((prev) => ({ ...prev, cones: e.target.checked }))}
+                  />
+                }
+                label="Cones"
+              />
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={resetOptions.track}
+                    onChange={(e) => setResetOptions((prev) => ({ ...prev, track: e.target.checked }))}
+                  />
+                }
+                label="Tracking Line"
+              />
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={resetOptions.camera}
+                    onChange={(e) => setResetOptions((prev) => ({ ...prev, camera: e.target.checked }))}
+                  />
+                }
+                label="Camera"
+              />
+            </FormGroup>
+            <Button
+              variant="contained"
+              onClick={handleResetApply}
+              disabled={!resetOptions.cones && !resetOptions.track && !resetOptions.camera}
+            >
+              Reset
+            </Button>
           </Stack>
         </Popover>
       </Box>

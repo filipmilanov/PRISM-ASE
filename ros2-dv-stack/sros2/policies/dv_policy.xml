@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policy version="0.2.0">
+  <enclaves>
+    <enclave path="/dv_path_follower">
+      <profiles>
+        <profile ns="/dv_path_follower" node="dv_path_follower">
+          <services reply="ALLOW">
+            <service>~/get_parameters</service>
+            <service>~/set_parameters</service>
+            <service>~/describe_parameters</service>
+          </services>
+          <topics publish="ALLOW">
+            <topic>/fsds/control_command</topic>
+            <topic>/rosout</topic>
+            <topic>/parameter_events</topic>
+          </topics>
+          <topics subscribe="ALLOW">
+            <topic>/fsds/testing_only/odom</topic>
+            <topic>/fsds/testing_only/track</topic>
+            <topic>/fsds/testing_only/extra_info</topic>
+            <topic>/parameter_events</topic>
+            <topic>/rosout</topic>
+          </topics>
+        </profile>
+      </profiles>
+    </enclave>
+
+    <enclave path="/dv_e2e_probe">
+      <profiles>
+        <profile ns="/" node="dv_e2e_probe">
+          <topics subscribe="ALLOW">
+            <topic>/fsds/testing_only/track</topic>
+            <topic>/fsds/testing_only/odom</topic>
+            <topic>/fsds/testing_only/extra_info</topic>
+            <topic>/fsds/control_command</topic>
+          </topics>
+        </profile>
+      </profiles>
+    </enclave>
+
+    <enclave path="/fsds_ros2_bridge">
+      <profiles>
+        <profile ns="/fsds" node="fsds_ros2_bridge">
+          <services reply="ALLOW">
+            <service>~/get_parameters</service>
+            <service>~/set_parameters</service>
+            <service>~/describe_parameters</service>
+            <service>~/reset</service>
+          </services>
+          <topics publish="ALLOW">
+            <topic>/fsds/testing_only/odom</topic>
+            <topic>/fsds/testing_only/track</topic>
+            <topic>/fsds/testing_only/extra_info</topic>
+            <topic>/fsds/signal/go</topic>
+            <topic>/fsds/wheel_states</topic>
+            <topic>/rosout</topic>
+            <topic>/parameter_events</topic>
+          </topics>
+          <topics subscribe="ALLOW">
+            <topic>/fsds/control_command</topic>
+            <topic>/fsds/prism/loaded_track</topic>
+            <topic>/fsds/signal/finished</topic>
+            <topic>/parameter_events</topic>
+            <topic>/rosout</topic>
+          </topics>
+        </profile>
+      </profiles>
+    </enclave>
+
+    <enclave path="/fsds_control_node">
+      <profiles>
+        <profile ns="/fsds/prism" node="fsds_control_node">
+          <services reply="ALLOW">
+            <service>~/get_parameters</service>
+            <service>~/set_parameters</service>
+            <service>~/describe_parameters</service>
+            <service>~/pause_simulation</service>
+            <service>~/reset_simulation</service>
+            <service>~/load_track</service>
+            <service>~/load_random_track</service>
+          </services>
+          <topics publish="ALLOW">
+            <topic>/fsds/prism/loaded_track</topic>
+            <topic>/fsds/prism/status</topic>
+            <topic>/rosout</topic>
+            <topic>/parameter_events</topic>
+          </topics>
+          <topics subscribe="ALLOW">
+            <topic>/parameter_events</topic>
+            <topic>/rosout</topic>
+          </topics>
+        </profile>
+      </profiles>
+    </enclave>
+  </enclaves>
+</policy>

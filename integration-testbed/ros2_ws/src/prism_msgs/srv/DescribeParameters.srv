@@ -1,5 +1,0 @@
-string auth_token
-string[] names
----
-rcl_interfaces/ParameterDescriptor[] descriptors
-string[] errors

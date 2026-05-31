@@ -1,0 +1,21 @@
+[project]
+name = "fsds-random-track-generator"
+version = "0.2.0"
+description = "Generate FSDS track.schema.json compatible random tracks."
+requires-python = ">=3.10"
+dependencies = [
+    "jsonschema>=4.0",
+    "numpy>=1.21.0,<2.0",
+    "scipy>=1.8.1",
+    "shapely>=2.0.1",
+]
+
+[project.scripts]
+fsds-generate-random-track = "random_track_generator.cli:main"
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["random_track_generator*"]

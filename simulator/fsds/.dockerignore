@@ -1,0 +1,14 @@
+.git
+**/.git
+**/__pycache__
+**/.pytest_cache
+**/node_modules
+**/target
+**/dist
+**/build
+**/install
+**/log
+artifacts/*
+!artifacts/simulator
+!artifacts/simulator/**
+*.pyc

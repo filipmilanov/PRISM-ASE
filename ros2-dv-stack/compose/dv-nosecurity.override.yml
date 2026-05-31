@@ -1,0 +1,7 @@
+# Debug override: disable SROS2 on dv-path-follower.
+# Apply with docker compose -f docker-compose.yml -f compose/dv-nosecurity.override.yml
+
+services:
+  dv-path-follower:
+    environment:
+      ROS_SECURITY_ENABLE: "false"

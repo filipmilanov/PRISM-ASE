@@ -1,0 +1,15 @@
+# Test-only override: enables one-lap auto-stop and deterministic lap-test tuning.
+# Applied on top of dv-sros2.override.yml for the full-lap E2E test.
+services:
+  dv-path-follower:
+    command:
+      - bash
+      - -c
+      - |
+        source /opt/ros/${ROS_DISTRO:-kilted}/setup.sh &&
+        source /opt/dv/ros2_ws/install/setup.bash &&
+        exec ros2 run dv_path_follower dv_path_follower_node \
+          --ros-args \
+          --params-file /opt/dv/config/vehicle_info.param.yaml \
+          --params-file /opt/dv/config/e2e_lap.param.yaml \
+          -p max_laps:=${DV_E2E_LAPS:-1}

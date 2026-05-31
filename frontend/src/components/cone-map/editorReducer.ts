@@ -28,6 +28,14 @@ export function initialHistory(): HistoryState {
   }
 }
 
+export function resetHistory(cones: ConeData[]): HistoryState {
+  return {
+    past: [],
+    present: { cones, selectedId: null, activeColor: 1 },
+    future: [],
+  }
+}
+
 function push(history: HistoryState, next: EditorState): HistoryState {
   return {
     past: [...history.past, history.present],
@@ -92,7 +100,12 @@ export function apply(history: HistoryState, cmd: EditorCommand): HistoryState {
     case 'removeCone': {
       const nextCones = s.cones.filter((c) => c.id !== cmd.id)
       if (nextCones.length === s.cones.length) return history
-      return push(history, { ...s, cones: nextCones, selectedId: null })
+      const keepSelected = s.selectedId && s.selectedId !== cmd.id
+      const nextSelectedId =
+        keepSelected && nextCones.some((c) => c.id === s.selectedId)
+          ? s.selectedId
+          : nextCones.at(-1)?.id ?? null
+      return push(history, { ...s, cones: nextCones, selectedId: nextSelectedId })
     }
   }
 }

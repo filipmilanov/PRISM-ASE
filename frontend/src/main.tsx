@@ -101,7 +101,7 @@ export function Shell() {
               sx={{ color: (t) => t.palette.text.primary }}
             >
               <MapIcon sx={{ marginRight: 1 }} />
-              <ListItemText primary="Cone Map" />
+              <ListItemText primary="Track Editor" />
             </ListItemButton>
             <ListItemButton
               component={Link}

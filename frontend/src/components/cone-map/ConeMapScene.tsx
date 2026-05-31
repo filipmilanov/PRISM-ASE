@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls, Grid } from '@react-three/drei'
+import { OrbitControls, Grid, Line } from '@react-three/drei'
 import * as THREE from 'three'
 
 import type { ConeData, TrackPoint } from './types'
@@ -15,26 +15,121 @@ export function ConeMapScene(props: {
   onSelect: (id: string | null) => void
   onMove: (id: string, x: number, y: number) => void
   onAddAt: (x: number, y: number) => void
+  onUpdateTrack: (track: TrackPoint[]) => void
 }) {
-  const { cones, track, showCones, showTrack, selectedId, onSelect, onMove, onAddAt } = props
+  const { cones, track, showCones, showTrack, selectedId, onSelect, onMove, onAddAt, onUpdateTrack } = props
 
-  const trackPositions = useMemo(() => {
-    if (!showTrack || track.length < 2) return null
-    const positions = new Float32Array(track.length * 3)
-    track.forEach((point, i) => {
-      const offset = i * 3
-      positions[offset] = point.x
-      positions[offset + 1] = 0.02
-      positions[offset + 2] = point.y
+  const [trackSelected, setTrackSelected] = useState(false)
+  const [sectorStartIndex, setSectorStartIndex] = useState<number | null>(null)
+  const [sectorEndIndex, setSectorEndIndex] = useState<number | null>(null)
+  const draggingRef = useRef(false)
+  const dragAnchorRef = useRef<THREE.Vector3 | null>(null)
+  const sectorIndicesRef = useRef<number[] | null>(null)
+  const sectorOriginalRef = useRef<TrackPoint[] | null>(null)
+  const ignoreGroundClickRef = useRef(false)
+
+  const canEditTrack = showTrack && track.length >= 2
+  const isTrackEditing = trackSelected && canEditTrack
+
+  const isSectorReady = sectorStartIndex !== null && sectorEndIndex !== null
+  const isSectorEditing = canEditTrack && (isSectorReady || sectorStartIndex !== null)
+
+  const trackCurvePoints = useMemo(() => {
+    if (!canEditTrack) return null
+    const controls = track.map((point) => new THREE.Vector3(point.x, 0.02, point.y))
+    const curve = new THREE.CatmullRomCurve3(controls, true, 'centripetal', 0.5)
+    const resolution = Math.max(track.length * 8, 64)
+    return curve.getPoints(resolution)
+  }, [track, canEditTrack])
+
+  const pickClosestTrackIndex = (x: number, y: number) => {
+    let bestIndex = 0
+    let bestDist = Number.POSITIVE_INFINITY
+    track.forEach((point, index) => {
+      const dx = point.x - x
+      const dy = point.y - y
+      const dist = dx * dx + dy * dy
+      if (dist < bestDist) {
+        bestDist = dist
+        bestIndex = index
+      }
     })
-    return positions
-  }, [track, showTrack])
+    return bestIndex
+  }
+
+  const getSectorIndices = (start: number, end: number, length: number) => {
+    if (length <= 0) return []
+    const forward: number[] = []
+    let i = start
+    forward.push(i)
+    while (i !== end && forward.length <= length) {
+      i = (i + 1) % length
+      forward.push(i)
+    }
+    const backward: number[] = []
+    i = start
+    backward.push(i)
+    while (i !== end && backward.length <= length) {
+      i = (i - 1 + length) % length
+      backward.push(i)
+    }
+    return backward.length < forward.length ? backward : forward
+  }
+
+  const bendSectorBy = (dx: number, dy: number) => {
+    if (!isSectorReady || !sectorIndicesRef.current || !sectorOriginalRef.current) return
+    const indices = sectorIndicesRef.current
+    const original = sectorOriginalRef.current
+    const count = indices.length
+    if (count < 2) return
+    const next = track.map((point) => ({ ...point }))
+    indices.forEach((index, localIndex) => {
+      const t = localIndex / (count - 1)
+      const weight = Math.sin(Math.PI * t)
+      next[index].x = original[index].x + dx * weight
+      next[index].y = original[index].y + dy * weight
+    })
+
+    const smoothed = next.map((point) => ({ ...point }))
+    for (let localIndex = 1; localIndex < count - 1; localIndex += 1) {
+      const prevIndex = indices[localIndex - 1]
+      const currIndex = indices[localIndex]
+      const nextIndex = indices[localIndex + 1]
+      const avgX = (next[prevIndex].x + next[nextIndex].x) / 2
+      const avgY = (next[prevIndex].y + next[nextIndex].y) / 2
+      smoothed[currIndex].x = (next[currIndex].x + avgX) / 2
+      smoothed[currIndex].y = (next[currIndex].y + avgY) / 2
+    }
+
+    onUpdateTrack(smoothed)
+  }
+
+  const clearSectorSelection = () => {
+    setSectorStartIndex(null)
+    setSectorEndIndex(null)
+    setTrackSelected(false)
+    draggingRef.current = false
+    dragAnchorRef.current = null
+    sectorIndicesRef.current = null
+    sectorOriginalRef.current = null
+  }
+
+  const endDrag = () => {
+    draggingRef.current = false
+    dragAnchorRef.current = null
+    sectorIndicesRef.current = null
+    sectorOriginalRef.current = null
+  }
 
   return (
     <Canvas
       style={{ width: '100%', height: '100%', touchAction: 'none' }}
       camera={{ position: [0, 8, 8], fov: 45, near: 0.01, far: 1000 }}
-      onPointerMissed={() => onSelect(null)}
+      onPointerMissed={() => {
+        clearSectorSelection()
+        onSelect(null)
+      }}
+      onPointerUp={endDrag}
       onCreated={({ gl }) => {
         gl.setClearColor('#0b0e14')
       }}
@@ -54,29 +149,97 @@ export function ConeMapScene(props: {
         sectionColor={'#2f7a4f'}
       />
 
-      {trackPositions && (
-        <line>
-          <bufferGeometry>
-            <bufferAttribute attach="attributes-position" args={[trackPositions, 3]} />
-          </bufferGeometry>
-          <lineBasicMaterial color="#4caf50" />
-        </line>
+      {trackCurvePoints && (
+        <Line
+          points={trackCurvePoints}
+          color="#e6f2e6"
+          lineWidth={isTrackEditing ? 6 : 4}
+          transparent={true}
+          opacity={isTrackEditing ? 1 : 0.95}
+          onPointerEnter={() => {
+            document.body.style.cursor = 'pointer'
+          }}
+          onPointerLeave={() => {
+            document.body.style.cursor = 'default'
+          }}
+          onPointerDown={(ev) => {
+            ev.stopPropagation()
+            if (!canEditTrack) return
+            ignoreGroundClickRef.current = true
+            const idx = pickClosestTrackIndex(ev.point.x, ev.point.z)
+            if (sectorStartIndex === null) {
+              setSectorStartIndex(idx)
+              setTrackSelected(true)
+              return
+            }
+            if (sectorEndIndex === null) {
+              setSectorEndIndex(idx)
+              setTrackSelected(true)
+              return
+            }
+            const indices = getSectorIndices(sectorStartIndex, sectorEndIndex, track.length)
+            if (indices.length < 2) return
+            draggingRef.current = true
+            dragAnchorRef.current = ev.point.clone()
+            sectorIndicesRef.current = indices
+            sectorOriginalRef.current = track.map((point) => ({ ...point }))
+          }}
+        />
+      )}
+
+      {sectorStartIndex !== null && (
+        <mesh position={[track[sectorStartIndex].x, 0.05, track[sectorStartIndex].y]}>
+          <sphereGeometry args={[0.12, 16, 16]} />
+          <meshStandardMaterial color="#e6f2e6" />
+        </mesh>
+      )}
+
+      {sectorEndIndex !== null && (
+        <mesh position={[track[sectorEndIndex].x, 0.05, track[sectorEndIndex].y]}>
+          <sphereGeometry args={[0.12, 16, 16]} />
+          <meshStandardMaterial color="#e6f2e6" />
+        </mesh>
       )}
 
       {/* Invisible ground plane for adding/moving cones */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         onDoubleClick={(ev) => {
+          if (!showCones || isTrackEditing) return
           ev.stopPropagation()
           const p = ev.point
           onAddAt(p.x, p.z)
         }}
         onClick={(ev) => {
+          if (ignoreGroundClickRef.current) {
+            ignoreGroundClickRef.current = false
+            return
+          }
+          if (isSectorEditing) {
+            ev.stopPropagation()
+            clearSectorSelection()
+            return
+          }
+          if (!showCones) return
           if (!selectedId) return
           ev.stopPropagation()
           const p = ev.point
           onMove(selectedId, p.x, p.z)
         }}
+        onPointerMove={(ev) => {
+          if (!isSectorReady || !draggingRef.current) return
+          ev.stopPropagation()
+          const p = ev.point
+          if (!dragAnchorRef.current) {
+            dragAnchorRef.current = p.clone()
+            return
+          }
+          const dx = p.x - dragAnchorRef.current.x
+          const dy = p.z - dragAnchorRef.current.z
+          if (dx === 0 && dy === 0) return
+          bendSectorBy(dx, dy)
+        }}
+        onPointerUp={endDrag}
       >
         <planeGeometry args={[300, 300]} />
         <meshStandardMaterial transparent={true} opacity={0} />
@@ -95,6 +258,7 @@ export function ConeMapScene(props: {
             }}
             onPointerDown={(ev) => {
               ev.stopPropagation()
+              clearSectorSelection()
               onSelect(cone.id)
             }}
           >
@@ -104,6 +268,7 @@ export function ConeMapScene(props: {
 
       <OrbitControls
         makeDefault
+        enabled={!isSectorEditing}
         enableDamping
         dampingFactor={0.1}
         rotateSpeed={0.7}

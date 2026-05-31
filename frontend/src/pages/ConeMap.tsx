@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import Paper from '@mui/material/Paper'
@@ -19,14 +19,14 @@ import EditIcon from '@mui/icons-material/Edit'
 
 import { useZenohConnection } from '../hooks/useZenohConnection'
 import { zenohUrlFromLocation } from '../lib/zenohUrl'
-import { apply, initialHistory, redo, undo } from '../components/cone-map/editorReducer'
+import { apply, initialHistory, redo, resetHistory, undo } from '../components/cone-map/editorReducer'
 import type { EditorCommand, HistoryState } from '../components/cone-map/editorReducer'
-import type { ConeColor, ConeData } from '../components/cone-map/types'
+import type { ConeColor, ConeData, TrackPoint } from '../components/cone-map/types'
 import { ConeMapScene } from '../components/cone-map/ConeMapScene'
 import { CONE_LABEL } from '../components/cone-map/ConeModels'
 import { useZenohCones } from '../hooks/useZenohCones.ts'
 
-type HistoryAction = EditorCommand | { type: 'undo' } | { type: 'redo' }
+type HistoryAction = EditorCommand | { type: 'undo' } | { type: 'redo' } | { type: 'reset'; cones: ConeData[] }
 
 function randomId() {
   return `manual:${crypto.randomUUID()}`
@@ -37,10 +37,19 @@ export default function ConeMap() {
   const connection = useZenohConnection(routerUrl)
   const { cones: liveCones, track } = useZenohCones(connection.session ?? null)
 
+  const initialConesRef = useRef<ConeData[] | null>(null)
+  const initialTrackRef = useRef<TrackPoint[] | null>(null)
+
+  const [trackOverride, setTrackOverride] = useState<TrackPoint[] | null>(null)
+  const renderedTrack = trackOverride ?? track
+
+  const [resetToken, setResetToken] = useState(0)
+
   const [history, dispatch] = useReducer(
     (h: HistoryState, action: HistoryAction): HistoryState => {
       if (action.type === 'undo') return undo(h)
       if (action.type === 'redo') return redo(h)
+      if (action.type === 'reset') return resetHistory(action.cones)
       return apply(h, action)
     },
     undefined,
@@ -50,9 +59,16 @@ export default function ConeMap() {
   // Use liveCones as the base, rendered for each liveCones update
   useEffect(() => {
     if (liveCones.length > 0) {
+      if (!initialConesRef.current) initialConesRef.current = liveCones
       dispatch({ type: 'setFromLive', cones: liveCones })
     }
   }, [liveCones])
+
+  useEffect(() => {
+    if (!initialTrackRef.current && track.length > 0) {
+      initialTrackRef.current = track
+    }
+  }, [track])
 
   const present = history.present
 
@@ -63,18 +79,36 @@ export default function ConeMap() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const editOpen = Boolean(editAnchorEl)
 
+  const handleReset = () => {
+    const resetCones = initialConesRef.current ?? liveCones
+    const resetTrack = initialTrackRef.current ?? track
+    dispatch({ type: 'reset', cones: resetCones })
+    setTrackOverride(resetTrack.length > 0 ? resetTrack : null)
+    if (moveSelectedEnabled) setMoveSelectedEnabled()
+    setEditAnchorEl(null)
+    setDeleteOpen(false)
+    setResetToken((value) => value + 1)
+  }
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)' }}>
-      <Box>
-        <Typography variant="h4" sx={{ color: 'text.primary', fontWeight: 600 }}>
-          Cone Map
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          Touch: One finger pan, two fingers rotate. Double-tap empty ground to add a cone.
-        </Typography>
-        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          Zenoh: {connection.status.toUpperCase()}
-        </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
+        <Box>
+          <Typography variant="h4" sx={{ color: 'text.primary', fontWeight: 600 }}>
+            Track Map Editor
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            Touch: One finger pan, two fingers rotate. Double-tap empty ground to add a cone.
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            Zenoh: {connection.status.toUpperCase()}
+          </Typography>
+        </Box>
+        <Stack direction="row" spacing={1}>
+          <Button variant="contained" size="small">Import</Button>
+          <Button variant="contained" size="small">Export</Button>
+          <Button variant="contained" size="small" onClick={handleReset}>Reset</Button>
+        </Stack>
       </Box>
 
       <Box sx={{ position: 'relative', flex: 1, minHeight: 0 }}>
@@ -85,7 +119,7 @@ export default function ConeMap() {
         >
           <Paper sx={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' }}>
             {/* Top-right edit button */}
-            <Box sx={{ position: 'absolute', top: 10, right: 10, zIndex: 10 }}>
+            <Box sx={{ position: 'absolute', top: 10, right: 10, zIndex: 9 }}>
               <IconButton
                 size="small"
                 onClick={(e) => setEditAnchorEl(e.currentTarget)}
@@ -104,8 +138,9 @@ export default function ConeMap() {
 
             <Box sx={{ width: '100%', height: '100%' }}>
               <ConeMapScene
+                key={resetToken}
                 cones={present.cones}
-                track={track}
+                track={renderedTrack}
                 showCones={showCones}
                 showTrack={showTrack}
                 selectedId={present.selectedId}
@@ -125,6 +160,7 @@ export default function ConeMap() {
                   }
                   dispatch({ type: 'addCone', cone })
                 }}
+                onUpdateTrack={(next) => setTrackOverride(next)}
               />
             </Box>
           </Paper>

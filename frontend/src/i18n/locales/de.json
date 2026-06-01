@@ -106,6 +106,7 @@
     "parameterTuning": "Parameterabstimmung",
     "telemetry": "Telemetrieaufzeichnung",
     "rosTopics": "ROS-Topics",
+    "threeDVisualization": "3D-Visualisierung",
     "poweredBy": "Powered by"
   },
   "rosTopics": {
@@ -123,6 +124,11 @@
     "subscriberError": "Abonnementfehler: {{message}}",
     "deserializationError": "Deserialisierungsfehler: {{message}}",
     "fsdsTopicsOnly": "Hier werden nur /fsds/*-Topics angezeigt."
+  },
+  "threeDVisualization": {
+    "waitingForConnection": "Warte auf Zenoh-Verbindung...",
+    "freeCamera": "Freie Kamera",
+    "chaseCamera": "Verfolgungskamera"
   },
   "layoutHelp": {
     "layoutHelp": "Layout-Hilfe",

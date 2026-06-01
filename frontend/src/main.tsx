@@ -11,6 +11,7 @@ import HubIcon from '@mui/icons-material/Hub'
 import TimelineIcon from '@mui/icons-material/Timeline'
 import TuneIcon from '@mui/icons-material/Tune'
 import ListAltIcon from '@mui/icons-material/ListAlt'
+import ViewInArIcon from '@mui/icons-material/ViewInAr'
 import Box from '@mui/material/Box'
 import Drawer from '@mui/material/Drawer'
 import AppBar from '@mui/material/AppBar'
@@ -26,6 +27,7 @@ import HomePage from './pages/HomePage.tsx'
 import { ParameterTuningPage } from './pages/ParameterTuningPage.tsx'
 import TelemetryView from './components/telemetry-view/TelemetryView.tsx'
 import RosTopicsView from './components/ros-topics/RosTopicsView.tsx'
+import { ThreeDVisualizationPage } from './components/three-d-visualization/index.ts'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
 import { ZenohSessionProvider } from './context/ZenohSessionContext'
@@ -162,6 +164,30 @@ export function Shell() {
                 )}
               </ListItemButton>
             </Tooltip>
+            <Tooltip
+              title={!drawerHovered ? t('sidebar.threeDVisualization') : ''}
+              placement="right"
+            >
+              <ListItemButton
+                onClick={() => requestNavigate('/three-d-visualization')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{ minWidth: drawerHovered ? 40 : 'auto', justifyContent: 'center' }}
+                >
+                  <ViewInArIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.threeDVisualization')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
             <Tooltip title={!drawerHovered ? t('sidebar.telemetry') : ''} placement="right">
               <ListItemButton
                 onClick={() => requestNavigate('/telemetry')}
@@ -235,6 +261,7 @@ createRoot(document.getElementById('root')!).render(
                     <Route path="/topics" element={null} />
                     <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
                     <Route path="/parameters" element={<ParameterTuningPage />} />
+                    <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
                   </Route>
                 </Routes>
               </RecordingGuardProvider>

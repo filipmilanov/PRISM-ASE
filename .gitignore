@@ -342,6 +342,9 @@ NOTES.local.md
 scratch/
 .scratch/
 
+# Protocol contract — extracted type hashes (build artifacts from Docker images)
+ros2-dv-stack/contracts/type_hashes/
+
 # Local development overrides
 *.local.yml
 *.local.json

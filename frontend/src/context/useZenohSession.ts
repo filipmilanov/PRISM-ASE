@@ -1,0 +1,31 @@
+import { createContext, useContext } from 'react'
+import type { Session } from '@eclipse-zenoh/zenoh-ts'
+import type { ConnectionStatus } from '../hooks/useZenohConnection'
+import type { SimStatus } from '../lib/simControl'
+import type { ProtocolContract } from '../zenoh/protocol'
+
+export interface ZenohSessionState {
+  status: ConnectionStatus
+  error: string | null
+  routerUrl: string
+  session: Session | null
+  contract: ProtocolContract | null
+}
+
+export const ZenohSessionContext = createContext<ZenohSessionState | null>(null)
+
+export function useZenohSession(): ZenohSessionState {
+  const ctx = useContext(ZenohSessionContext)
+  if (!ctx) {
+    throw new Error('useZenohSession must be used within a ZenohSessionProvider')
+  }
+  return ctx
+}
+
+// Separate context for simulation status so the 1 s status-topic updates
+// only re-render components that actually display the paused/running state.
+export const SimStatusContext = createContext<SimStatus | null>(null)
+
+export function useSimStatus(): SimStatus | null {
+  return useContext(SimStatusContext)
+}

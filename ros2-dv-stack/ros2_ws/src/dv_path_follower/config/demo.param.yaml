@@ -1,0 +1,13 @@
+/**:
+  ros__parameters:
+    target_speed_mps: 3.0
+    min_lookahead_distance: 2.0
+    max_lookahead_distance: 6.0
+    ld_velocity_ratio: 0.8
+    ld_lateral_error_ratio: 1.0
+    ld_curvature_ratio: 0.0
+    converged_steer_rad: 0.02
+    max_steer_rad: 0.68
+    max_steer_rate_rad_per_s: 6.0
+    max_throttle: 0.45
+    max_laps: -1

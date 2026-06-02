@@ -24,6 +24,7 @@ ControlCommand LongitudinalController::computeControl(
   }
 
   double e = target_speed_mps - current_speed_mps;
+  last_speed_error_ = e;
 
   double kp = (e >= 0.0) ? throttle_kp_ : brake_kp_;
   double ki = (e >= 0.0) ? throttle_ki_ : brake_ki_;
@@ -41,6 +42,8 @@ ControlCommand LongitudinalController::computeControl(
   } else if (e < 0.0 && -u_raw > max_brake_) {
     saturated = true;
   }
+
+  last_saturated_ = saturated;
 
   if (!saturated) {
     integ_ += e * dt;

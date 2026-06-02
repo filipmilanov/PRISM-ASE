@@ -134,12 +134,11 @@ class FsdsControlNode(Node):
         self._status_timer = self.create_timer(
             1.0, self._publish_status, callback_group=timer_group
         )
-        # Startup track is loaded by the simulator-runtime entrypoint
-        # before this node starts — no _apply_startup_track call needed.
         self.get_logger().info(
             f"FSDS control node ready (rpc={self._rpc_host}:{self._rpc_port})"
         )
         self._publish_default_loaded_track()
+        self._stage_default_track()
 
     def _connect_rpc(self):
         now = time.monotonic()
@@ -280,6 +279,44 @@ class FsdsControlNode(Node):
         except Exception as exc:
             self.get_logger().warning(
                 f"Default track not published on loaded_track: {exc}"
+            )
+
+    def _stage_default_track(self):
+        """Apply and persist the default track so _handle_reset can re-stage it."""
+        default_path = Path(self._default_track_path)
+        if not default_path.exists():
+            self.get_logger().info("No default track to stage")
+            return
+        try:
+            data = json.loads(default_path.read_text())
+            semantic_error = self._validate_track_semantics(data)
+            if semantic_error:
+                self.get_logger().warning(
+                    f"Default track not staged for reset: {semantic_error}"
+                )
+                return
+        except Exception as exc:
+            self.get_logger().warning(
+                f"Default track not staged for reset (load failed): {exc}"
+            )
+            return
+
+        try:
+            client = self._ensure_rpc()
+            with self._client_lock:
+                self._apply_track_via_rpc(client, data)
+        except Exception as exc:
+            self.get_logger().warning(
+                f"Default track not staged for reset (RPC failed): {exc}"
+            )
+            return
+
+        try:
+            self._persist_track(default_path.read_text())
+            self.get_logger().info("Default track staged for reset")
+        except Exception as exc:
+            self.get_logger().warning(
+                f"Default track not staged for reset (persist failed): {exc}"
             )
 
     def _persist_track(self, track_json: str) -> str:

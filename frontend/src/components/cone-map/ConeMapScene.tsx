@@ -189,15 +189,15 @@ export function ConeMapScene(props: {
 
       {sectorStartIndex !== null && (
         <mesh position={[track[sectorStartIndex].x, 0.05, track[sectorStartIndex].y]}>
-          <sphereGeometry args={[0.12, 16, 16]} />
-          <meshStandardMaterial color="#e6f2e6" />
+          <sphereGeometry args={[0.2,24,24]} />
+          <meshStandardMaterial color="red" />
         </mesh>
       )}
 
       {sectorEndIndex !== null && (
         <mesh position={[track[sectorEndIndex].x, 0.05, track[sectorEndIndex].y]}>
-          <sphereGeometry args={[0.12, 16, 16]} />
-          <meshStandardMaterial color="#e6f2e6" />
+          <sphereGeometry args={[0.2,24,24]} />
+          <meshStandardMaterial color="red" />
         </mesh>
       )}
 
@@ -268,7 +268,9 @@ export function ConeMapScene(props: {
 
       <OrbitControls
         makeDefault
-        enabled={!isSectorEditing}
+        enableRotate={!isSectorEditing}
+        enablePan={!isSectorEditing}
+        enableZoom={true}
         enableDamping
         dampingFactor={0.1}
         rotateSpeed={0.7}

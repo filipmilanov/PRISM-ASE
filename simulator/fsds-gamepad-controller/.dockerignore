@@ -1,0 +1,5 @@
+dist/
+.git/
+test/fixtures/*.bin
+__pycache__/
+.pytest_cache/

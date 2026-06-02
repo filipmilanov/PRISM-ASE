@@ -1,0 +1,6 @@
+services:
+  fsds-simulator:
+    environment:
+      FSDS_MODE: headless
+      FSDS_SETTINGS_PATH: /config/fsds/settings.headless.json
+

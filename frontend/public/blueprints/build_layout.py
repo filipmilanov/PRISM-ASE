@@ -7,29 +7,33 @@ from pathlib import Path
 
 import rerun.blueprint as rrb
 
-APPLICATION_ID = "prism-telemetry-replay"
+APPLICATION_ID = "prism-recording"
 DEFAULT_OUTPUT = Path(__file__).with_name("layout.rbl")
 
 
 def build_blueprint() -> rrb.Blueprint:
-    """Build telemetry-only blueprint with multiple time series panels."""
+    """Build telemetry-only blueprint with error metrics, command signals, and controller mode tabs."""
+    TELEM = "/telemetry"
     return rrb.Blueprint(
-        rrb.Vertical(
-            rrb.TimeSeriesView(
-                origin="/telemetry/velocity",
-                name="Velocity",
+        rrb.Tabs(
+            rrb.Horizontal(
+                rrb.TimeSeriesView(origin=f"{TELEM}/cross_track_error_m"),
+                rrb.TimeSeriesView(origin=f"{TELEM}/heading_error_rad"),
+                rrb.TimeSeriesView(origin=f"{TELEM}/speed_error_mps"),
+                name="Errors",
             ),
-            rrb.TimeSeriesView(
-                origin="/telemetry/position",
-                name="Position",
+            rrb.Horizontal(
+                rrb.TimeSeriesView(origin=f"{TELEM}/steering_cmd"),
+                rrb.TimeSeriesView(origin=f"{TELEM}/throttle_cmd"),
+                rrb.TimeSeriesView(origin=f"{TELEM}/brake_cmd"),
+                name="Cmd",
             ),
-            rrb.TimeSeriesView(
-                origin="/telemetry/control",
-                name="Control",
+            rrb.StateTimelineView(
+                origin=f"{TELEM}/controller_mode",
+                name="Mode",
             ),
-            row_shares=[1, 1, 1],
+            active_tab=0,
         ),
-        rrb.TopPanel(),
         rrb.SelectionPanel(),
         rrb.TimePanel(),
         collapse_panels=False,

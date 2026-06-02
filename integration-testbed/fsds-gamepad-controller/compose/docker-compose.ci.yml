@@ -1,5 +1,0 @@
-services:
-  manual-controller-dry-run:
-    profiles: ["manual-ci"]
-    environment:
-      DRY_RUN: "true"

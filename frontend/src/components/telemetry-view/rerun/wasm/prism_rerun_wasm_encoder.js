@@ -52,11 +52,16 @@ export class RerunWasmEncoder {
   }
   /**
    * @param {string} application_id
+   * @param {string | null} [recording_name]
    */
-  constructor(application_id) {
+  constructor(application_id, recording_name) {
     const ptr0 = passStringToWasm0(application_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc)
     const len0 = WASM_VECTOR_LEN
-    const ret = wasm.rerunwasmencoder_new(ptr0, len0)
+    var ptr1 = isLikeNone(recording_name)
+      ? 0
+      : passStringToWasm0(recording_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc)
+    var len1 = WASM_VECTOR_LEN
+    const ret = wasm.rerunwasmencoder_new(ptr0, len0, ptr1, len1)
     if (ret[2]) {
       throw takeFromExternrefTable0(ret[1])
     }

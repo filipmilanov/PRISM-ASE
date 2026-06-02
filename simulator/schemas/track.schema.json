@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FSDS Cone Track",
+  "description": "Cone-layout track definition for the FSDS simulator load_track service. Coordinates are ROS REP 103 ENU map-frame meters. This file is the single source of truth; TRACK_SCHEMA in fsds_control_node.py loads it at runtime.",
+  "type": "object",
+  "required": ["name", "x", "y", "color", "centerline", "start_position", "start_orientation", "start_finish_line"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Track name published in signal/go.track after load_track succeeds."
+    },
+    "x": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "number" },
+      "description": "Cone x-coordinates in ROS REP 103 ENU map-frame meters."
+    },
+    "y": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "number" },
+      "description": "Cone y-coordinates in ROS REP 103 ENU map-frame meters."
+    },
+    "color": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer", "enum": [1, 2, 3] },
+      "description": "Cone color: 1 = left (mini blue), 2 = right (mini yellow), 3 = mini orange."
+    },
+    "centerline": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": { "type": "number" }
+      },
+      "description": "Closed circuit centerline coordinates [[x, y], ...] in ROS REP 103 ENU map-frame meters. First and last point must be identical."
+    },
+    "start_position": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "number" },
+      "description": "Vehicle starting position [x, y] in ROS REP 103 ENU map-frame meters."
+    },
+    "start_orientation": {
+      "type": "number",
+      "description": "Vehicle starting yaw in REP 103 degrees about +Z: zero along +X, counter-clockwise positive."
+    },
+    "start_finish_line": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": { "type": "number" }
+      },
+      "description": "Big-orange cone coordinates [[x, y], ...] in ROS REP 103 ENU map-frame meters for the start/finish line."
+    }
+  },
+  "additionalProperties": false
+}

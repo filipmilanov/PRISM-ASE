@@ -5,12 +5,9 @@ This directory contains all code related to the telemetry visualization feature 
 ## Structure
 
 ```
-components/telemetry-view/
+telemetry-view/
 ├── TelemetryView.tsx          # Main telemetry page component
-├── ConnectionStatus.tsx       # Zenoh and Rerun connection status display
-├── TelemetryCards.tsx         # Telemetry data cards (speed, yaw, position, etc.)
-├── TopicFreshness.tsx         # ROS topic freshness indicators
-├── UrlConfig.tsx              # Runtime configuration display
+├── LayoutHelp.tsx             # Layout help guide for Rerun visualization
 ├── domain/                    # Domain models and state management
 │   ├── sceneEvents.ts         # Event types for scene updates
 │   └── sceneState.ts          # Immutable state management
@@ -19,17 +16,17 @@ components/telemetry-view/
     ├── RerunSink.ts           # Visualization sink interface
     ├── RerunEncoder.ts        # Telemetry data encoding for Rerun
     ├── entityPaths.ts         # Rerun entity path constants
-    ├── timelines.ts           # Timeline constants
-    └── wasm/                  # WASM encoder modules
+    ├── segmentNaming.ts       # Recording segment naming utilities
+    ├── recordingStorage.ts    # OPFS-based .rrd recording storage (future use)
+    └── wasm/                  # WASM encoder modules (Rust → wasm-pack)
 ```
 
 ## Features
 
-- **Telemetry-only visualization** - Time series plots for car telemetry (speed, yaw, position, etc.)
 - **Live data streaming** - Real-time data via Zenoh middleware
-- **Rerun integration** - Uses Rerun web viewer for visualization
+- **Rerun integration** - Uses Rerun web viewer for 3D visualization
 - **State preservation** - View state is preserved when switching tabs
-- **No 3D visualization** - 3D world view is intentionally disabled (will be implemented separately)
+- **Layout help** - Built-in guide for Rerun blueprint loading
 
 ## Dependencies
 

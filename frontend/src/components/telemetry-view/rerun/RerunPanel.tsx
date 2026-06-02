@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { WebViewer } from '@rerun-io/web-viewer'
-import type { LogChannel } from '@rerun-io/web-viewer'
 
 import { RerunSink, type RerunSinkStatus } from './RerunSink'
-import { createBrowserRerunEncoder, type BrowserRerunEncoder } from './RerunEncoder'
-const RECORDING_ID = 'prism-viz-rerun'
+import { createBrowserRerunEncoder } from './RerunEncoder'
+import type { VisualizationSink } from '../domain/sceneEvents'
+
+const RECORDING_NAME = 'prism-recording'
 
 type Props = {
   rotationToken: number
@@ -13,18 +14,40 @@ type Props = {
   onTransitionFrame: (dataUrl: string | null) => void
 }
 
-export function RerunPanel({ onSinkReady, onStatus, onTransitionFrame, rotationToken }: Props) {
+export interface RerunPanelHandle {
+  createRecordingSink(segmentName: string): Promise<VisualizationSink>
+}
+
+export const RerunPanel = forwardRef<RerunPanelHandle, Props>(function RerunPanel(
+  { onSinkReady, onStatus, onTransitionFrame, rotationToken },
+  ref,
+) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const viewerRef = useRef<WebViewer | null>(null)
-  const channelRef = useRef<LogChannel | null>(null)
-  const sinkRef = useRef<RerunSink | null>(null)
-  const encoderRef = useRef<BrowserRerunEncoder | null>(null)
-  const installationSeqRef = useRef(0)
 
-  async function ensureEncoder() {
-    encoderRef.current ??= await createBrowserRerunEncoder()
-    return encoderRef.current
-  }
+  useImperativeHandle(
+    ref,
+    () => ({
+      async createRecordingSink(segmentName: string): Promise<VisualizationSink> {
+        const viewer = viewerRef.current
+        if (viewer === null) {
+          throw new Error('Rerun viewer not ready yet')
+        }
+        const encoder = await createBrowserRerunEncoder(RECORDING_NAME, segmentName)
+        const channel = viewer.open_channel(segmentName)
+        return new RerunSink(
+          channel,
+          (status) => {
+            if (status.state === 'error') {
+              console.error('[RerunSink recording] encoding error:', status.message)
+            }
+          },
+          encoder,
+        )
+      },
+    }),
+    [],
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -47,39 +70,15 @@ export function RerunPanel({ onSinkReady, onStatus, onTransitionFrame, rotationT
           viewer.stop()
           return
         }
-        await installRerunSink(viewer)
+        onSinkReady(null)
+        onTransitionFrame(null)
+        onStatus({ state: 'ready', message: 'Rerun viewer ready' })
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         onTransitionFrame(null)
         onStatus({ state: 'error', message })
         onSinkReady(null)
       }
-    }
-
-    async function installRerunSink(viewer: WebViewer) {
-      const installationSeq = ++installationSeqRef.current
-      const previousSink = sinkRef.current
-      const encoder = await ensureEncoder()
-
-      const channel = viewer.open_channel('prism-live')
-      channelRef.current = channel
-      if (
-        cancelled ||
-        installationSeq !== installationSeqRef.current ||
-        viewerRef.current !== viewer
-      ) {
-        channel.close()
-        return
-      }
-
-      const sink = new RerunSink(channel, onStatus, encoder)
-      sinkRef.current = sink
-      onSinkReady(sink)
-      viewer.set_active_recording_id(RECORDING_ID)
-      onTransitionFrame(null)
-      onStatus({ state: 'ready', message: 'Rerun viewer started; browser RRD encoder ready' })
-
-      previousSink?.dispose()
     }
 
     void startViewer()
@@ -89,9 +88,6 @@ export function RerunPanel({ onSinkReady, onStatus, onTransitionFrame, rotationT
       const frame = viewerRef.current?.canvas?.toDataURL() ?? null
       onTransitionFrame(frame)
       onSinkReady(null)
-      sinkRef.current?.dispose()
-      sinkRef.current = null
-      channelRef.current = null
       viewerRef.current?.stop()
       viewerRef.current = null
     }
@@ -102,4 +98,4 @@ export function RerunPanel({ onSinkReady, onStatus, onTransitionFrame, rotationT
       <div className="rerun-panel" ref={containerRef} />
     </div>
   )
-}
+})

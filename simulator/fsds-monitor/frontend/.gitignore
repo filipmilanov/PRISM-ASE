@@ -1,0 +1,5 @@
+node_modules/
+dist/
+
+# Override repo-root lib/ ignore — we use src/lib/ for TypeScript modules
+!src/lib/

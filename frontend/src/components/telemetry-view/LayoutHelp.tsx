@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation, Trans } from 'react-i18next'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
@@ -19,11 +20,11 @@ import FileUploadIcon from '@mui/icons-material/FileUpload'
 import GridViewIcon from '@mui/icons-material/GridView'
 
 interface LayoutHelpProps {
-  /** Optional: show as icon button or text button */
   variant?: 'icon' | 'button'
 }
 
 export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [activeStep, setActiveStep] = useState(0)
 
@@ -32,86 +33,83 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
 
   const steps = [
     {
-      label: 'Open Layout Menu',
+      label: t('layoutHelp.openLayoutMenu'),
       description: (
         <>
           <Typography variant="body2" sx={{ mb: 2 }}>
-            Click the <strong>Rerun logo</strong> in the top-left corner of the visualization panel.
+            <Trans i18nKey="layoutHelp.openLayoutMenuDesc">
+              Click the <strong>Rerun logo</strong> in the top-left corner of the visualization
+              panel.
+            </Trans>
           </Typography>
           <Paper sx={{ p: 2, bgcolor: 'grey.800' }}>
             <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>
-              💡 The menu icon is located at the very top-left of the Rerun viewer
+              💡 {t('layoutHelp.openLayoutMenuTip')}
             </Typography>
           </Paper>
         </>
       ),
     },
     {
-      label: 'Save Current Layout',
+      label: t('layoutHelp.saveCurrentLayout'),
       description: (
         <>
           <Typography variant="body2" sx={{ mb: 2 }}>
-            To save your current panel arrangement:
+            {t('layoutHelp.saveDescLead')}
           </Typography>
           <Box component="ol" sx={{ pl: 2, '& li': { mb: 1 } }}>
             <li>
-              <Typography variant="body2">
-                Arrange panels as you prefer (drag borders to resize, use panel controls to
-                split/merge)
-              </Typography>
+              <Typography variant="body2">{t('layoutHelp.saveStep1')}</Typography>
             </li>
             <li>
               <Typography variant="body2">
-                Click <strong>Rerun logo → "Save blueprint..."</strong>
+                <Trans i18nKey="layoutHelp.saveStep2">
+                  Click <strong>Rerun logo → &quot;Save blueprint...&quot;</strong>
+                </Trans>
               </Typography>
             </li>
             <li>
-              <Typography variant="body2">
-                The <code>.rbl</code> file will be saved to your browser's download location
-              </Typography>
+              <Typography variant="body2">{t('layoutHelp.saveStep3')}</Typography>
             </li>
           </Box>
           <Paper sx={{ p: 1.5, bgcolor: 'success.900', mt: 2 }}>
             <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <FileDownloadIcon fontSize="small" color="success" />
-              <strong>Tip:</strong> Name your layout descriptively (e.g., "dashboard_view.rbl")
+              <strong>{t('layoutHelp.saveTipLabel')}</strong> {t('layoutHelp.saveTipText')}
             </Typography>
           </Paper>
         </>
       ),
     },
     {
-      label: 'Load a Layout',
+      label: t('layoutHelp.loadLayout'),
       description: (
         <>
           <Typography variant="body2" sx={{ mb: 2 }}>
-            To load a saved layout:
+            {t('layoutHelp.loadDescLead')}
           </Typography>
           <Box component="ol" sx={{ pl: 2, '& li': { mb: 1 } }}>
             <li>
               <Typography variant="body2">
-                Click <strong>Rerun logo → "Open file..."</strong>
+                <Trans i18nKey="layoutHelp.loadStep1">
+                  Click <strong>Rerun logo → &quot;Open file...&quot;</strong>
+                </Trans>
               </Typography>
             </li>
             <li>
-              <Typography variant="body2">
-                Navigate to your browser's download location to select the <code>.rbl</code> file
-              </Typography>
+              <Typography variant="body2">{t('layoutHelp.loadStep2')}</Typography>
             </li>
             <li>
-              <Typography variant="body2">
-                Select the <code>.rbl</code> file you want to load
-              </Typography>
+              <Typography variant="body2">{t('layoutHelp.loadStep3')}</Typography>
             </li>
             <li>
-              <Typography variant="body2">The layout will be applied immediately!</Typography>
+              <Typography variant="body2">{t('layoutHelp.loadStep4')}</Typography>
             </li>
           </Box>
           <Paper sx={{ p: 1.5, bgcolor: 'info.900', mt: 2 }}>
             <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <FileUploadIcon fontSize="small" color="info" />
-              <strong>Available layouts:</strong> layout.rbl (default), and any custom layouts you
-              or your team saved
+              <strong>{t('layoutHelp.loadTipLabel')}</strong> {t('layoutHelp.loadTipText')}
             </Typography>
           </Paper>
         </>
@@ -122,25 +120,25 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
   return (
     <>
       {variant === 'icon' ? (
-        <Tooltip title="Layout Help">
+        <Tooltip title={t('layoutHelp.layoutHelp')}>
           <IconButton onClick={handleOpen} size="small" sx={{ color: 'text.secondary' }}>
             <HelpOutlineIcon />
           </IconButton>
         </Tooltip>
       ) : (
         <Button onClick={handleOpen} startIcon={<HelpOutlineIcon />} size="small">
-          Layout Help
+          {t('layoutHelp.layoutHelp')}
         </Button>
       )}
 
       <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth>
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <GridViewIcon />
-          Layout Management Guide
+          {t('layoutHelp.layoutManagementGuide')}
         </DialogTitle>
         <DialogContent dividers>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Customize your visualization layout by saving and loading different panel arrangements.
+            {t('layoutHelp.guideDescription')}
           </Typography>
 
           <Stepper activeStep={activeStep} orientation="vertical">
@@ -161,7 +159,7 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
           <Box>
             {activeStep > 0 && (
               <Button onClick={() => setActiveStep((step) => step - 1)} size="small">
-                Previous
+                {t('layoutHelp.previous')}
               </Button>
             )}
           </Box>
@@ -172,11 +170,11 @@ export function LayoutHelp({ variant = 'icon' }: LayoutHelpProps) {
                 variant="contained"
                 size="small"
               >
-                Next
+                {t('layoutHelp.next')}
               </Button>
             )}
             <Button onClick={handleClose} variant="outlined" size="small">
-              Close
+              {t('layoutHelp.close')}
             </Button>
           </Box>
         </DialogActions>

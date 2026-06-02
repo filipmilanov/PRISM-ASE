@@ -1,1 +1,0 @@
-"""PRISM adapter node package."""

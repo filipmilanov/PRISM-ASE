@@ -1,11 +1,4 @@
-import type { CarDatum, ConeDatum, Point2D } from './types'
-
-type QuaternionLike = {
-  x?: number
-  y?: number
-  z?: number
-  w?: number
-}
+import type { CarDatum, ControllerProbeDatum, WheelStatesDatum, Quat, Vec3 } from './types'
 
 type StampLike = {
   sec?: number
@@ -15,75 +8,120 @@ type StampLike = {
 
 type MessageRecord = Record<string, unknown>
 
-export function yawFromQuaternion(quaternion: QuaternionLike): number {
-  const x = quaternion.x ?? 0
-  const y = quaternion.y ?? 0
-  const z = quaternion.z ?? 0
-  const w = quaternion.w ?? 1
-  const siny = 2 * (w * z + x * y)
-  const cosy = 1 - 2 * (y * y + z * z)
-  return Math.atan2(siny, cosy)
+function vec3FromRecord(record: MessageRecord | null): Vec3 {
+  if (!record) {
+    return { x: 0, y: 0, z: 0 }
+  }
+  return {
+    x: numberField(record, 'x'),
+    y: numberField(record, 'y'),
+    z: numberField(record, 'z'),
+  }
 }
 
-export function normalizeCones(message: MessageRecord): ConeDatum[] {
-  const cones = Array.isArray(message.cones) ? message.cones : []
-  return cones.flatMap((cone) => {
-    if (!cone || typeof cone !== 'object') {
-      return []
-    }
-    const coneRecord = cone as MessageRecord
-    const pose = asOptionalRecord(coneRecord.pose)
-    const position = asOptionalRecord(pose?.position)
-    if (!position) {
-      return []
-    }
-    const normalized: ConeDatum = {
-      x: numberField(position, 'x'),
-      y: numberField(position, 'y'),
-      color: numberField(coneRecord, 'color'),
-    }
-    const confidence = optionalNumberField(coneRecord, 'confidence')
-    if (confidence !== undefined) {
-      normalized.confidence = confidence
-    }
-    return [normalized]
-  })
+function quatFromRecord(record: MessageRecord | null): Quat {
+  if (!record) {
+    return { x: 0, y: 0, z: 0, w: 1 }
+  }
+  return {
+    x: optionalNumberField(record, 'x') ?? 0,
+    y: optionalNumberField(record, 'y') ?? 0,
+    z: optionalNumberField(record, 'z') ?? 0,
+    w: optionalNumberField(record, 'w') ?? 1,
+  }
 }
 
-export function normalizeGlobalPath(message: MessageRecord): Point2D[] {
-  const poses = Array.isArray(message.poses) ? message.poses : []
-  return poses.flatMap((entry) => {
-    const pose = asOptionalRecord(asOptionalRecord(entry)?.pose)
-    const position = asOptionalRecord(pose?.position)
-    if (!position) {
-      return []
-    }
-    return [
-      {
-        x: numberField(position, 'x'),
-        y: numberField(position, 'y'),
-      },
-    ]
-  })
-}
+export function normalizeOdometry(message: MessageRecord): CarDatum {
+  const poseWithCov = asRecord(message.pose, 'odom.pose')
+  const pose = asRecord(poseWithCov.pose, 'odom.pose.pose')
+  const position = vec3FromRecord(asRecord(pose.position, 'odom.pose.pose.position'))
+  const orientation = quatFromRecord(asRecord(pose.orientation, 'odom.pose.pose.orientation'))
 
-export function normalizeCarState(message: MessageRecord): CarDatum {
-  const pose = asRecord(message.pose, 'carstate.pose')
-  const position = asRecord(pose.position, 'carstate.pose.position')
-  const orientation = asRecord(pose.orientation, 'carstate.pose.orientation')
-  const velocity = asRecord(message.velocity, 'carstate.velocity')
-  const linear = asRecord(velocity.linear, 'carstate.velocity.linear')
-  const angular = asOptionalRecord(velocity.angular)
+  const twistWithCov = asRecord(message.twist, 'odom.twist')
+  const twist = asRecord(twistWithCov.twist, 'odom.twist.twist')
+  const linear = vec3FromRecord(asRecord(twist.linear, 'odom.twist.twist.linear'))
+  const angular = asOptionalRecord(twist.angular)
+
   const stamp = asOptionalRecord(asOptionalRecord(message.header)?.stamp)
 
   return {
-    x: numberField(position, 'x'),
-    y: numberField(position, 'y'),
-    yaw: yawFromQuaternion(orientation),
-    speedMps: numberField(linear, 'x'),
-    yawRateRadS: angular ? numberField(angular, 'z') : 0,
-    steeringAngleRad: optionalNumberField(message, 'current_steering_angle') ?? 0,
+    pose: { position, orientation },
+    velocity: {
+      linear,
+      angular: {
+        x: angular ? numberField(angular, 'x') : 0,
+        y: angular ? numberField(angular, 'y') : 0,
+        z: angular ? numberField(angular, 'z') : 0,
+      },
+    },
+    steeringAngleRad: 0,
     stampLabel: stamp ? formatRosStamp(stamp) : 'n/a',
+    stampNs: stamp ? rosStampToNanoseconds(stamp) : null,
+  }
+}
+
+export function normalizeControlCommand(message: MessageRecord): {
+  throttle: number
+  steering: number
+  brake: number
+  stampNs: bigint | null
+} {
+  const stamp = asOptionalRecord(asOptionalRecord(message.header)?.stamp)
+  return {
+    throttle: numberField(message, 'throttle'),
+    steering: numberField(message, 'steering'),
+    brake: numberField(message, 'brake'),
+    stampNs: stamp ? rosStampToNanoseconds(stamp) : null,
+  }
+}
+
+export function normalizeExtraInfo(message: MessageRecord): {
+  dooCounter: number
+  laps: number
+} {
+  return {
+    dooCounter: numberField(message, 'doo_counter'),
+    laps: numberField(message, 'laps'),
+  }
+}
+
+export function normalizeControllerProbe(message: MessageRecord): ControllerProbeDatum {
+  const stamp = asOptionalRecord(asOptionalRecord(message.header)?.stamp)
+  return {
+    crossTrackError: numberField(message, 'cross_track_error'),
+    headingError: numberField(message, 'heading_error'),
+    speedError: numberField(message, 'speed_error'),
+    lookaheadDistance: numberField(message, 'lookahead_distance'),
+    pathCurvature: numberField(message, 'path_curvature'),
+    arcLengthPosition: numberField(message, 'arc_length_position'),
+    currentSpeedMps: numberField(message, 'current_speed_mps'),
+    targetSpeedMps: numberField(message, 'target_speed_mps'),
+    steeringCmd: numberField(message, 'steering_cmd'),
+    steeringRawRad: numberField(message, 'steering_raw_rad'),
+    throttleCmd: numberField(message, 'throttle_cmd'),
+    brakeCmd: numberField(message, 'brake_cmd'),
+    integrator: numberField(message, 'integrator'),
+    longitudinalSaturated: booleanField(message, 'longitudinal_saturated'),
+    controllerMode: numberField(message, 'controller_mode'),
+    stampNs: stamp ? rosStampToNanoseconds(stamp) : null,
+  }
+}
+
+export function normalizeWheelStates(message: MessageRecord): WheelStatesDatum {
+  const stamp = asOptionalRecord(asOptionalRecord(message.header)?.stamp)
+  return {
+    flRpm: numberField(message, 'fl_rpm'),
+    frRpm: numberField(message, 'fr_rpm'),
+    rlRpm: numberField(message, 'rl_rpm'),
+    rrRpm: numberField(message, 'rr_rpm'),
+    flRotationAngle: numberField(message, 'fl_rotation_angle'),
+    frRotationAngle: numberField(message, 'fr_rotation_angle'),
+    rlRotationAngle: numberField(message, 'rl_rotation_angle'),
+    rrRotationAngle: numberField(message, 'rr_rotation_angle'),
+    flSteeringAngle: numberField(message, 'fl_steering_angle'),
+    frSteeringAngle: numberField(message, 'fr_steering_angle'),
+    rlSteeringAngle: numberField(message, 'rl_steering_angle'),
+    rrSteeringAngle: numberField(message, 'rr_steering_angle'),
     stampNs: stamp ? rosStampToNanoseconds(stamp) : null,
   }
 }
@@ -118,6 +156,14 @@ function numberField(record: MessageRecord, key: string): number {
   const value = record[key]
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw new Error(`expected finite number at '${key}'`)
+  }
+  return value
+}
+
+function booleanField(record: MessageRecord, key: string): boolean {
+  const value = record[key]
+  if (typeof value !== 'boolean') {
+    throw new Error(`expected boolean at '${key}'`)
   }
   return value
 }

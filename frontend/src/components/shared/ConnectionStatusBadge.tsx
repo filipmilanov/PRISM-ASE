@@ -1,23 +1,35 @@
 import { Box, Chip, Typography } from '@mui/material'
+import { useTranslation } from 'react-i18next'
 
-export type ConnectionStatusType = 'connected' | 'connecting' | 'disconnected' | 'error' | 'ready'
+export type ConnectionStatusType =
+  | 'connected'
+  | 'connecting'
+  | 'disconnected'
+  | 'error'
+  | 'live'
+  | 'ready'
 
 interface ConnectionStatusBadgeProps {
-  label: string
+  label?: string
   status: ConnectionStatusType
   message?: string | null
-  details?: string | null
 }
 
-export function ConnectionStatusBadge({
-  label,
-  status,
-  message,
-  details,
-}: ConnectionStatusBadgeProps) {
+function deriveErrorReason(message: string): string {
+  if (/timeout/i.test(message)) return 'Timeout'
+  // Extract first 1-2 meaningful words, stripping common prefixes
+  const cleaned = message.replace(/^connection\s+/i, '').replace(/[.!?].*$/, '')
+  const words = cleaned.split(/\s+/).slice(0, 2)
+  return words.join(' ') || ''
+}
+
+export function ConnectionStatusBadge({ label, status, message }: ConnectionStatusBadgeProps) {
+  const { t } = useTranslation()
+
   const getStatusColor = (): 'default' | 'success' | 'error' | 'warning' => {
     switch (status) {
       case 'connected':
+      case 'live':
       case 'ready':
         return 'success'
       case 'connecting':
@@ -32,38 +44,52 @@ export function ConnectionStatusBadge({
   const getStatusText = (): string => {
     switch (status) {
       case 'connected':
-        return 'Connected'
+        return t('connectionStatus.connected')
+      case 'live':
+        return t('connectionStatus.live')
       case 'ready':
-        return 'Ready'
+        return t('connectionStatus.ready')
       case 'connecting':
-        return 'Connecting'
+        return t('connectionStatus.connecting')
       case 'error':
-        return 'Error'
+        return message
+          ? t('connectionStatus.errorReason', { reason: deriveErrorReason(message) })
+          : t('connectionStatus.error')
       default:
-        return 'Disconnected'
+        return t('connectionStatus.disconnected')
     }
   }
 
   return (
-    <Box sx={{ mb: 2 }}>
-      <Typography variant="subtitle2" sx={{ mb: 0.5, fontWeight: 600 }}>
-        {label}
-      </Typography>
-      <Chip label={getStatusText()} color={getStatusColor()} size="small" sx={{ mb: 1 }} />
-      {message && (
+    <Box sx={{ mb: label ? 1.5 : 0 }}>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          mb: message && status !== 'error' ? 0.25 : 0,
+        }}
+      >
+        {label && (
+          <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+            {label}
+          </Typography>
+        )}
+        <Chip
+          label={getStatusText()}
+          color={getStatusColor()}
+          size="small"
+          sx={{ fontSize: '0.75rem' }}
+        />
+      </Box>
+      {message && status !== 'error' && (
         <Typography
-          variant="body2"
+          variant="caption"
           sx={{
-            color: status === 'error' ? 'error.main' : 'text.secondary',
-            mb: details ? 0.5 : 0,
+            color: 'text.secondary',
           }}
         >
           {message}
-        </Typography>
-      )}
-      {details && (
-        <Typography variant="caption" color="text.secondary">
-          {details}
         </Typography>
       )}
     </Box>

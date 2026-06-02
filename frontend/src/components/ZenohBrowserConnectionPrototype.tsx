@@ -1,88 +1,48 @@
 import { Container, Typography, Box, Paper } from '@mui/material'
 import { useTranslation } from 'react-i18next'
+import { useMemo } from 'react'
 import { ConnectionStatusBadge } from './shared/ConnectionStatusBadge'
-import { ParameterForm } from './zenoh-browser-connection/ParameterForm'
-import { PubSubTest } from './zenoh-browser-connection/PubSubTest'
-import { useZenohConnection } from '../hooks/useZenohConnection'
+import { SimControlPanel } from './connection/SimControlPanel'
+import { useZenohSession } from '../context/useZenohSession'
+import { contractKeyExprs } from '../lib/contractKeyExprs'
+import type { SimControlKeyExpressions } from '../lib/simControl'
 
-// Default Zenoh router URL - can be configured via environment variable
-const ZENOH_ROUTER_URL = import.meta.env.VITE_ZENOH_ROUTER_URL || 'ws://localhost:10000'
-
-/**
- * ZenohBrowserConnectionPrototype - FR-08 Zenoh-TS Browser Connection Prototype
- *
- * Browser-based Zenoh connection demonstrating:
- * - Real-time parameter control via Zenoh services
- * - Pub-sub smoke test for CarState messages
- *
- * Related to work item #104
- */
 export function ZenohBrowserConnectionPrototype() {
   const { t } = useTranslation()
-  const connection = useZenohConnection(ZENOH_ROUTER_URL)
+  const { status, error, routerUrl, session, contract } = useZenohSession()
+
+  const simControlKeyExprs: SimControlKeyExpressions | null = useMemo(() => {
+    const all = contractKeyExprs(contract)
+    if (!all) return null
+    return {
+      pauseSimulation: all.pauseSimulation,
+      resetSimulation: all.resetSimulation,
+      loadRandomTrack: all.loadRandomTrack,
+    }
+  }, [contract])
 
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        bgcolor: 'background.default',
-        py: 3,
-      }}
-    >
+    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', py: 3 }}>
       <Container maxWidth="md">
         <Box sx={{ mb: 3 }}>
-          <Typography
-            variant="overline"
-            sx={{
-              color: 'text.secondary',
-              letterSpacing: 1.5,
-            }}
-          >
+          <Typography variant="overline" sx={{ color: 'text.secondary', letterSpacing: 1.5 }}>
             {t('testbed.overline')}
           </Typography>
-          <Typography
-            variant="h3"
-            gutterBottom
-            sx={{
-              color: 'text.primary',
-              fontWeight: 500,
-            }}
-          >
-            Zenoh-TS Browser Connection Prototype
+          <Typography variant="h3" gutterBottom sx={{ color: 'text.primary', fontWeight: 500 }}>
+            {t('connection.heading')}
           </Typography>
-          <Typography
-            variant="subtitle1"
-            sx={{
-              color: 'text.secondary',
-              mb: 2,
-            }}
-          >
-            Schema-driven React form for Pure Pursuit primary group parameter control
+          <Typography variant="subtitle1" sx={{ color: 'text.secondary', mb: 2 }}>
+            {t('connection.subtitle')}
           </Typography>
         </Box>
 
-        <Paper
-          elevation={0}
-          sx={{
-            p: 3,
-            mb: 2,
-            bgcolor: 'background.paper',
-            borderRadius: 2,
-          }}
-        >
-          <Typography variant="h6" gutterBottom sx={{ color: 'text.primary' }}>
-            Connection Status
-          </Typography>
-          <ConnectionStatusBadge
-            label="Zenoh Connection"
-            status={connection.status}
-            message={connection.error}
-            details={
-              connection.status === 'connecting'
-                ? 'Preparing browser session...'
-                : `Router: ${connection.routerUrl}`
-            }
-          />
+        <Paper elevation={0} sx={{ p: 3, mb: 2, bgcolor: 'background.paper', borderRadius: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
+            <Typography variant="h6" sx={{ color: 'text.primary' }}>
+              {t('connection.connectionStatus')}
+            </Typography>
+            <ConnectionStatusBadge status={status} message={error} />
+          </Box>
           <Box
             sx={{
               mt: 2,
@@ -97,30 +57,26 @@ export function ZenohBrowserConnectionPrototype() {
               variant="caption"
               sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}
             >
-              Router URL
+              {t('connection.routerUrl')}
             </Typography>
             <Typography
               variant="body2"
-              sx={{
-                color: '#FF8C00',
-                fontFamily: 'monospace',
-                wordBreak: 'break-all',
-              }}
+              sx={{ color: '#FF8C00', fontFamily: 'monospace', wordBreak: 'break-all' }}
             >
-              {connection.routerUrl}
+              {routerUrl}
             </Typography>
           </Box>
         </Paper>
 
-        <ParameterForm
-          connected={connection.status === 'connected'}
-          routerUrl={connection.routerUrl}
-          session={connection.session}
-        />
-
-        <Box sx={{ mt: 2 }}>
-          <PubSubTest connected={connection.status === 'connected'} session={connection.session} />
-        </Box>
+        {simControlKeyExprs && (
+          <Box sx={{ mt: 2 }}>
+            <SimControlPanel
+              connected={status === 'connected'}
+              session={session}
+              keyExprs={simControlKeyExprs}
+            />
+          </Box>
+        )}
 
         <Box
           sx={{
@@ -133,9 +89,8 @@ export function ZenohBrowserConnectionPrototype() {
           }}
         >
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            <strong style={{ color: '#FF6F00' }}>Note:</strong> This is a prototype demonstrating
-            the browser-based Zenoh connection architecture. Full CDR serialization and Zenoh-TS
-            integration will be implemented in subsequent iterations.
+            <strong style={{ color: '#FF6F00' }}>{t('connection.noteLabel')}</strong>{' '}
+            {t('connection.noteText')}
           </Typography>
         </Box>
       </Container>

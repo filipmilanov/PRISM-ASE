@@ -10,6 +10,8 @@ export type RerunSinkStatus =
 export class RerunSink implements VisualizationSink {
   private staticLogged = false
   private disabled = false
+  private buffer: SceneEvent[] = []
+  private flushScheduled = false
 
   constructor(
     private readonly channel: LogChannel,
@@ -21,22 +23,42 @@ export class RerunSink implements VisualizationSink {
     if (this.disabled) {
       return
     }
+    this.buffer.push(event)
+    this.scheduleFlush()
+  }
+
+  dispose(): void {
+    this.channel.close()
+  }
+
+  private scheduleFlush(): void {
+    if (this.flushScheduled) {
+      return
+    }
+    this.flushScheduled = true
+    requestAnimationFrame(() => {
+      this.flushScheduled = false
+      this.flush()
+    })
+  }
+
+  private flush(): void {
+    const batch = this.buffer.splice(0)
+    if (batch.length === 0) {
+      return
+    }
     try {
       if (!this.staticLogged) {
         this.sendChunks(this.encoder.encodeStaticScene())
         this.staticLogged = true
       }
-      this.sendChunks(await this.encoder.encodeEvent(event))
+      this.sendChunks(this.encoder.encodeEventBatch(batch))
       this.onStatus({ state: 'ready', message: 'Rerun channel ready' })
     } catch (error) {
       this.disabled = true
       const message = error instanceof Error ? error.message : String(error)
       this.onStatus({ state: 'error', message })
     }
-  }
-
-  dispose(): void {
-    this.channel.close()
   }
 
   private sendChunks(chunks: EncodedRerunChunk[]): void {

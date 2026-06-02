@@ -1,11 +1,17 @@
 import type { Sample, Subscriber } from '@eclipse-zenoh/zenoh-ts'
-
-import type { SceneEvent } from '../components/telemetry-view/domain/sceneEvents'
+import type { SceneEvent, ParamState } from '../components/telemetry-view/domain/sceneEvents'
 import { getReader } from './cdr'
-import { normalizeCarState, normalizeCones, normalizeGlobalPath } from './normalize'
+import {
+  normalizeControlCommand,
+  normalizeControllerProbe,
+  normalizeExtraInfo,
+  normalizeOdometry,
+  normalizeWheelStates,
+} from './normalize'
 import type { ProtocolContract } from './protocol'
 import type { ConnectionState } from './types'
 import { openSession } from './zenohClient'
+import { PARAMETER_CATALOG } from '../lib/parameterCatalog'
 
 type StreamListeners = {
   onEvent: (event: SceneEvent) => void
@@ -22,6 +28,7 @@ installWebSocketProbe()
 
 export class LiveStream {
   private closed = false
+  private paused = false
   private liveSeen = false
   private reconnectHandle: ReturnType<typeof setTimeout> | null = null
   private session: Awaited<ReturnType<typeof openSession>> | null = null
@@ -45,6 +52,14 @@ export class LiveStream {
     await this.disconnect()
   }
 
+  pause(): void {
+    this.paused = true
+  }
+
+  resume(): void {
+    this.paused = false
+  }
+
   private async connect(): Promise<void> {
     this.emitStatus('connecting', `Connecting to ${this.routerUrl}`)
     try {
@@ -53,8 +68,9 @@ export class LiveStream {
       installSessionTrace(this.session)
       this.liveSeen = false
       await this.subscribeWildcard()
+      await this.subscribeParameterEvents()
       if (!this.liveSeen) {
-        this.emitStatus('connecting', 'Connected. Waiting for topic data...')
+        this.emitStatus('connected', 'Connected. Waiting for topic data...')
       }
     } catch (error) {
       traceError('connect failed', error)
@@ -118,47 +134,136 @@ export class LiveStream {
     this.subscribers.push(subscriber)
   }
 
+  private async subscribeParameterEvents(): Promise<void> {
+    if (!this.session) {
+      return
+    }
+    const rosDomainId = this.contract.rosDomainId
+    const paramWildcard = `${rosDomainId}/parameter_events/**`
+    const cat = new Map(PARAMETER_CATALOG.map((p) => [p.name, p]))
+    const reader = getReader('rcl_interfaces/ParameterEvent')
+
+    const subscriber = await this.session.declareSubscriber(paramWildcard, {
+      handler: (sample: Sample) => {
+        if (this.paused) return
+        try {
+          const payload = sample.payload().toBytes()
+          const event = reader.readMessage(payload) as {
+            stamp?: { sec: number; nanosec: number }
+            changed_parameters?: Array<{
+              name: string
+              value: {
+                type: number
+                bool_value: boolean
+                integer_value: number
+                double_value: number
+              }
+            }>
+          }
+          const changed = event.changed_parameters
+          if (!changed || changed.length === 0) return
+
+          const ts = event.stamp ? event.stamp.sec + event.stamp.nanosec / 1e9 : Date.now() / 1000
+
+          const params: ParamState[] = []
+          for (const p of changed) {
+            const spec = cat.get(p.name)
+            if (!spec) continue
+            let value: number | boolean
+            if (spec.rosType === 'bool') {
+              value = p.value.bool_value
+            } else if (spec.rosType === 'int') {
+              value = p.value.integer_value
+            } else {
+              value = p.value.double_value
+            }
+            params.push({ name: p.name, value, updatedAt: ts })
+          }
+          if (params.length > 0) {
+            this.listeners.onEvent({ type: 'parameters', params })
+          }
+        } catch (error) {
+          traceError('param event handling failed', error)
+        }
+      },
+    })
+    this.subscribers.push(subscriber)
+  }
+
   private handleSample(sample: Sample): void {
+    if (this.paused) return
     const keyExpr = sample.keyexpr().toString()
-    const topicKey = topicKeyForKeyExpr(this.contract.zenoh.topics, keyExpr)
-    if (!topicKey) {
+    const rosPath = topicKeyForKeyExpr(this.contract.zenoh.topics, keyExpr)
+    if (!rosPath) {
       return
     }
     if (SKIP_SAMPLE_DECODE) {
-      this.noteLiveSeen(topicKey)
+      this.noteLiveSeen(rosPath)
       return
     }
 
-    const reader = readerForTopic(topicKey)
+    const reader = readerForTopic(rosPath)
     if (!reader) {
       return
     }
     const message = reader.readMessage(sample.payload().toBytes()) as Record<string, unknown>
     if (!SKIP_SAMPLE_PROCESSING) {
-      switch (topicKey) {
-        case 'cones': {
-          const cones = normalizeCones(message)
-          this.listeners.onEvent({ type: 'cones', cones, stampNs: null })
+      switch (rosPath) {
+        case '/fsds/testing_only/odom': {
+          const car = normalizeOdometry(message)
+          this.listeners.onEvent({ type: 'car', car })
           break
         }
-        case 'global_path': {
-          const path = normalizeGlobalPath(message)
-          this.listeners.onEvent({ type: 'centerline', path, stampNs: null })
+        case '/fsds/control_command': {
+          const cmd = normalizeControlCommand(message)
+          this.listeners.onEvent({
+            type: 'controlCommand',
+            throttle: cmd.throttle,
+            steering: cmd.steering,
+            brake: cmd.brake,
+            stampNs: cmd.stampNs,
+          })
           break
         }
-        case 'carstate': {
-          this.listeners.onEvent({ type: 'car', car: normalizeCarState(message) })
+        case '/fsds/prism/testing_only/extra_info': {
+          const info = normalizeExtraInfo(message)
+          this.listeners.onEvent({
+            type: 'extraInfo',
+            dooCounter: info.dooCounter,
+            laps: info.laps,
+            stampNs: null,
+          })
+          break
+        }
+        case '/fsds/testing_only/controller_probe': {
+          const probe = normalizeControllerProbe(message)
+          this.listeners.onEvent({ type: 'controllerProbe', probe })
+          break
+        }
+        case '/fsds/wheel_states': {
+          const wheelStates = normalizeWheelStates(message)
+          this.listeners.onEvent({ type: 'wheelStates', wheelStates })
+          break
+        }
+        case '/clock': {
+          const stamp = message.clock as { sec: number; nanosec: number } | undefined
+          if (stamp && typeof stamp.sec === 'number' && typeof stamp.nanosec === 'number') {
+            const simTimeSec = stamp.sec + stamp.nanosec / 1e9
+            const stampNs =
+              BigInt(Math.trunc(stamp.sec)) * 1_000_000_000n + BigInt(Math.trunc(stamp.nanosec))
+            this.listeners.onEvent({ type: 'simClock', simTimeSec, stampNs })
+          }
           break
         }
       }
     }
-    this.noteLiveSeen(topicKey)
+    this.noteLiveSeen(rosPath)
   }
 
-  private noteLiveSeen(topicKey: keyof ProtocolContract['zenoh']['topics']): void {
+  private noteLiveSeen(rosPath: string): void {
     if (!this.liveSeen) {
       this.liveSeen = true
-      trace(`live seen on ${topicKey}`)
+      trace(`live seen on ${rosPath}`)
       this.emitStatus('live', `Streaming live samples from ${this.routerUrl}`)
     }
   }
@@ -169,31 +274,35 @@ export class LiveStream {
   }
 }
 
-function readerForTopic(topicKey: keyof ProtocolContract['zenoh']['topics']) {
-  switch (topicKey) {
-    case 'cones':
-      return getReader('prism_msgs/ConeArray')
-    case 'global_path':
-      return getReader('nav_msgs/Path')
-    case 'carstate':
-      return getReader('prism_msgs/CarState')
+function readerForTopic(rosPath: string) {
+  switch (rosPath) {
+    case '/fsds/testing_only/odom':
+      return getReader('nav_msgs/Odometry')
+    case '/fsds/control_command':
+      return getReader('fs_msgs/ControlCommand')
+    case '/fsds/prism/testing_only/extra_info':
+      return getReader('fs_msgs/ExtraInfo')
+    case '/fsds/testing_only/controller_probe':
+      return getReader('fs_msgs/ControllerProbe')
+    case '/fsds/wheel_states':
+      return getReader('fs_msgs/WheelStates')
+    case '/clock':
+      return getReader('rosgraph_msgs/Clock')
   }
 }
 
-export function topicKeyForKeyExpr(
-  topics: ProtocolContract['zenoh']['topics'],
-  keyExpr: string,
-): keyof ProtocolContract['zenoh']['topics'] | null {
-  for (const topicKey of Object.keys(topics) as Array<keyof ProtocolContract['zenoh']['topics']>) {
-    const configured = topics[topicKey]
+export function topicKeyForKeyExpr(topics: Record<string, string>, keyExpr: string): string | null {
+  for (const rosPath of Object.keys(topics)) {
+    const configured = topics[rosPath]
+    if (!configured) continue
     if (configured === keyExpr || keyExpr.startsWith(`${configured}/`)) {
-      return topicKey
+      return rosPath
     }
   }
   return null
 }
 
-export function wildcardForTopics(topics: ProtocolContract['zenoh']['topics']): string {
+export function wildcardForTopics(topics: Record<string, string>): string {
   const values = Object.values(topics).filter((value) => value.length > 0)
   const firstKeyExpr = values[0]
   if (!firstKeyExpr) {

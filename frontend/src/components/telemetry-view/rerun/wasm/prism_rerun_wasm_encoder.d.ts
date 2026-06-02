@@ -1,12 +1,10 @@
-/* tslint:disable */
-
 export class RerunWasmEncoder {
   free(): void
   [Symbol.dispose](): void
   drain_initial_rrd(): Uint8Array
   encode_json(command_json: string): Uint8Array
   encode_json_batch(commands_json: string): Uint8Array
-  constructor(application_id: string)
+  constructor(application_id: string, recording_name?: string | null)
 }
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module
@@ -25,7 +23,12 @@ export interface InitOutput {
     b: number,
     c: number,
   ) => [number, number, number, number]
-  readonly rerunwasmencoder_new: (a: number, b: number) => [number, number, number]
+  readonly rerunwasmencoder_new: (
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+  ) => [number, number, number]
   readonly __wbindgen_exn_store: (a: number) => void
   readonly __externref_table_alloc: () => number
   readonly __wbindgen_externrefs: WebAssembly.Table

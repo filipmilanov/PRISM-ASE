@@ -24,6 +24,7 @@ set(DV_PATH_FOLLOWER_SOURCES
   src/track_processor.cpp
   src/pure_pursuit.cpp
   src/longitudinal_controller.cpp
+  src/segment_overrides.cpp
   src/vehicle_info.cpp
 )
 
@@ -80,6 +81,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_longitudinal_controller test/test_longitudinal_controller.cpp)
   target_link_libraries(test_longitudinal_controller dv_path_follower_lib)
+
+  ament_add_gtest(test_segment_overrides test/test_segment_overrides.cpp)
+  target_link_libraries(test_segment_overrides dv_path_follower_lib)
 endif()
 
 ament_package()

@@ -19,6 +19,11 @@ public:
   // Positive u = throttle, negative u = brake (after deadband).
   ControlCommand computeControl(double target_speed_mps,
                                 double current_speed_mps, double dt);
+  ControlCommand computeControl(double target_speed_mps,
+                                double current_speed_mps, double dt,
+                                double throttle_kp, double throttle_ki,
+                                double brake_kp, double brake_ki,
+                                double max_throttle, double max_brake);
 
   void reset();
 

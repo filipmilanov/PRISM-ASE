@@ -33,6 +33,7 @@ import { LanguageSelector } from './components/language-selector/LanguageSelecto
 import { ZenohSessionProvider } from './context/ZenohSessionContext'
 import { ParameterStateProvider } from './context/ParameterStateContext'
 import { SimControlStateProvider } from './context/SimControlStateContext'
+import { SegmentStateProvider } from './context/SegmentStateContext'
 import { RecordingGuardProvider, useRecordingGuard } from './context/RecordingGuardContext'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
@@ -251,21 +252,23 @@ createRoot(document.getElementById('root')!).render(
       <ZenohSessionProvider routerUrl={ZENOH_ROUTER_URL}>
         <ParameterStateProvider>
           <SimControlStateProvider>
-            <BrowserRouter>
-              <RecordingGuardProvider>
-                <Routes>
-                  <Route element={<Shell />}>
-                    <Route index element={<Navigate to="/home" replace />} />
-                    <Route path="/home" element={<HomePage />} />
-                    <Route path="/telemetry" element={null} />
-                    <Route path="/topics" element={null} />
-                    <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
-                    <Route path="/parameters" element={<ParameterTuningPage />} />
-                    <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
-                  </Route>
-                </Routes>
-              </RecordingGuardProvider>
-            </BrowserRouter>
+            <SegmentStateProvider>
+              <BrowserRouter unstable_useTransitions={false}>
+                <RecordingGuardProvider>
+                  <Routes>
+                    <Route element={<Shell />}>
+                      <Route index element={<Navigate to="/home" replace />} />
+                      <Route path="/home" element={<HomePage />} />
+                      <Route path="/telemetry" element={null} />
+                      <Route path="/topics" element={null} />
+                      <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
+                      <Route path="/parameters" element={<ParameterTuningPage />} />
+                      <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
+                    </Route>
+                  </Routes>
+                </RecordingGuardProvider>
+              </BrowserRouter>
+            </SegmentStateProvider>
           </SimControlStateProvider>
         </ParameterStateProvider>
       </ZenohSessionProvider>

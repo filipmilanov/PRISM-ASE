@@ -7,13 +7,14 @@ import CircularProgress from '@mui/material/CircularProgress'
 
 import { useZenohSession } from '../../context/useZenohSession'
 import { getReader } from '../../zenoh/cdr'
-import { normalizeOdometry } from '../../zenoh/normalize'
+import { normalizeExtraInfo, normalizeOdometry } from '../../zenoh/normalize'
 import { ThreeDScene } from './ThreeDScene'
 import type { ConeDatum } from './ConeModels'
 import type { Pose3D, Quat, Vec3 } from '../../zenoh/types'
 
 const ODOM_TOPIC = '/fsds/testing_only/odom'
 const TRACK_TOPIC = '/fsds/prism/testing_only/track'
+const EXTRA_INFO_TOPIC = '/fsds/prism/testing_only/extra_info'
 const FLUSH_INTERVAL_MS = 33 // ~30 fps throttle for cone data
 
 export function ThreeDVisualizationPage() {
@@ -21,13 +22,19 @@ export function ThreeDVisualizationPage() {
   const { contract, session, status } = useZenohSession()
   const hasSession = status === 'connected'
 
-  const [carPose, setCarPose] = useState<Pose3D | null>(null)
+  // Odometry arrives at ~250 Hz. Pose is stored in a ref and applied
+  // imperatively in useFrame: no React re-renders of the scene tree.
+  const carPoseRef = useRef<Pose3D | null>(null)
   const [cones, setCones] = useState<ConeDatum[]>([])
+  const [centerline, setCenterline] = useState<Vec3[]>([])
+  const [laps, setLaps] = useState<number>(-1)
 
   const subscribersRef = useRef<Map<string, Subscriber>>(new Map())
   const pendingConesRef = useRef<ConeDatum[] | null>(null)
+  const lastCenterlineRef = useRef<Vec3[] | null>(null)
   const lastFlushRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const mountedRef = useRef(true)
 
   // Throttled cone flush (~30 fps). Car pose bypasses the throttle.
   const scheduleFlush = useCallback(() => {
@@ -40,20 +47,40 @@ export function ThreeDVisualizationPage() {
       timerRef.current = undefined
       lastFlushRef.current = Date.now()
 
+      if (!mountedRef.current) {
+        pendingConesRef.current = null
+        return
+      }
+
       const coneList = pendingConesRef.current
       if (coneList !== null) {
         pendingConesRef.current = null
-        setCones(coneList)
+        // Empty samples are transient partials. Ignore them.
+        setCones((prev) => (coneList.length === 0 ? prev : coneList))
       }
     }, delay)
   }, [])
 
   const teardownAll = useCallback(() => {
-    const subs = subscribersRef.current
-    for (const [, subscriber] of subs) {
-      void subscriber.undeclare()
+    try {
+      if (timerRef.current !== undefined) {
+        clearTimeout(timerRef.current)
+        timerRef.current = undefined
+      }
+      pendingConesRef.current = null
+
+      const subs = subscribersRef.current
+      for (const [, subscriber] of subs) {
+        if (subscriber) {
+          void subscriber.undeclare().catch(() => {
+            // Swallow undeclare errors during teardown
+          })
+        }
+      }
+      subs.clear()
+    } catch {
+      // Ignore any cleanup errors
     }
-    subs.clear()
   }, [])
 
   useEffect(() => {
@@ -74,10 +101,11 @@ export function ThreeDVisualizationPage() {
           const reader = getReader('nav_msgs/Odometry')
           const subscriber = await session!.declareSubscriber(odomMeta.zenohKeyExpr, {
             handler: (sample: Sample) => {
+              if (cancelled || !mountedRef.current) return
               try {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
-                setCarPose(normalizeOdometry(value).pose)
+                carPoseRef.current = normalizeOdometry(value).pose
               } catch {
                 /* ignore */
               }
@@ -101,10 +129,20 @@ export function ThreeDVisualizationPage() {
           const reader = getReader('fs_msgs/Track')
           const subscriber = await session!.declareSubscriber(trackMeta.zenohKeyExpr, {
             handler: (sample: Sample) => {
+              if (cancelled || !mountedRef.current) return
               try {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
                 pendingConesRef.current = normalizeTrackCones(value)
+                // Centerline is static track geometry. Only push to state on change.
+                const nextCenterline = extractCenterlinePoints(value)
+                if (
+                  nextCenterline.length > 0 &&
+                  !centerlinesEqual(lastCenterlineRef.current, nextCenterline)
+                ) {
+                  lastCenterlineRef.current = nextCenterline
+                  setCenterline(nextCenterline)
+                }
                 scheduleFlush()
               } catch {
                 /* ignore */
@@ -120,6 +158,34 @@ export function ThreeDVisualizationPage() {
           subs.delete(TRACK_TOPIC)
         }
       }
+
+      // Extra info (lap counter): low-frequency, no throttle needed.
+      const extraInfoMeta = contract!.interfaces.topics[EXTRA_INFO_TOPIC]
+      if (extraInfoMeta && !subs.has(EXTRA_INFO_TOPIC)) {
+        subs.set(EXTRA_INFO_TOPIC, null as unknown as Subscriber)
+        try {
+          const reader = getReader('fs_msgs/ExtraInfo')
+          const subscriber = await session!.declareSubscriber(extraInfoMeta.zenohKeyExpr, {
+            handler: (sample: Sample) => {
+              if (cancelled || !mountedRef.current) return
+              try {
+                const payload = sample.payload().toBytes()
+                const value = reader.readMessage(payload) as Record<string, unknown>
+                setLaps(normalizeExtraInfo(value).laps)
+              } catch {
+                /* ignore */
+              }
+            },
+          })
+          if (cancelled) {
+            void subscriber.undeclare()
+          } else {
+            subs.set(EXTRA_INFO_TOPIC, subscriber)
+          }
+        } catch {
+          subs.delete(EXTRA_INFO_TOPIC)
+        }
+      }
     }
 
     void subscribeAll()
@@ -132,11 +198,10 @@ export function ThreeDVisualizationPage() {
 
   useEffect(() => {
     return () => {
-      if (timerRef.current !== undefined) {
-        clearTimeout(timerRef.current)
-      }
+      mountedRef.current = false
+      teardownAll()
     }
-  }, [])
+  }, [teardownAll])
 
   if (!hasSession) {
     return (
@@ -161,7 +226,7 @@ export function ThreeDVisualizationPage() {
 
   return (
     <Box sx={{ height: 'calc(100vh - 64px)', width: '100%' }}>
-      <ThreeDScene carPose={carPose} cones={cones} />
+      <ThreeDScene carPoseRef={carPoseRef} cones={cones} centerline={centerline} laps={laps} />
     </Box>
   )
 }
@@ -176,9 +241,40 @@ interface TrackMessage {
     }
     color?: number
   }>
+  centerline?: Array<{ x?: number; y?: number; z?: number }>
 }
 
 const IDENTITY_QUAT: Quat = { x: 0, y: 0, z: 0, w: 1 }
+
+// Compare centerline arrays by length and endpoint positions.
+function centerlinesEqual(a: Vec3[] | null, b: Vec3[]): boolean {
+  if (a === null || a.length !== b.length) return false
+  if (a.length === 0) return true
+  const a0 = a[0]
+  const b0 = b[0]
+  const aN = a[a.length - 1]
+  const bN = b[b.length - 1]
+  return (
+    a0.x === b0.x &&
+    a0.y === b0.y &&
+    a0.z === b0.z &&
+    aN.x === bN.x &&
+    aN.y === bN.y &&
+    aN.z === bN.z
+  )
+}
+
+function extractCenterlinePoints(value: Record<string, unknown>): Vec3[] {
+  const msg = value as unknown as TrackMessage
+  const centerline = msg.centerline
+  if (!centerline || !Array.isArray(centerline)) return []
+  return centerline
+    .filter(
+      (p): p is { x: number; y: number; z: number } =>
+        typeof p.x === 'number' && typeof p.y === 'number' && typeof p.z === 'number',
+    )
+    .map((p) => ({ x: p.x, y: p.y, z: p.z }) as Vec3)
+}
 
 function normalizeTrackCones(value: Record<string, unknown>): ConeDatum[] {
   const msg = value as unknown as TrackMessage

@@ -128,7 +128,13 @@
   "threeDVisualization": {
     "waitingForConnection": "Warte auf Zenoh-Verbindung...",
     "freeCamera": "Freie Kamera",
-    "chaseCamera": "Verfolgungskamera"
+    "chaseCamera": "Verfolgungskamera",
+    "segmentParamTuning": "Parameter-Abstimmung",
+    "noSegmentSelected": "Segment auswählen, um Parameter abzustimmen",
+    "recenterCamera": "Kamera zentrieren",
+    "editorModeSplitMerge": "Teilen/Zusammenführen",
+    "editorModeSelectEdit": "Auswählen/Bearbeiten",
+    "viewerParamPanel": "Parameter"
   },
   "layoutHelp": {
     "layoutHelp": "Layout-Hilfe",

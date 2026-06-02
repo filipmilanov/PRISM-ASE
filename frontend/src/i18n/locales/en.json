@@ -128,7 +128,16 @@
   "threeDVisualization": {
     "waitingForConnection": "Waiting for Zenoh connection...",
     "freeCamera": "Free Camera",
-    "chaseCamera": "Chase Camera"
+    "chaseCamera": "Chase Camera",
+    "switchToEditor": "Switch to Editor",
+    "switchToViewer": "Switch to Viewer",
+    "cameraDisabledInEditor": "Camera mode locked in Editor",
+    "segmentParamTuning": "Parameter Tuning",
+    "noSegmentSelected": "Select a segment to tune its parameters",
+    "recenterCamera": "Re-center Camera",
+    "editorModeSplitMerge": "Split/Merge Mode",
+    "editorModeSelectEdit": "Select/Edit Mode",
+    "viewerParamPanel": "Parameters"
   },
   "layoutHelp": {
     "layoutHelp": "Layout Help",

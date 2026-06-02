@@ -383,6 +383,9 @@ ros2-dv-stack/contracts/type_hashes/
 # Package managers
 .pnpm-store/
 
+# Search tool ignore files (ripgrep, fd, etc.)
+.ignore
+
 # Editor history
 .history/
 

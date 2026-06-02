@@ -8,7 +8,7 @@
 
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import { getReader } from './cdr'
-import protocol from '../protocol.json'
+import protocol from '@protocol'
 
 const ROS_DOMAIN_ID = protocol.rosDomainId
 

@@ -2,13 +2,20 @@
   "homePage": {
     "overline": "Willkommen",
     "title": "Willkommen bei",
-    "subtitle": "PRISM ist ein webbasiertes Konfigurations- und Visualisierungssystem für das fahrerlose Fahrzeug des TU Wien Racing Teams, das Streckenoperatoren ermöglicht, autonome Fahrkonfigurationsdaten über einen Tablet- oder Laptop-Browser anzuzeigen, zu bearbeiten, zu validieren und zu deployen."
+    "subtitle": "PRISM ist ein webbasiertes Konfigurations- und Visualisierungssystem für das fahrerlose Rennfahrzeug von TU Wien Racing. Es ermöglicht dem Team an der Strecke, Konfigurationsdaten für autonomes Fahren direkt im Browser auf einem Tablet oder Laptop einzusehen, zu bearbeiten, zu validieren und auf das Fahrzeug zu übertragen."
   },
   "testbed": {
-    "overline": "[MS1] FR-08 PRISM Integrationstestumgebung"
+    "overline": "PRISM — Verbindung & Simulationssteuerung"
+  },
+  "parameterTuning": {
+    "overline": "PRISM — Parameterabstimmung",
+    "heading": "Parameterabstimmung",
+    "subtitle": "Einstellbare Parameter für {{categories}} anzeigen und bearbeiten.",
+    "noteLabel": "Hinweis:",
+    "noteText": "Parameter werden live über ROS-2-Parameterdienste übernommen. Änderungen sind sofort wirksam. Die clientseitige Validierung bildet serverseitige Einschränkungen so gut wie möglich ab."
   },
   "loader": {
-    "ariaLabel": "Wird geladen"
+    "ariaLabel": "Lädt"
   },
   "toast": {
     "severity": {
@@ -17,5 +24,136 @@
       "info": "Info",
       "success": "Erfolg"
     }
+  },
+  "connectionStatus": {
+    "connected": "Verbunden",
+    "live": "Live",
+    "ready": "Bereit",
+    "connecting": "Verbindet",
+    "error": "Fehler",
+    "errorReason": "Fehler: {{reason}}",
+    "disconnected": "Getrennt"
+  },
+  "parameterPanel": {
+    "tunableParameters": "Einstellbare Parameter",
+    "loadedCount": "{{loaded}}/{{total}} geladen",
+    "refreshAll": "Alle Parameter aktualisieren",
+    "disconnected": "Zenoh getrennt — Parametersteuerung nicht verfügbar.",
+    "columnParameter": "Parameter",
+    "columnValue": "Wert",
+    "columnType": "Typ",
+    "columnUpdated": "Aktualisiert",
+    "clickToEdit": "Zum Bearbeiten klicken",
+    "default": "Standard",
+    "secondsAgo": "vor {{age}} s",
+    "minutesAgo": "vor {{age}} min",
+    "hoursAgo": "vor {{age}} h",
+    "nullAge": "—",
+    "updatedSuccess": "{{name}} aktualisiert",
+    "fetchFailed": "Parameter konnten nicht abgerufen werden: {{message}}",
+    "refreshFailed": "Parameter konnten nicht aktualisiert werden: {{message}}"
+  },
+  "simControl": {
+    "simulationControl": "Simulationssteuerung",
+    "simulationPaused": "Simulation ist pausiert",
+    "simulationRunning": "Simulation läuft",
+    "resume": "Fortsetzen",
+    "pause": "Pausieren",
+    "confirmReset": "Zurücksetzen bestätigen",
+    "cancel": "Abbrechen",
+    "reset": "Zurücksetzen",
+    "loadRandomTrack": "Zufällige Strecke laden",
+    "lengthM": "Länge (m)",
+    "widthM": "Breite (m)",
+    "seed": "Seed",
+    "serviceCallFailed": "Service-Aufruf fehlgeschlagen",
+    "noteLabel": "Hinweis:",
+    "noteText": "Die Simulation startet pausiert. Verwende die Steuerelemente oben, um sie fortzusetzen, zu pausieren oder zurückzusetzen. Die Authentifizierung erfolgt über SROS2 auf Transportebene (Keystore + Enclaves + Zugriffslisten)."
+  },
+  "telemetryView": {
+    "recordingControl": "Aufzeichnungssteuerung",
+    "startRecording": "Aufzeichnen",
+    "stopRecording": "Stoppen",
+    "recordingDescription": "Telemetriedaten werden in einem neuen Segment aufgezeichnet. Klicke auf Stoppen, um die Aufzeichnung abzuschließen.",
+    "notRecordingDescription": "Durchsuche aufgezeichnete Segmente im Rerun-Sources-Panel und spiele sie ab. Klicke auf Aufzeichnen, um ein neues Segment zu erfassen.",
+    "connectionStatus": "Verbindungsstatus",
+    "zenoh": "Zenoh",
+    "rerun": "Rerun",
+    "layout": "Layout",
+    "customizeLayout": "Visualisierungspanels anpassen",
+    "startingRerunViewer": "Rerun-Viewer wird gestartet",
+    "recordingActiveTitle": "Aufzeichnung läuft",
+    "recordingActiveMessage": "Beim Verlassen dieser Seite wird die laufende Aufzeichnung beendet. Die bis dahin aufgezeichneten Daten bleiben erhalten.",
+    "stayOnPage": "Auf dieser Seite bleiben",
+    "stopRecordingAndLeave": "Aufzeichnung beenden und verlassen"
+  },
+  "connection": {
+    "heading": "Verbindung & Simulationssteuerung",
+    "subtitle": "Zenoh-Router-Verbindung und Simulationssteuerung.",
+    "connectionStatus": "Verbindungsstatus",
+    "routerUrl": "Router-URL",
+    "noteLabel": "Hinweis:",
+    "noteText": "Die Simulation startet pausiert. Verwende die Steuerelemente oben, um sie fortzusetzen, zu pausieren oder zurückzusetzen. Die Authentifizierung erfolgt über SROS2 auf Transportebene (Keystore + Enclaves + Zugriffslisten)."
+  },
+  "errorBoundary": {
+    "heading": "Etwas ist schiefgelaufen",
+    "fallbackMessage": "Ein unerwarteter Fehler ist aufgetreten",
+    "reloadPage": "Seite neu laden",
+    "tryAgain": "Erneut versuchen"
+  },
+  "sidebar": {
+    "connection": "Verbindung & Simulationssteuerung",
+    "parameterTuning": "Parameterabstimmung",
+    "telemetry": "Telemetrieaufzeichnung",
+    "rosTopics": "ROS-Topics",
+    "threeDVisualization": "3D-Visualisierung",
+    "poweredBy": "Powered by"
+  },
+  "rosTopics": {
+    "overline": "PRISM — ROS-Topics",
+    "heading": "ROS-Topics",
+    "subtitle": "Einzelne ROS-Topics abonnieren und ihre dekodierten Live-Werte anzeigen.",
+    "availableTopics": "Verfügbare Topics",
+    "selectedCount": "{{count}} ausgewählt",
+    "noSelection": "Wähle Topics aus der Liste aus, um ihre Live-Werte anzuzeigen.",
+    "updatedAgo": "vor {{age}} s",
+    "waitingForData": "Warte auf Daten …",
+    "noSchema": "Für dieses Topic ist kein Schema verfügbar",
+    "live": "Samples werden empfangen",
+    "connectToSubscribe": "Zenoh ist nicht verbunden — stelle eine Verbindung her, um Topics zu abonnieren.",
+    "subscriberError": "Abonnementfehler: {{message}}",
+    "deserializationError": "Deserialisierungsfehler: {{message}}",
+    "fsdsTopicsOnly": "Hier werden nur /fsds/*-Topics angezeigt."
+  },
+  "threeDVisualization": {
+    "waitingForConnection": "Warte auf Zenoh-Verbindung...",
+    "freeCamera": "Freie Kamera",
+    "chaseCamera": "Verfolgungskamera"
+  },
+  "layoutHelp": {
+    "layoutHelp": "Layout-Hilfe",
+    "layoutManagementGuide": "Layout-Verwaltung",
+    "guideDescription": "Passe dein Visualisierungslayout an, indem du verschiedene Panel-Anordnungen speicherst und lädst.",
+    "openLayoutMenu": "Layout-Menü öffnen",
+    "openLayoutMenuDesc": "Klicke auf das <1>Rerun-Logo</1> oben links im Visualisierungspanel.",
+    "openLayoutMenuTip": "Das Menüsymbol befindet sich ganz oben links im Rerun-Viewer",
+    "saveCurrentLayout": "Aktuelles Layout speichern",
+    "saveDescLead": "So speicherst du deine aktuelle Panel-Anordnung:",
+    "saveStep1": "Ordne die Panels nach Wunsch an (Ränder ziehen zum Vergrößern/Verkleinern, Panel-Steuerelemente zum Teilen/Zusammenführen verwenden)",
+    "saveStep2": "Klicke auf <1>Rerun-Logo → „Save blueprint…“</1>",
+    "saveStep3": "Die .rbl-Datei wird im Download-Ordner deines Browsers gespeichert",
+    "saveTipLabel": "Tipp:",
+    "saveTipText": "Benenne dein Layout aussagekräftig (z. B. „dashboard_ansicht.rbl“)",
+    "loadLayout": "Layout laden",
+    "loadDescLead": "So lädst du ein gespeichertes Layout:",
+    "loadStep1": "Klicke auf <1>Rerun-Logo → „Open file…“</1>",
+    "loadStep2": "Navigiere zum Download-Ordner deines Browsers, um die .rbl-Datei auszuwählen",
+    "loadStep3": "Wähle die .rbl-Datei aus, die du laden möchtest",
+    "loadStep4": "Das Layout wird sofort übernommen.",
+    "loadTipLabel": "Verfügbare Layouts:",
+    "loadTipText": "layout.rbl (Standard) sowie alle benutzerdefinierten Layouts, die du oder dein Team gespeichert haben",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "close": "Schließen"
   }
 }

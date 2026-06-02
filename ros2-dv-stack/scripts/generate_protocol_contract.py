@@ -12,11 +12,16 @@ ROS_DOMAIN_ID = 42
 MESSAGE_TYPES = {
     "/fsds/control_command": "fs_msgs/ControlCommand",
     "/fsds/testing_only/odom": "nav_msgs/Odometry",
-    "/fsds/testing_only/track": "fs_msgs/Track",
-    "/fsds/testing_only/extra_info": "fs_msgs/ExtraInfo",
+    "/fsds/prism/testing_only/track": "fs_msgs/Track",
+    "/fsds/prism/testing_only/extra_info": "fs_msgs/ExtraInfo",
+    "/fsds/testing_only/controller_probe": "fs_msgs/ControllerProbe",
     "/clock": "rosgraph_msgs/Clock",
     "/fsds/prism/status": "std_msgs/String",
     "/parameter_events": "rcl_interfaces/msg/ParameterEvent",
+    "/cones": "prism_msgs/msg/ConeArray",
+    "/carstate": "prism_msgs/msg/CarState",
+    "/fsds/wheel_states": "fs_msgs/WheelStates",
+    "/paths/global_path": "nav_msgs/msg/Path",
 }
 
 SERVICE_TYPES = {
@@ -27,12 +32,16 @@ SERVICE_TYPES = {
     "/fsds/prism/reset_simulation": "sim_control/srv/ResetSimulation",
     "/fsds/prism/load_track": "sim_control/srv/LoadTrack",
     "/fsds/prism/load_random_track": "sim_control/srv/LoadRandomTrack",
+    "/prism/adapter/get_parameters": "prism_msgs/srv/GetParameters",
+    "/prism/adapter/set_parameters": "prism_msgs/srv/SetParameters",
+    "/prism/adapter/describe_parameters": "prism_msgs/srv/DescribeParameters",
 }
 
 # Search paths for type description JSON files (ordered by priority)
 SHARE_SEARCH_PATHS = [
     "/opt/fsds/ros_ws/install",
     "/opt/ros/kilted",
+    "/opt/ros2-dv-stack/ros2-dv-stack/contracts/type_hashes",
 ]
 
 

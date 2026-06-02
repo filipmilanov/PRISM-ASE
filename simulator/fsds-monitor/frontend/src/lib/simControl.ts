@@ -5,7 +5,7 @@
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import { getReader, getWriter } from './cdr'
 import { callService, ZenohQueryTransport } from './zenoh-client'
-import protocol from '../protocol.json'
+import protocol from '@protocol'
 
 // ---------------------------------------------------------------------------
 // Zenoh key expressions from protocol.json

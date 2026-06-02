@@ -1,4 +1,0 @@
-[submodule "integration-testbed/fsds/third_party/fsds"]
-	path = integration-testbed/fsds/third_party/fsds
-	url = https://github.com/FS-Driverless/Formula-Student-Driverless-Simulator.git
-	ignore = dirty

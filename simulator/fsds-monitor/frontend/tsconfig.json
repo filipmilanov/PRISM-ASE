@@ -14,8 +14,13 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@protocol": ["../../../ros2-dv-stack/contracts/protocol.json"],
+      "@shared/parameterCatalog": ["../../../frontend/src/lib/parameterCatalog"]
+    }
   },
-  "include": ["src"]
+  "include": ["src", "../../../ros2-dv-stack/contracts/protocol.json", "../../../frontend/src/lib/parameterCatalog.ts"]
 }
 

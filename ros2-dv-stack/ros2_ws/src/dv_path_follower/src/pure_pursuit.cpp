@@ -52,6 +52,7 @@ double PurePursuit::computeSteering(
     double current_speed_mps)
 {
   if (!has_trajectory_ || trajectory_.empty()) {
+    last_raw_steering_ = 0.0;
     return 0.0;
   }
 
@@ -62,6 +63,12 @@ double PurePursuit::computeSteering(
   double dx = trajectory_[closest].x - vehicle_x;
   double dy = trajectory_[closest].y - vehicle_y;
   double lateral_error = dx * std::sin(-vehicle_yaw) + dy * std::cos(-vehicle_yaw);
+
+  // Persist signed values for telemetry before abs/deadband
+  last_cross_track_error_ = lateral_error;
+  last_heading_error_ = vehicle_yaw - trajectory_[closest].yaw;
+  last_arc_length_position_ = trajectory_[closest].arc_length_from_start;
+
   lateral_error = std::abs(lateral_error);
 
   // Estimate curvature over a window around the closest point
@@ -86,6 +93,7 @@ double PurePursuit::computeSteering(
       curvature = angle_sum / arc_dist;
     }
   }
+  last_path_curvature_ = curvature;
 
   if (std::abs(lateral_error) > long_ld_lateral_error_threshold_) {
     lateral_error -= long_ld_lateral_error_threshold_;
@@ -93,6 +101,7 @@ double PurePursuit::computeSteering(
     lateral_error = 0.0;
   }
   double ld = computeLookaheadDistance(current_speed_mps, lateral_error, curvature);
+  last_lookahead_distance_ = ld;
 
   double lx = 0.0, ly = 0.0;
   bool found = findLookaheadPoint(vehicle_x, vehicle_y, ld, closest, lx, ly);
@@ -117,6 +126,7 @@ double PurePursuit::computeSteering(
     delta = 0.0;
   }
 
+  last_raw_steering_ = delta;
   return delta;
 }
 

@@ -11,6 +11,7 @@
           </services>
           <topics publish="ALLOW">
             <topic>/fsds/control_command</topic>
+            <topic>/fsds/testing_only/controller_debug</topic>
             <topic>/rosout</topic>
             <topic>/parameter_events</topic>
           </topics>
@@ -18,6 +19,7 @@
             <topic>/fsds/testing_only/odom</topic>
             <topic>/fsds/testing_only/track</topic>
             <topic>/fsds/testing_only/extra_info</topic>
+            <topic>/fsds/testing_only/controller_debug</topic>
             <topic>/parameter_events</topic>
             <topic>/rosout</topic>
           </topics>

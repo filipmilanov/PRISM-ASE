@@ -263,5 +263,4 @@ Based on manual testing with CarState messages (~200 bytes):
 ## Related Files
 
 - `frontend/src/lib/cdr.ts` - Schema definitions and reader factory
-- `frontend/src/components/zenoh-browser-connection/PubSubTest.tsx` - Deserialization usage example
-- `integration-testbed/contracts/protocol.json` - Zenoh key expressions and message types
+- `ros2-dv-stack/contracts/protocol.json` - Zenoh key expressions and message types

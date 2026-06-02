@@ -41,6 +41,14 @@ public:
   double getMaxLookaheadDistance() const { return max_lookahead_distance_; }
   double getConvergedSteerRad() const { return converged_steer_rad_; }
 
+  // Telemetry getters — values from the last computeSteering() call
+  double getLastCrossTrackError() const { return last_cross_track_error_; }
+  double getLastHeadingError() const { return last_heading_error_; }
+  double getLastLookaheadDistance() const { return last_lookahead_distance_; }
+  double getLastPathCurvature() const { return last_path_curvature_; }
+  double getLastArcLengthPosition() const { return last_arc_length_position_; }
+  double getLastRawSteering() const { return last_raw_steering_; }
+
 private:
   std::size_t findClosestIndex(double x, double y) const;
   double computeLookaheadDistance(double speed_mps, double lateral_error,
@@ -69,6 +77,14 @@ private:
 
   bool enable_path_smoothing_{false};
   int path_filter_moving_ave_num_{25};
+
+  // Telemetry state — persisted from last computeSteering() call
+  double last_cross_track_error_{0.0};
+  double last_heading_error_{0.0};
+  double last_lookahead_distance_{0.0};
+  double last_path_curvature_{0.0};
+  double last_arc_length_position_{0.0};
+  double last_raw_steering_{0.0};
 };
 
 }  // namespace dv_path_follower

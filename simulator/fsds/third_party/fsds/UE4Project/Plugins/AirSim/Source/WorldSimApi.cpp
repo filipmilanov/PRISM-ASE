@@ -908,6 +908,15 @@ void WorldSimApi::loadTrack(const std::vector<msr::airlib::CarApiBase::Cone>& co
             TEXT("loadTrack"),
             static_cast<int32>(cones.size() + start_finish_line.size()),
             start_ground);
+
+        // If the simulation was paused when loadTrack was called, the newly
+        // spawned physics bodies (cones, re-enabled vehicle) were registered
+        // in a frozen PhysX scene and never received a proper initialization
+        // step.  Briefly unpause so physics can settle — SimModeCar::Tick
+        // automatically re-pauses after the requested duration.
+        if (simmode_->isPaused()) {
+            simmode_->continueForTime(0.1);
+        }
     }, true);
 }
 

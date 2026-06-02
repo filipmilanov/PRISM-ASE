@@ -29,6 +29,11 @@ public:
   void setBrakeDeadband(double deadband);
   void setMaxActuators(double max_throttle, double max_brake);
 
+  // Telemetry getters
+  double getLastSpeedError() const { return last_speed_error_; }
+  double getIntegratorState() const { return integ_; }
+  bool getLastSaturated() const { return last_saturated_; }
+
 private:
   double throttle_kp_{0.30};
   double throttle_ki_{0.10};
@@ -40,6 +45,8 @@ private:
   double max_brake_{1.0};
 
   double integ_{0.0};
+  double last_speed_error_{0.0};
+  bool last_saturated_{false};
 };
 
 }  // namespace dv_path_follower

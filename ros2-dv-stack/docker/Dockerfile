@@ -65,4 +65,6 @@ CMD ["bash", "-c", "\
   source /opt/ros/${ROS_DISTRO}/setup.sh && \
   source /opt/dv/ros2_ws/install/setup.bash && \
   exec ros2 run dv_path_follower dv_path_follower_node \
-    --ros-args --params-file /opt/dv/config/vehicle_info.param.yaml"]
+    --ros-args \
+    --params-file /opt/dv/config/vehicle_info.param.yaml \
+    --params-file /opt/dv/config/demo.param.yaml"]

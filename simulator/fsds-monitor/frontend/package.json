@@ -11,6 +11,7 @@
     "@eclipse-zenoh/zenoh-ts": "^1.8.0",
     "@foxglove/rosmsg": "^4.2.0",
     "@foxglove/rosmsg2-serialization": "^2.0.3",
+    "@rerun-io/web-viewer": "^0.32.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "typed-duration": "^2.0.0"

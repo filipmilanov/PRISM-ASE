@@ -190,8 +190,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
             _fwdLocal.normalize()
 
             const baseDist = Math.sqrt(
-              CHASE_OFFSET_BEHIND * CHASE_OFFSET_BEHIND +
-                CHASE_OFFSET_UP * CHASE_OFFSET_UP,
+              CHASE_OFFSET_BEHIND * CHASE_OFFSET_BEHIND + CHASE_OFFSET_UP * CHASE_OFFSET_UP,
             )
             const baseElevation = Math.atan2(CHASE_OFFSET_UP, CHASE_OFFSET_BEHIND)
 

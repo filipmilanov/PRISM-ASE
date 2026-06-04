@@ -9,6 +9,7 @@ import {
   type ParamSpec,
 } from '../lib/parameterService'
 import { contractKeyExprs } from '../lib/contractKeyExprs'
+import { RELATIVE_TIME_REFRESH_MS } from '../constants'
 
 // ---------------------------------------------------------------------------
 // Context shape
@@ -133,7 +134,7 @@ export function ParameterStateProvider({ children }: { children: React.ReactNode
   useEffect(() => {
     intervalRef.current = setInterval(() => {
       setParamStates((prev) => new Map(prev))
-    }, 5000)
+    }, RELATIVE_TIME_REFRESH_MS)
     return () => {
       if (intervalRef.current) {
         clearInterval(intervalRef.current)

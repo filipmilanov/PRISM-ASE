@@ -11,11 +11,12 @@ import { normalizeExtraInfo, normalizeOdometry } from '../../zenoh/normalize'
 import { ThreeDScene } from './ThreeDScene'
 import type { ConeDatum } from './ConeModels'
 import type { Pose3D, Quat, Vec3 } from '../../zenoh/types'
+import { FS_CONE_COLOR_UNKNOWN, THIRTY_FPS_FLUSH_INTERVAL_MS } from '../../constants'
 
 const ODOM_TOPIC = '/fsds/testing_only/odom'
 const TRACK_TOPIC = '/fsds/prism/testing_only/track'
 const EXTRA_INFO_TOPIC = '/fsds/prism/testing_only/extra_info'
-const FLUSH_INTERVAL_MS = 33 // ~30 fps throttle for cone data
+type TrackSubscriber = Subscriber | null
 
 export function ThreeDVisualizationPage() {
   const { t } = useTranslation()
@@ -29,7 +30,7 @@ export function ThreeDVisualizationPage() {
   const [centerline, setCenterline] = useState<Vec3[]>([])
   const [laps, setLaps] = useState<number>(-1)
 
-  const subscribersRef = useRef<Map<string, Subscriber>>(new Map())
+  const subscribersRef = useRef<Map<string, TrackSubscriber>>(new Map())
   const pendingConesRef = useRef<ConeDatum[] | null>(null)
   const lastCenterlineRef = useRef<Vec3[] | null>(null)
   const lastFlushRef = useRef(0)
@@ -41,7 +42,7 @@ export function ThreeDVisualizationPage() {
     if (timerRef.current !== undefined) return
 
     const elapsed = Date.now() - lastFlushRef.current
-    const delay = Math.max(0, FLUSH_INTERVAL_MS - elapsed)
+    const delay = Math.max(0, THIRTY_FPS_FLUSH_INTERVAL_MS - elapsed)
 
     timerRef.current = setTimeout(() => {
       timerRef.current = undefined
@@ -96,7 +97,7 @@ export function ThreeDVisualizationPage() {
       // Odometry — flushed immediately, no throttle.
       const odomMeta = contract!.interfaces.topics[ODOM_TOPIC]
       if (odomMeta && !subs.has(ODOM_TOPIC)) {
-        subs.set(ODOM_TOPIC, null as unknown as Subscriber)
+        subs.set(ODOM_TOPIC, null)
         try {
           const reader = getReader('nav_msgs/Odometry')
           const subscriber = await session!.declareSubscriber(odomMeta.zenohKeyExpr, {
@@ -124,7 +125,7 @@ export function ThreeDVisualizationPage() {
       // Track cones — throttled to ~30 fps.
       const trackMeta = contract!.interfaces.topics[TRACK_TOPIC]
       if (trackMeta && !subs.has(TRACK_TOPIC)) {
-        subs.set(TRACK_TOPIC, null as unknown as Subscriber)
+        subs.set(TRACK_TOPIC, null)
         try {
           const reader = getReader('fs_msgs/Track')
           const subscriber = await session!.declareSubscriber(trackMeta.zenohKeyExpr, {
@@ -162,7 +163,7 @@ export function ThreeDVisualizationPage() {
       // Extra info (lap counter): low-frequency, no throttle needed.
       const extraInfoMeta = contract!.interfaces.topics[EXTRA_INFO_TOPIC]
       if (extraInfoMeta && !subs.has(EXTRA_INFO_TOPIC)) {
-        subs.set(EXTRA_INFO_TOPIC, null as unknown as Subscriber)
+        subs.set(EXTRA_INFO_TOPIC, null)
         try {
           const reader = getReader('fs_msgs/ExtraInfo')
           const subscriber = await session!.declareSubscriber(extraInfoMeta.zenohKeyExpr, {
@@ -171,7 +172,12 @@ export function ThreeDVisualizationPage() {
               try {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
-                setLaps(normalizeExtraInfo(value).laps)
+                const nextLaps = normalizeExtraInfo(value).laps
+                // Transient incomplete/invalid lap samples should not clear the
+                // active segment highlight; keep the last valid lap value.
+                if (nextLaps >= 0) {
+                  setLaps(nextLaps)
+                }
               } catch {
                 /* ignore */
               }
@@ -225,7 +231,7 @@ export function ThreeDVisualizationPage() {
   }
 
   return (
-    <Box sx={{ height: 'calc(100vh - 64px)', width: '100%' }}>
+    <Box sx={{ height: 'calc(100vh - var(--prism-app-bar-height))', width: '100%' }}>
       <ThreeDScene carPoseRef={carPoseRef} cones={cones} centerline={centerline} laps={laps} />
     </Box>
   )
@@ -246,7 +252,8 @@ interface TrackMessage {
 
 const IDENTITY_QUAT: Quat = { x: 0, y: 0, z: 0, w: 1 }
 
-// Compare centerline arrays by length and endpoint positions.
+// Fast static-track guard: compare centerline arrays by length and endpoints.
+// Track geometry can be large and arrives repeatedly, so avoid per-sample full scans here.
 function centerlinesEqual(a: Vec3[] | null, b: Vec3[]): boolean {
   if (a === null || a.length !== b.length) return false
   if (a.length === 0) return true
@@ -302,7 +309,7 @@ function normalizeTrackCones(value: Record<string, unknown>): ConeDatum[] {
       typeof ori.w === 'number'
         ? { x: ori.x, y: ori.y, z: ori.z, w: ori.w }
         : IDENTITY_QUAT
-    const color = typeof cone.color === 'number' ? cone.color : 4 // UNKNOWN
+    const color = typeof cone.color === 'number' ? cone.color : FS_CONE_COLOR_UNKNOWN
     result.push({
       position: { x: pos.x, y: pos.y, z: pos.z } as Vec3,
       orientation,

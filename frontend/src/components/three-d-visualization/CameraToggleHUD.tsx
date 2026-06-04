@@ -9,7 +9,7 @@ import type { CameraControllerHandle } from './CameraController'
 interface CameraToggleHUDProps {
   cameraRef: RefObject<CameraControllerHandle | null>
   disabled?: boolean
-  sxTop?: number
+  sxTop?: number | string
 }
 
 /** HUD toggle between free-orbit and chase camera. */
@@ -38,8 +38,8 @@ export function CameraToggleHUD({ cameraRef, disabled = false, sxTop = 12 }: Cam
         sx={{
           position: 'absolute',
           top: sxTop,
-          right: 12,
-          zIndex: 10,
+          right: 'var(--prism-overlay-panel-gap)',
+          zIndex: 'var(--prism-overlay-panel-z-index)',
           bgcolor: 'rgba(30, 30, 30, 0.75)',
           color: disabled ? 'grey.700' : 'grey.400',
           '&:hover': {

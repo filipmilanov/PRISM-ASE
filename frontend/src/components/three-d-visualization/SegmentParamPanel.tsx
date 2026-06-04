@@ -41,15 +41,15 @@ export function SegmentParamPanel({
     <Paper
       sx={{
         position: 'absolute',
-        left: 244,
-        top: 12,
-        width: 275,
-        maxHeight: 'calc(100% - 24px)',
+        left: 'calc(var(--prism-segment-list-panel-width) + var(--prism-overlay-panel-gap) * 2)',
+        top: 'var(--prism-overlay-panel-top)',
+        width: 'var(--prism-segment-param-panel-width)',
+        maxHeight: 'calc(100% - var(--prism-overlay-panel-top) - var(--prism-overlay-panel-gap))',
         overflowY: 'auto',
-        zIndex: 10,
-        bgcolor: 'rgba(30, 30, 30, 0.85)',
-        backdropFilter: 'blur(6px)',
-        border: '1px solid rgba(255,255,255,0.08)',
+        zIndex: 'var(--prism-overlay-panel-z-index)',
+        bgcolor: 'var(--prism-overlay-panel-bg)',
+        backdropFilter: 'var(--prism-overlay-panel-backdrop-filter)',
+        border: 'var(--prism-overlay-panel-border)',
         borderRadius: 1,
       }}
     >
@@ -239,32 +239,50 @@ function OverrideValueInput({
 }) {
   const [editValue, setEditValue] = useState(String(value))
   const [error, setError] = useState<string | null>(null)
+  const { t } = useTranslation()
 
-  const validate = (raw: string): boolean => {
-    const num = Number(raw)
-    if (!Number.isFinite(num)) {
-      setError('Invalid')
-      return false
-    }
-    if (spec.rosType === 'int' && !Number.isInteger(num)) {
-      setError('Integer required')
-      return false
-    }
-    if (spec.min !== null) {
-      if (spec.minExclusive ? num <= spec.min : num < spec.min) {
-        setError(`${spec.minExclusive ? '>' : '≥'} ${spec.min}`)
+  const validate = useCallback(
+    (raw: string): boolean => {
+      const num = Number(raw)
+      if (!Number.isFinite(num)) {
+        setError(t('threeDVisualization.validation.invalid'))
         return false
       }
-    }
-    if (spec.max !== null) {
-      if (spec.maxExclusive ? num >= spec.max : num > spec.max) {
-        setError(`${spec.maxExclusive ? '<' : '≤'} ${spec.max}`)
+      if (spec.rosType === 'int' && !Number.isInteger(num)) {
+        setError(t('threeDVisualization.validation.integerRequired'))
         return false
       }
-    }
-    setError(null)
-    return true
-  }
+      if (spec.min !== null) {
+        if (spec.minExclusive ? num <= spec.min : num < spec.min) {
+          setError(
+            t(
+              spec.minExclusive
+                ? 'threeDVisualization.validation.greaterThan'
+                : 'threeDVisualization.validation.greaterThanOrEqual',
+              { value: spec.min },
+            ),
+          )
+          return false
+        }
+      }
+      if (spec.max !== null) {
+        if (spec.maxExclusive ? num >= spec.max : num > spec.max) {
+          setError(
+            t(
+              spec.maxExclusive
+                ? 'threeDVisualization.validation.lessThan'
+                : 'threeDVisualization.validation.lessThanOrEqual',
+              { value: spec.max },
+            ),
+          )
+          return false
+        }
+      }
+      setError(null)
+      return true
+    },
+    [spec.max, spec.maxExclusive, spec.min, spec.minExclusive, spec.rosType, t],
+  )
 
   const commit = useCallback(
     (raw: string) => {
@@ -276,8 +294,7 @@ function OverrideValueInput({
         setError(null)
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [value, onChange, spec],
+    [value, onChange, validate],
   )
 
   return (

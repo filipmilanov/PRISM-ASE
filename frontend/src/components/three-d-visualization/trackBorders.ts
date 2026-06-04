@@ -2,6 +2,16 @@ import * as THREE from 'three'
 import { enuPositionToThree } from './coords'
 import type { Vec3 } from '../../zenoh/types'
 import type { ConeDatum } from './ConeModels'
+import {
+  CROSS_SECTION_LINE_LIFT,
+  FALLBACK_TRACK_HALF_WIDTH_M,
+  GEOMETRY_ARC_LENGTH_EPSILON,
+  GEOMETRY_DEGENERATE_SEGMENT_EPSILON_SQ,
+  GEOMETRY_DIRECTION_EPSILON,
+  GEOMETRY_DUPLICATE_POINT_EPSILON_SQ,
+  GEOMETRY_INTERPOLATION_EPSILON,
+  TRACK_CONE_OUTLIER_DISTANCE_M,
+} from '../../constants'
 
 // Track width estimation
 
@@ -24,9 +34,9 @@ export function estimateTrackHalfWidth(centerline: Vec3[], cones: ConeDatum[]): 
       const d = pointToSegmentDistance(p, threeCL[i], threeCL[i + 1])
       if (d < minDist) minDist = d
     }
-    // Outlier rejection: cones farther than 20 m from the centerline are
+    // Outlier rejection: cones far from the centerline are
     // probably not track-border markers.
-    if (minDist <= 20) {
+    if (minDist <= TRACK_CONE_OUTLIER_DISTANCE_M) {
       distances.push(minDist)
     }
   }
@@ -35,7 +45,7 @@ export function estimateTrackHalfWidth(centerline: Vec3[], cones: ConeDatum[]): 
   return median(distances)
 }
 
-const FALLBACK_HALF_WIDTH = 2.5
+const FALLBACK_HALF_WIDTH = FALLBACK_TRACK_HALF_WIDTH_M
 
 // Closed-loop helpers
 
@@ -44,7 +54,7 @@ export function createClosedLoopPoints(points: THREE.Vector3[]): THREE.Vector3[]
 
   const first = points[0]
   const last = points[points.length - 1]
-  if (first.distanceToSquared(last) <= 1e-8) {
+  if (first.distanceToSquared(last) <= GEOMETRY_DUPLICATE_POINT_EPSILON_SQ) {
     return points
   }
 
@@ -56,7 +66,7 @@ export function createClosedLoopPoints(points: THREE.Vector3[]): THREE.Vector3[]
 function pointToSegmentDistance(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): number {
   const ab = _tmpV1.copy(b).sub(a)
   const abLenSq = ab.lengthSq()
-  if (abLenSq < 1e-12) return p.distanceTo(a)
+  if (abLenSq < GEOMETRY_DEGENERATE_SEGMENT_EPSILON_SQ) return p.distanceTo(a)
 
   const ap = _tmpV2.copy(p).sub(a)
   const t = ap.dot(ab) / abLenSq
@@ -103,7 +113,7 @@ export function computeTrackBordersInThree(
 
     // Project to XZ plane (three.js Y-up).
     dir.y = 0
-    if (dir.length() < 1e-6) {
+    if (dir.length() < GEOMETRY_DIRECTION_EPSILON) {
       // Degenerate: duplicate points: offset in an arbitrary direction.
       dir.set(1, 0, 0)
     }
@@ -154,7 +164,7 @@ export function closestPointOnPolyline(
     const b = threePoints[i + 1]
     const ab = _tmpV3.copy(b).sub(a)
     const abLenSq = ab.lengthSq()
-    if (abLenSq < 1e-12) continue
+    if (abLenSq < GEOMETRY_DEGENERATE_SEGMENT_EPSILON_SQ) continue
 
     const ap = _tmpV4.copy(testPoint).sub(a)
     const tRaw = ap.dot(ab) / abLenSq
@@ -251,7 +261,7 @@ export function normalizeClosestResult(
   totalLength: number,
   closest: ClosestPointResult,
 ): number {
-  if (totalLength < 1e-6) return 0
+  if (totalLength < GEOMETRY_ARC_LENGTH_EPSILON) return 0
   const segLen = cumulativeLengths[closest.index + 1] - cumulativeLengths[closest.index]
   const physLen = cumulativeLengths[closest.index] + closest.t * segLen
   return Math.max(0, Math.min(1, physLen / totalLength))
@@ -293,14 +303,14 @@ export function getPointAndDirectionAtS(
   }
 
   const segLen = cumulativeLengths[lo + 1] - cumulativeLengths[lo]
-  const t = segLen > 1e-9 ? (target - cumulativeLengths[lo]) / segLen : 0
+  const t = segLen > GEOMETRY_INTERPOLATION_EPSILON ? (target - cumulativeLengths[lo]) / segLen : 0
   const tClamped = Math.max(0, Math.min(1, t))
 
   const point = new THREE.Vector3().lerpVectors(points[lo], points[lo + 1], tClamped)
 
   const direction = _tmpVDir.copy(points[lo + 1]).sub(points[lo])
   direction.y = 0
-  if (direction.length() < 1e-6) direction.set(1, 0, 0)
+  if (direction.length() < GEOMETRY_DIRECTION_EPSILON) direction.set(1, 0, 0)
   else direction.normalize()
 
   return { point, index: lo, t: tClamped, direction }
@@ -320,7 +330,7 @@ export function computeCrossSectionEndpoints(
   const perpX = -direction.z
   const perpZ = direction.x
 
-  const y = centerlinePoint.y + 0.05
+  const y = centerlinePoint.y + CROSS_SECTION_LINE_LIFT
   const left = new THREE.Vector3(
     centerlinePoint.x + perpX * halfWidth,
     y,

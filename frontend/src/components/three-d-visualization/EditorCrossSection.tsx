@@ -19,6 +19,14 @@ import {
   type TrackSegment,
 } from './trackSegments'
 import type { Vec3 } from '../../zenoh/types'
+import {
+  CROSS_SECTION_HOVER_ZONE_FACTOR,
+  CROSS_SECTION_LINE_LIFT,
+  CROSS_SECTION_LINE_WIDTH,
+  CROSS_SECTION_MOVE_EPSILON_SQ,
+  GEOMETRY_ARC_LENGTH_EPSILON,
+  GEOMETRY_DIRECTION_EPSILON,
+} from '../../constants'
 
 interface EditorCrossSectionProps {
   centerlinePoints: Vec3[]
@@ -107,7 +115,7 @@ export function EditorCrossSection({
   }
 
   useFrame(({ camera, pointer }) => {
-    if (threeCL.length < 2 || totalLength < 1e-6) {
+    if (threeCL.length < 2 || totalLength < GEOMETRY_ARC_LENGTH_EPSILON) {
       if (crossPoints !== null) setCrossPoints(null)
       clearHover()
       return
@@ -136,9 +144,9 @@ export function EditorCrossSection({
 
     // Three-zone cursor handling:
     //   Zone 1: ≤ halfWidth       → cross-section line + segment hover + split/merge
-    //   Zone 2: ≤ halfWidth * 1.5 → segment hover only (no line, no split/merge)
-    //   Zone 3: > halfWidth * 1.5 → clear everything
-    if (distToCenterline > halfWidth * 1.5) {
+    //   Zone 2: near the track → segment hover only (no line, no split/merge)
+    //   Zone 3: outside the hover zone → clear everything
+    if (distToCenterline > halfWidth * CROSS_SECTION_HOVER_ZONE_FACTOR) {
       clearHover()
       return
     }
@@ -218,7 +226,7 @@ export function EditorCrossSection({
       // Follow cursor: direction along the centerline segment (projected to XZ).
       const segDir = segDirRef.current.copy(threeCL[closest.index + 1]).sub(threeCL[closest.index])
       segDir.y = 0
-      if (segDir.length() < 1e-6) {
+      if (segDir.length() < GEOMETRY_DIRECTION_EPSILON) {
         if (crossPoints !== null) setCrossPoints(null)
         return
       }
@@ -233,7 +241,7 @@ export function EditorCrossSection({
     }
 
     // Left perpendicular in XZ: cross(Y-up, forward) = (-fwd.z, 0, fwd.x)
-    const y = centerPt.y + 0.05
+    const y = centerPt.y + CROSS_SECTION_LINE_LIFT
 
     const left = new THREE.Vector3(centerPt.x + dirX * halfWidth, y, centerPt.z + dirZ * halfWidth)
     const right = new THREE.Vector3(centerPt.x - dirX * halfWidth, y, centerPt.z - dirZ * halfWidth)
@@ -242,8 +250,8 @@ export function EditorCrossSection({
     const prev = prevRef.current
     if (
       prev &&
-      prev.left.distanceToSquared(left) < 0.0001 &&
-      prev.right.distanceToSquared(right) < 0.0001
+      prev.left.distanceToSquared(left) < CROSS_SECTION_MOVE_EPSILON_SQ &&
+      prev.right.distanceToSquared(right) < CROSS_SECTION_MOVE_EPSILON_SQ
     ) {
       return
     }
@@ -260,7 +268,7 @@ export function EditorCrossSection({
         <Line
           points={crossPoints}
           color={crossSectionMode === 'valid' ? '#44dd44' : '#ff4444'}
-          lineWidth={3}
+          lineWidth={CROSS_SECTION_LINE_WIDTH}
         />
       )}
     </>

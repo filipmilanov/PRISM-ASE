@@ -37,11 +37,12 @@ import { SegmentStateProvider } from './context/SegmentStateContext'
 import { RecordingGuardProvider, useRecordingGuard } from './context/RecordingGuardContext'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
+import { resolveZenohRouterUrl } from './zenoh/config'
 
-const ZENOH_ROUTER_URL = import.meta.env.VITE_ZENOH_ROUTER_URL || 'ws://localhost:10000'
-
-const drawerWidth = 260
-const drawerWidthCollapsed = 64
+const ZENOH_ROUTER_URL = resolveZenohRouterUrl(
+  window.location,
+  import.meta.env.VITE_ZENOH_ROUTER_URL,
+)
 
 export function Shell() {
   const { t } = useTranslation()
@@ -55,7 +56,7 @@ export function Shell() {
         position="fixed"
         sx={{
           zIndex: (t) => t.zIndex.drawer + 1,
-          marginBottom: '10px',
+          marginBottom: 'var(--prism-app-bar-bottom-margin)',
         }}
       >
         <Toolbar>
@@ -72,7 +73,15 @@ export function Shell() {
                   alignItems: 'center',
                 }}
               >
-                <Box component="img" src="/prism.svg" alt="Prism" sx={{ width: 22, height: 22 }} />
+                <Box
+                  component="img"
+                  src="/prism.svg"
+                  alt="Prism"
+                  sx={{
+                    width: 'var(--prism-shell-logo-size)',
+                    height: 'var(--prism-shell-logo-size)',
+                  }}
+                />
                 PRISM
               </Box>
             </Box>
@@ -88,13 +97,17 @@ export function Shell() {
         onMouseEnter={() => setDrawerHovered(true)}
         onMouseLeave={() => setDrawerHovered(false)}
         sx={{
-          width: drawerHovered ? drawerWidth : drawerWidthCollapsed,
+          width: drawerHovered
+            ? 'var(--prism-shell-drawer-width)'
+            : 'var(--prism-shell-drawer-collapsed-width)',
           flexShrink: 0,
-          transition: 'width 0.3s ease',
+          transition: 'var(--prism-shell-drawer-transition)',
           '& .MuiDrawer-paper': {
-            width: drawerHovered ? drawerWidth : drawerWidthCollapsed,
+            width: drawerHovered
+              ? 'var(--prism-shell-drawer-width)'
+              : 'var(--prism-shell-drawer-collapsed-width)',
             boxSizing: 'border-box',
-            transition: 'width 0.3s ease',
+            transition: 'var(--prism-shell-drawer-transition)',
             overflowX: 'hidden',
           },
         }}
@@ -111,7 +124,10 @@ export function Shell() {
                 }}
               >
                 <ListItemIcon
-                  sx={{ minWidth: drawerHovered ? 40 : 'auto', justifyContent: 'center' }}
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
                 >
                   <HubIcon />
                 </ListItemIcon>
@@ -132,7 +148,10 @@ export function Shell() {
                 }}
               >
                 <ListItemIcon
-                  sx={{ minWidth: drawerHovered ? 40 : 'auto', justifyContent: 'center' }}
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
                 >
                   <TuneIcon />
                 </ListItemIcon>
@@ -153,7 +172,10 @@ export function Shell() {
                 }}
               >
                 <ListItemIcon
-                  sx={{ minWidth: drawerHovered ? 40 : 'auto', justifyContent: 'center' }}
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
                 >
                   <ListAltIcon />
                 </ListItemIcon>
@@ -177,7 +199,10 @@ export function Shell() {
                 }}
               >
                 <ListItemIcon
-                  sx={{ minWidth: drawerHovered ? 40 : 'auto', justifyContent: 'center' }}
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
                 >
                   <ViewInArIcon />
                 </ListItemIcon>
@@ -198,7 +223,10 @@ export function Shell() {
                 }}
               >
                 <ListItemIcon
-                  sx={{ minWidth: drawerHovered ? 40 : 'auto', justifyContent: 'center' }}
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
                 >
                   <TimelineIcon />
                 </ListItemIcon>
@@ -245,7 +273,12 @@ export function Shell() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(
+const rootElement = document.getElementById('root')
+if (!rootElement) {
+  throw new Error('React root element #root was not found')
+}
+
+createRoot(rootElement).render(
   <ErrorBoundary>
     <ThemeProvider theme={theme}>
       <CssBaseline />

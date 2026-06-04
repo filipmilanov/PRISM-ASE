@@ -49,7 +49,15 @@ import {
   removeSingleBoundary,
 } from './trackSegments'
 import type { Pose3D, Vec3 } from '../../zenoh/types'
+import {
+  CENTERLINE_CLOSING_DISTANCE_EPSILON,
+  MERGE_ANIMATION_DURATION_MS,
+  SCENE_BG,
+  SEGMENT_OVERRIDES_SAVE_DEBOUNCE_MS,
+} from '../../constants'
 import './styles.css'
+
+const halfWidthCache = new WeakMap<Vec3[], number>()
 
 interface ThreeDSceneProps {
   carPoseRef: MutableRefObject<Pose3D | null>
@@ -57,9 +65,6 @@ interface ThreeDSceneProps {
   centerline: Vec3[]
   laps: number
 }
-
-const SCENE_BG = '#262a30'
-const MERGE_ANIM_DURATION_MS = 200
 
 export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDSceneProps) {
   const { t } = useTranslation()
@@ -98,6 +103,8 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
   const [hiddenSeamS, setHiddenSeamS] = useState<number | null>(null)
   const [editingSegmentIndex, setEditingSegmentIndex] = useState<number | null>(null)
   const [segmentOverridesHydrated, setSegmentOverridesHydrated] = useState(false)
+  const [segmentOverrideWritesEnabled, setSegmentOverrideWritesEnabled] = useState(false)
+  const [segmentNames, setSegmentNames] = useState<string[]>([])
   const [mergeAnimation, setMergeAnimation] = useState<{
     position: THREE.Vector3
     id: number
@@ -132,33 +139,14 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     return found?.index ?? null
   }, [lapProgress, segments])
 
-  // Persist the last known valid active segment index so the highlight never
-  // flickers when a transient / incomplete extra_info message arrives.
-  const lastValidActiveIndexRef = useRef<number | null>(null)
-  if (activeSegmentIndex !== null) {
-    lastValidActiveIndexRef.current = activeSegmentIndex
-  }
-  const stableActiveIndex = activeSegmentIndex ?? lastValidActiveIndexRef.current
-
-  // Clear selection when segments change (split/merge may shift indices).
-  useEffect(() => {
-    selectedSegmentIndexRef.current = null
-    setSelectedSegmentIndex(null)
-  }, [segments])
-
-  // Keep the ref in sync with state (for synchronous read in handleSelectSegment).
-  useEffect(() => {
-    selectedSegmentIndexRef.current = selectedSegmentIndex
-  }, [selectedSegmentIndex])
-
   // Derive segment names from a stable map keyed by segment s0 (start boundary).
   // When a segment is split, the half with the original s0 keeps its name;
   // the new half gets a fresh auto-generated name.
   // When segments are merged, the surviving segment keeps whichever name was
   // mapped to its s0.
-  const segmentNames = useMemo(() => {
+  useEffect(() => {
     const map = nameMapRef.current
-    return segments.map((seg) => {
+    const names = segments.map((seg) => {
       const key = seg.s0.toFixed(9)
       let name = map.get(key)
       if (!name) {
@@ -167,8 +155,8 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
       }
       return name
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [segments, nameVersion])
+    setSegmentNames(names)
+  }, [segments, nameVersion, nameMapRef, nameCounterRef])
 
   const hydrateSegmentOverrides = useCallback(
     (json: string) => {
@@ -179,6 +167,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
       } else {
         setSplitBoundaries([])
       }
+      setSelectedSegmentIndex(null)
 
       const nextNameMap = new Map<string, string>()
       let maxCounter = nameCounterRef.current
@@ -198,21 +187,34 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
       setSegmentOverrides(parsed.overrides)
       lastAppliedSegmentOverridesJsonRef.current = json
     },
-    [bumpNameVersion, nameCounterRef, nameMapRef, setSegmentOverrides, setSplitBoundaries],
+    [
+      bumpNameVersion,
+      nameCounterRef,
+      nameMapRef,
+      setSegmentOverrides,
+      setSelectedSegmentIndex,
+      setSplitBoundaries,
+    ],
   )
 
   useEffect(() => {
     if (!session || status !== 'connected' || !parameterKeyExprs) {
-      setSegmentOverridesHydrated(false)
+      queueMicrotask(() => {
+        setSegmentOverridesHydrated(false)
+        setSegmentOverrideWritesEnabled(false)
+      })
       return
     }
 
     let cancelled = false
-    setSegmentOverridesHydrated(false)
+    queueMicrotask(() => {
+      if (!cancelled) setSegmentOverridesHydrated(false)
+    })
     fetchSegmentOverridesJson(session, parameterKeyExprs.getParameters)
       .then((json) => {
         if (cancelled) return
         hydrateSegmentOverrides(json)
+        setSegmentOverrideWritesEnabled(true)
         setSegmentOverridesHydrated(true)
       })
       .catch(() => {
@@ -237,6 +239,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
       }
       try {
         hydrateSegmentOverrides(json)
+        setSegmentOverrideWritesEnabled(true)
       } catch {
         // Ignore invalid remote state; the stack validates accepted values.
       }
@@ -257,8 +260,16 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
   }, [session, status, parameterKeyExprs, hydrateSegmentOverrides])
 
   useEffect(() => {
-    if (!session || status !== 'connected' || !parameterKeyExprs || !segmentOverridesHydrated)
+    if (
+      !session ||
+      status !== 'connected' ||
+      !parameterKeyExprs ||
+      !segmentOverridesHydrated ||
+      !segmentOverrideWritesEnabled
+    )
       return
+
+    if (segmentNames.length !== segments.length) return
 
     const json = serializeSegmentOverrides(segments, segmentNames, segmentOverrides)
     if (json === lastAppliedSegmentOverridesJsonRef.current) return
@@ -276,7 +287,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
             lastSentSegmentOverridesJsonRef.current = null
           }
         })
-    }, 300)
+    }, SEGMENT_OVERRIDES_SAVE_DEBOUNCE_MS)
 
     return () => {
       clearTimeout(timeout)
@@ -286,6 +297,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     status,
     parameterKeyExprs,
     segmentOverridesHydrated,
+    segmentOverrideWritesEnabled,
     segments,
     segmentNames,
     segmentOverrides,
@@ -294,15 +306,14 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
   // Half-width is a static track property. estimateTrackHalfWidth is
   // O(cones × centerline); compute once per centerline and freeze when
   // a usable estimate exists so cone jitter does not trigger recompute.
-  const halfWidthCacheRef = useRef<{ key: Vec3[]; value: number } | null>(null)
   const halfWidth = useMemo(() => {
-    const cache = halfWidthCacheRef.current
-    if (cache && cache.key === centerline) return cache.value
+    const cached = halfWidthCache.get(centerline)
+    if (cached !== undefined) return cached
     const value = estimateTrackHalfWidth(centerline, cones)
     // Only freeze once enough cones are present for a non-fallback estimate;
     // the centerline can arrive before the (throttled) cones.
     if (centerline.length >= 2 && cones.length >= 3) {
-      halfWidthCacheRef.current = { key: centerline, value }
+      halfWidthCache.set(centerline, value)
     }
     return value
   }, [centerline, cones])
@@ -323,13 +334,17 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
 
   const handleSplit = useCallback(
     (s: number) => {
+      setSegmentOverrideWritesEnabled(true)
+      setSelectedSegmentIndex(null)
       setSplitBoundaries((prev) => addSplitBoundary(prev, s, totalLength))
     },
-    [totalLength],
+    [setSelectedSegmentIndex, setSplitBoundaries, totalLength],
   )
 
   const handleRemoveBoundary = useCallback(
     (boundaryIndex: number) => {
+      setSegmentOverrideWritesEnabled(true)
+      setSelectedSegmentIndex(null)
       setSplitBoundaries((prev) => {
         // Compute the 3D position of the removed boundary for the merge animation.
         const sorted = [...prev].sort((a, b) => a - b)
@@ -346,13 +361,13 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
             setTimeout(() => {
               mergeAnimActiveRef.current = false
               setMergeAnimation((cur) => (cur?.id === id ? null : cur))
-            }, MERGE_ANIM_DURATION_MS)
+            }, MERGE_ANIMATION_DURATION_MS)
           }
         }
         return removeSingleBoundary(prev, boundaryIndex)
       })
     },
-    [centerline],
+    [centerline, setSelectedSegmentIndex, setSplitBoundaries],
   )
 
   const handleHoveredSegmentChange = useCallback((index: number | null) => {
@@ -375,35 +390,38 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     setHiddenSeamS(boundaryS)
   }, [])
 
-  const selectedSegmentIndexRef = useRef<number | null>(null)
-
   // Select a segment (no edit). Used by 3D left-click / right-click.
-  const handleSelectSegment = useCallback((index: number) => {
-    if (selectedSegmentIndexRef.current === index) return // already selected
-    selectedSegmentIndexRef.current = index
-    setSelectedSegmentIndex(index)
-    setEditingSegmentIndex(null)
-  }, [])
-
-  // List-only: first click selects, second click on the same entry edits.
-  const handleListSelect = useCallback((index: number) => {
-    if (selectedSegmentIndexRef.current === index) {
-      setEditingSegmentIndex(index)
-    } else {
-      selectedSegmentIndexRef.current = index
+  const handleSelectSegment = useCallback(
+    (index: number) => {
+      if (selectedSegmentIndex === index) return // already selected
       setSelectedSegmentIndex(index)
       setEditingSegmentIndex(null)
-    }
-  }, [])
+    },
+    [selectedSegmentIndex, setSelectedSegmentIndex],
+  )
+
+  // List-only: first click selects, second click on the same entry edits.
+  const handleListSelect = useCallback(
+    (index: number) => {
+      if (selectedSegmentIndex === index) {
+        setEditingSegmentIndex(index)
+      } else {
+        setSelectedSegmentIndex(index)
+        setEditingSegmentIndex(null)
+      }
+    },
+    [selectedSegmentIndex, setSelectedSegmentIndex],
+  )
 
   const handleRenameSegment = useCallback(
     (index: number, name: string) => {
       const seg = segments[index]
       if (!seg) return
+      setSegmentOverrideWritesEnabled(true)
       nameMapRef.current.set(seg.s0.toFixed(9), name)
       bumpNameVersion()
     },
-    [segments],
+    [bumpNameVersion, nameMapRef, segments],
   )
 
   const handleStopEditing = useCallback(() => {
@@ -412,6 +430,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
 
   const handleOverrideChange = useCallback(
     (segmentName: string, paramName: string, override: SegmentParamOverride) => {
+      setSegmentOverrideWritesEnabled(true)
       setSegmentOverrides((prev) => ({
         ...prev,
         [segmentName]: {
@@ -420,7 +439,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         },
       }))
     },
-    [],
+    [setSegmentOverrides],
   )
 
   const wasDraggingAtDownRef = useRef(false)
@@ -474,8 +493,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
               const segIdx = hoveredSegmentIndexRef.current
               if (segIdx !== null) {
                 handleSelectSegment(segIdx)
-              } else if (selectedSegmentIndexRef.current !== null) {
-                selectedSegmentIndexRef.current = null
+              } else if (selectedSegmentIndex !== null) {
                 setSelectedSegmentIndex(null)
               }
             }
@@ -536,7 +554,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
                     segments={segments}
                     hoveredSegmentIndex={null}
                     selectedSegmentIndex={null}
-                    activeSegmentIndex={segments.length <= 1 ? null : stableActiveIndex}
+                    activeSegmentIndex={segments.length <= 1 ? null : activeSegmentIndex}
                   />
                 </>
               )}
@@ -601,14 +619,10 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
       </Canvas>
 
       <ModeToggleHUD mode={mode} onToggle={handleModeToggle} />
-      {isViewer && (
+      {isViewer && activeSegmentIndex !== null && (
         <ViewerParamPanel
-          segmentName={stableActiveIndex !== null ? segmentNames[stableActiveIndex] : null}
-          overrides={
-            stableActiveIndex !== null
-              ? segmentOverrides[segmentNames[stableActiveIndex]]
-              : undefined
-          }
+          segmentName={segmentNames[activeSegmentIndex]}
+          overrides={segmentOverrides[segmentNames[activeSegmentIndex]]}
         />
       )}
       {!isViewer && !isSplitMerge && selectedSegmentIndex !== null && (
@@ -632,7 +646,11 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
           onStopEditing={handleStopEditing}
         />
       )}
-      <CameraToggleHUD cameraRef={cameraRef} disabled={!isViewer} sxTop={56} />
+      <CameraToggleHUD
+        cameraRef={cameraRef}
+        disabled={!isViewer}
+        sxTop="var(--prism-camera-toggle-hud-top)"
+      />
       {!isViewer && <EditorModeToggleHUD mode={editorSubMode} onToggle={handleEditorModeToggle} />}
       {isFreeCamera && (
         <Tooltip title={t('threeDVisualization.recenterCamera')} placement="left">
@@ -641,9 +659,9 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
             size="small"
             sx={{
               position: 'absolute',
-              top: 144,
-              right: 12,
-              zIndex: 10,
+              top: 'var(--prism-recenter-camera-hud-top)',
+              right: 'var(--prism-overlay-panel-gap)',
+              zIndex: 'var(--prism-overlay-panel-z-index)',
               bgcolor: 'rgba(30, 30, 30, 0.75)',
               color: 'grey.400',
               '&:hover': {
@@ -674,7 +692,7 @@ function computeCenterlineLength(centerline: Vec3[]): number {
   const first = centerline[0]
   const last = centerline[centerline.length - 1]
   const closingLength = Math.hypot(first.x - last.x, first.y - last.y, first.z - last.z)
-  if (closingLength > 1e-4) {
+  if (closingLength > CENTERLINE_CLOSING_DISTANCE_EPSILON) {
     length += closingLength
   }
 

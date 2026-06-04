@@ -133,11 +133,20 @@
     "switchToViewer": "Switch to Viewer",
     "cameraDisabledInEditor": "Camera mode locked in Editor",
     "segmentParamTuning": "Parameter Tuning",
+    "segments": "Segments",
     "noSegmentSelected": "Select a segment to tune its parameters",
     "recenterCamera": "Re-center Camera",
     "editorModeSplitMerge": "Split/Merge Mode",
     "editorModeSelectEdit": "Select/Edit Mode",
-    "viewerParamPanel": "Parameters"
+    "viewerParamPanel": "Parameters",
+    "validation": {
+      "invalid": "Invalid",
+      "integerRequired": "Integer required",
+      "greaterThan": "> {{value}}",
+      "greaterThanOrEqual": "≥ {{value}}",
+      "lessThan": "< {{value}}",
+      "lessThanOrEqual": "≤ {{value}}"
+    }
   },
   "layoutHelp": {
     "layoutHelp": "Layout Help",

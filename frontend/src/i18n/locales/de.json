@@ -130,11 +130,20 @@
     "freeCamera": "Freie Kamera",
     "chaseCamera": "Verfolgungskamera",
     "segmentParamTuning": "Parameter-Abstimmung",
+    "segments": "Segmente",
     "noSegmentSelected": "Segment auswählen, um Parameter abzustimmen",
     "recenterCamera": "Kamera zentrieren",
     "editorModeSplitMerge": "Teilen/Zusammenführen",
     "editorModeSelectEdit": "Auswählen/Bearbeiten",
-    "viewerParamPanel": "Parameter"
+    "viewerParamPanel": "Parameter",
+    "validation": {
+      "invalid": "Ungültig",
+      "integerRequired": "Ganzzahl erforderlich",
+      "greaterThan": "> {{value}}",
+      "greaterThanOrEqual": "≥ {{value}}",
+      "lessThan": "< {{value}}",
+      "lessThanOrEqual": "≤ {{value}}"
+    }
   },
   "layoutHelp": {
     "layoutHelp": "Layout-Hilfe",

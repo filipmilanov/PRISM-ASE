@@ -5,6 +5,7 @@ import ListItemButton from '@mui/material/ListItemButton'
 import ListItemText from '@mui/material/ListItemText'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { useTranslation } from 'react-i18next'
 import { MAX_SEGMENT_LABEL_DISPLAY_LENGTH } from './trackSegments'
 
 interface SegmentListPanelProps {
@@ -33,19 +34,20 @@ export function SegmentListPanel({
   onRenameSegment,
   onStopEditing,
 }: SegmentListPanelProps) {
+  const { t } = useTranslation()
   return (
     <Paper
       sx={{
         position: 'absolute',
-        left: 12,
-        top: 12,
-        width: 220,
-        maxHeight: 'calc(100% - 24px)',
+        left: 'var(--prism-overlay-panel-gap)',
+        top: 'var(--prism-overlay-panel-top)',
+        width: 'var(--prism-segment-list-panel-width)',
+        maxHeight: 'calc(100% - var(--prism-overlay-panel-top) - var(--prism-overlay-panel-gap))',
         overflowY: 'auto',
-        zIndex: 10,
-        bgcolor: 'rgba(30, 30, 30, 0.85)',
-        backdropFilter: 'blur(6px)',
-        border: '1px solid rgba(255,255,255,0.08)',
+        zIndex: 'var(--prism-overlay-panel-z-index)',
+        bgcolor: 'var(--prism-overlay-panel-bg)',
+        backdropFilter: 'var(--prism-overlay-panel-backdrop-filter)',
+        border: 'var(--prism-overlay-panel-border)',
         borderRadius: 1,
       }}
     >
@@ -62,7 +64,7 @@ export function SegmentListPanel({
           fontSize: '0.7rem',
         }}
       >
-        Segments
+        {t('threeDVisualization.segments')}
       </Typography>
       <List dense disablePadding>
         {segmentNames.map((name, index) => (

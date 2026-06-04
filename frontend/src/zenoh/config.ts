@@ -1,3 +1,5 @@
+import { ZENOH_DEFAULT_PORT } from '../constants'
+
 type LocationLike = {
   hostname: string
   protocol: string
@@ -6,12 +8,16 @@ type LocationLike = {
 
 export function defaultZenohUrl(location: Pick<LocationLike, 'hostname' | 'protocol'>): string {
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
-  return `${scheme}://${location.hostname || 'localhost'}:10000`
+  return `${scheme}://${location.hostname || 'localhost'}:${ZENOH_DEFAULT_PORT}`
 }
 
-export function zenohUrlFromLocation(location: LocationLike): string {
+export function zenohUrlFromLocation(location: LocationLike): string | null {
   const configured = new URLSearchParams(location.search).get('zenoh')
-  return configured && configured.length > 0 ? configured : defaultZenohUrl(location)
+  return configured && configured.length > 0 ? configured : null
+}
+
+export function resolveZenohRouterUrl(location: LocationLike, envUrl?: string): string {
+  return zenohUrlFromLocation(location) ?? envUrl ?? defaultZenohUrl(location)
 }
 
 export function rerunEpochMsFromLocation(location: LocationLike): number | null {

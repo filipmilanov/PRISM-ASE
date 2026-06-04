@@ -231,7 +231,15 @@ export function ThreeDVisualizationPage() {
   }
 
   return (
-    <Box sx={{ height: 'calc(100vh - var(--prism-app-bar-height))', width: '100%' }}>
+    <Box
+      sx={{
+        height: 'calc(100dvh - var(--prism-app-bar-height))',
+        minHeight: 0,
+        minWidth: 0,
+        overflow: 'hidden',
+        width: '100%',
+      }}
+    >
       <ThreeDScene carPoseRef={carPoseRef} cones={cones} centerline={centerline} laps={laps} />
     </Box>
   )

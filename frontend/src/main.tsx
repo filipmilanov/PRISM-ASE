@@ -253,7 +253,14 @@ export function Shell() {
         )}
       </Drawer>
 
-      <Box component="main" sx={{ flexGrow: 1, p: 0 }}>
+      <Box
+        component="main"
+        sx={{
+          flexGrow: 1,
+          minWidth: 0,
+          p: 0,
+        }}
+      >
         <Toolbar />
         <Box
           sx={{ display: location.pathname === '/telemetry' ? 'block' : 'none', height: '100%' }}

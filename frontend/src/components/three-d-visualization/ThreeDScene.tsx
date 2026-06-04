@@ -457,6 +457,9 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         position: 'relative',
         width: '100%',
         height: '100%',
+        minWidth: 0,
+        minHeight: 0,
+        overflow: 'hidden',
         bgcolor: SCENE_BG,
       }}
       onMouseDown={(e) => {
@@ -511,7 +514,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
           outputColorSpace: THREE.SRGBColorSpace,
         }}
         camera={{ position: [50, 30, 50], fov: 60, near: 0.1, far: 1000 }}
-        style={{ background: SCENE_BG }}
+        style={{ background: SCENE_BG, display: 'block', height: '100%', width: '100%' }}
       >
         {/* Defer all rendering until GLB assets are loaded. */}
         <Suspense fallback={<LoadingSpinner />}>

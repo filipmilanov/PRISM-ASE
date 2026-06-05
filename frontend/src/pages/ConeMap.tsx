@@ -276,7 +276,6 @@ export default function ConeMap() {
     }
   }
 
-  // @ts-ignore
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>

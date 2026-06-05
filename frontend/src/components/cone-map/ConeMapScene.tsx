@@ -14,10 +14,9 @@ export function ConeMapScene(props: {
   selectedId: string | null
   onSelect: (id: string | null) => void
   onMove: (id: string, x: number, y: number) => void
-  onAddAt: (x: number, y: number) => void
   onUpdateTrack: (track: TrackPoint[]) => void
 }) {
-  const { cones, track, showCones, showTrack, selectedId, onSelect, onMove, onAddAt, onUpdateTrack } = props
+  const { cones, track, showCones, showTrack, selectedId, onSelect, onMove, onUpdateTrack } = props
 
   const [trackSelected, setTrackSelected] = useState(false)
   const [sectorStartIndex, setSectorStartIndex] = useState<number | null>(null)
@@ -204,12 +203,6 @@ export function ConeMapScene(props: {
       {/* Invisible ground plane for adding/moving cones */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        onDoubleClick={(ev) => {
-          if (!showCones || isTrackEditing) return
-          ev.stopPropagation()
-          const p = ev.point
-          onAddAt(p.x, p.z)
-        }}
         onClick={(ev) => {
           if (ignoreGroundClickRef.current) {
             ignoreGroundClickRef.current = false

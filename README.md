@@ -27,6 +27,15 @@ PRISM is a web-based trackside configuration and visualization system that enabl
 │   ├── WORKFLOW_GUIDE.md           # Complete Git workflow and CI/CD guide
 │   ├── WORKFLOW_QUICK_REFERENCE.md # Quick reference cheat sheet
 │   └── test-ci-pipeline.sh         # Local validation tests
+├── frontend/                       # React web application (3D visualization, telemetry, parameter tuning)
+│   ├── src/components/three-d-visualization/  # Three.js live 3D scene with car and track cones
+│   ├── src/components/telemetry-view/         # Rerun-based telemetry viewer with recording support
+│   ├── src/components/connection/             # Parameter tuning and sim control panels
+│   ├── src/components/ros-topics/             # ROS topic monitoring
+│   └── src/zenoh/                             # Zenoh browser client and protocol layer
+├── simulator/                      # Dockerized FSDS 2.2.0 simulator stack with ROS 2 control services
+├── ros2-dv-stack/                  # ROS 2 Kilted path-following stack (FR-01)
+├── run-prism-demo.sh               # One-command demo launcher (simulator + DV stack + frontend)
 ├── .gitlab-ci.yml                  # CI/CD pipeline configuration
 └── README.md                       # This file
 ```
@@ -41,23 +50,30 @@ PRISM is a web-based trackside configuration and visualization system that enabl
    cd 26ss-ase-pr-qse-07
    ```
 
-2. **Read the workflow documentation:**
+2. **Run the PRISM demo (optional):**
+   ```bash
+   ./run-prism-demo.sh
+   ```
+   This starts the full stack: FSDS simulator, ROS 2 DV stack, and the frontend dev server.
+   Add `--visual-output` for X11 rendering, or `--skip-building-images` to reuse existing Docker images.
+
+3. **Read the workflow documentation:**
    - 📖 [WORKFLOW_GUIDE.md](ci-testing/WORKFLOW_GUIDE.md) - Complete Git workflow, CI/CD pipeline, and development practices
    - 📖 [WORKFLOW_QUICK_REFERENCE.md](ci-testing/WORKFLOW_QUICK_REFERENCE.md) - Quick reference cheat sheet
 
-3. **Create a feature branch:**
+4. **Create a feature branch:**
    ```bash
    git checkout -b feat/your-feature-name
    ```
 
-4. **Make changes, commit, and push:**
+5. **Make changes, commit, and push:**
    ```bash
    git add .
    git commit -m "feat(component): description of change"
    git push origin feat/your-feature-name
    ```
 
-5. **Create a Merge Request:**
+6. **Create a Merge Request:**
    - Go to GitLab repository
    - Click "Create merge request"
    - Use the **Default** MR template
@@ -169,6 +185,20 @@ PRISM uses a three-tier architecture:
 
 **Key principle:** Only the Adapter Node touches ROS2 runtime — web layer never manipulates internal driverless-stack files.
 
+## Known Limitations
+
+### Rerun Visualization
+
+**Blueprint (Layout) Loading Limitation:**
+- The Rerun Web Viewer does not support programmatic blueprint loading via JavaScript API
+- Blueprints can only be loaded at viewer initialization with an HTTP URL, not dynamically changed
+- Blob URLs, data URLs, and `viewer.open()` method do not work for blueprint files (.rbl)
+- **Workaround:** Users must manually save and load blueprints using Rerun's built-in UI:
+  - Save: Click Rerun logo → "Save blueprint..." → Download .rbl file
+  - Load: Click + icon (next to "Sources") → Select .rbl file
+- This is a fundamental limitation of the Rerun web viewer architecture (v0.32.1)
+- **Tracking Issue:** https://github.com/rerun-io/rerun/issues/12803
+
 ## Milestones
 
 | Milestone | Due Date | Key Deliverables |
@@ -192,14 +222,10 @@ PRISM uses a three-tier architecture:
 1. Read [WORKFLOW_GUIDE.md](ci-testing/WORKFLOW_GUIDE.md) for complete workflow guide
 2. Create feature branch following naming convention: `type/scope/description`
 3. Make changes and commit with Conventional Commits format
-4. Push branch and create merge request with appropriate template
+4. Push branch and create Merge Request with appropriate MR template (Default or Release)
 5. Request review from adjacent role team member
-6. After approval, squash merge to master (keep branch for traceability)
-7. Push branch and create Merge Request
-8. Use appropriate MR template (Default or Release)
-9. Request review from adjacent role team member
-10. Address feedback and obtain approval
-11. Merge with appropriate strategy (squash or merge commit)
+6. Address feedback and obtain approval
+7. Merge with appropriate strategy (squash or merge commit)
 
 ## License
 

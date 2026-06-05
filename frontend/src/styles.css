@@ -1,0 +1,236 @@
+:root {
+  --prism-bg-app: #101214;
+  --prism-bg-panel: #171a1f;
+  --prism-bg-viewer: #090a0b;
+  --prism-border-subtle: #2b3036;
+  --prism-text-primary: #e8eaed;
+  --prism-text-muted: #c9d0d8;
+  --prism-topbar-height: 56px;
+  --prism-app-bar-height: 64px;
+  --prism-app-bar-bottom-margin: 10px;
+  --prism-sidebar-width: 360px;
+  --prism-shell-drawer-width: 260px;
+  --prism-shell-drawer-collapsed-width: 64px;
+  --prism-shell-drawer-transition: width 0.3s ease;
+  --prism-shell-nav-icon-min-width: 40px;
+  --prism-shell-logo-size: 22px;
+  --prism-overlay-panel-top: 12px;
+  --prism-overlay-panel-gap: 12px;
+  --prism-overlay-panel-z-index: 10;
+  --prism-overlay-panel-bg: rgba(30, 30, 30, 0.85);
+  --prism-overlay-panel-border: 1px solid rgba(255, 255, 255, 0.08);
+  --prism-overlay-panel-backdrop-filter: blur(6px);
+  --prism-segment-list-panel-width: 220px;
+  --prism-segment-param-panel-width: 275px;
+  --prism-camera-toggle-hud-top: 56px;
+  --prism-recenter-camera-hud-top: 144px;
+  --prism-responsive-breakpoint: 980px;
+  --prism-viewer-mobile-min-height: 480px;
+  --prism-state-radius: 999px;
+  --prism-transition-fast: 120ms ease;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: var(--prism-text-primary);
+  background: var(--prism-bg-app);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--prism-bg-app);
+}
+
+.topbar {
+  height: var(--prism-topbar-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--prism-border-subtle);
+  background: var(--prism-bg-panel);
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.state-pill {
+  min-width: 88px;
+  text-align: center;
+  border-radius: var(--prism-state-radius);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.state-connecting {
+  color: #111316;
+  background: #f4c95d;
+}
+
+.state-live {
+  color: #07140b;
+  background: #72d68b;
+}
+
+.state-error {
+  color: #fff7f7;
+  background: #c74343;
+}
+
+.topbar-button {
+  border: 1px solid #3a4049;
+  border-radius: var(--prism-state-radius);
+  padding: 7px 14px;
+  color: #e8eaed;
+  background: linear-gradient(180deg, #262b32, #1c2026);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    border-color var(--prism-transition-fast),
+    background-color var(--prism-transition-fast);
+}
+
+.topbar-button:hover {
+  border-color: #55606d;
+  transform: translateY(-1px);
+}
+
+.topbar-button:active {
+  transform: translateY(0);
+}
+
+.workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--prism-sidebar-width);
+  min-height: 0;
+}
+
+.viewer-column {
+  min-width: 0;
+  min-height: calc(100vh - var(--prism-topbar-height));
+  background: var(--prism-bg-viewer);
+  position: relative;
+}
+
+.rerun-panel-wrap,
+.rerun-panel {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+}
+
+.rerun-panel canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.rerun-transition-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--prism-bg-viewer);
+  pointer-events: none;
+}
+
+.rerun-transition-frame {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  overflow: auto;
+  border-left: 1px solid var(--prism-border-subtle);
+  background: var(--prism-bg-panel);
+}
+
+.status-message {
+  margin: 10px 0 0;
+  color: var(--prism-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(60, 60, 60, 0.3);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(160, 160, 160, 0.45);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(180, 180, 180, 0.6);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@media (max-width: 980px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .viewer-column,
+  .rerun-panel-wrap,
+  .rerun-panel {
+    min-height: var(--prism-viewer-mobile-min-height);
+    height: 58vh;
+  }
+
+  .sidebar {
+    border-left: 0;
+    border-top: 1px solid var(--prism-border-subtle);
+  }
+}

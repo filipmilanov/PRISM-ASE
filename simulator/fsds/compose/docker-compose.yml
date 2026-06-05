@@ -1,0 +1,190 @@
+name: ${COMPOSE_PROJECT_NAME:-fsds}
+
+x-common-env: &common-env
+  ROS_DISTRO: ${ROS_DISTRO:-kilted}
+  ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
+  RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_zenoh_cpp}
+  ZENOH_CONFIG_OVERRIDE: ${ZENOH_CONFIG_OVERRIDE:-transport/shared_memory/enabled=false}
+
+x-config-volume: &config-volume
+  - ../config:/config:ro
+
+x-artifact-volume: &artifact-volume
+  - fsds-artifacts:/artifacts
+
+services:
+  zenoh-router:
+    profiles: ["default", "headless", "x11", "monitor"]
+    build:
+      context: ..
+      dockerfile: docker/zenoh-router/Dockerfile
+    image: fsds/zenoh-router:local
+    network_mode: host
+    environment:
+      <<: *common-env
+      ZENOH_ROUTER_CONFIG_URI: /config/zenoh/router.json5
+    volumes:
+      - ../config/zenoh:/config/zenoh:ro
+      - fsds-artifacts:/artifacts
+    healthcheck:
+      test: ["CMD", "/healthcheck_router.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+
+
+  fsds-simulator:
+    profiles: ["default", "headless", "x11", "monitor"]
+    build:
+      context: ..
+      dockerfile: docker/simulator-runtime/Dockerfile
+    image: fsds/simulator-runtime:local
+    network_mode: host
+    shm_size: "2gb"
+    runtime: nvidia
+    gpus: all
+    environment:
+      FSDS_MODE: ${FSDS_MODE:-headless}
+      FSDS_SETTINGS_PATH: ${FSDS_SETTINGS_PATH:-/config/fsds/settings.default.json}
+      FSDS_MAP: ${FSDS_MAP:-/Game/TrainingMap}
+      FSDS_TRACK_GROUND_Z_CM: ${FSDS_TRACK_GROUND_Z_CM:-0.0}
+      FSDS_BRIDGE_RPC_PORT: ${FSDS_BRIDGE_RPC_PORT:-41451}
+      FSDS_RPC_TIMEOUT_SEC: ${FSDS_RPC_TIMEOUT_SEC:-120}
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics,video
+    volumes:
+      - ../config:/config:ro
+      - fsds-artifacts:/artifacts
+      - fsds-simulator-run:/var/run/fsds-simulator
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "/opt/fsds/scripts/healthcheck_simulator.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+
+  fsds-bridge:
+    profiles: ["default", "headless", "x11", "monitor"]
+    build:
+      context: ..
+      dockerfile: docker/ros-bridge/Dockerfile
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:-kilted}
+    image: fsds/ros-bridge:local
+    network_mode: host
+    shm_size: "2gb"
+    environment:
+      <<: *common-env
+      ROS_SECURITY_ENABLE: "true"
+      ROS_SECURITY_STRATEGY: "Enforce"
+      ROS_SECURITY_KEYSTORE: "/sros2/keystore"
+      ROS_SECURITY_ENCLAVE_OVERRIDE: "/fsds_ros2_bridge"
+      ZENOH_ROUTER_HOST: ${ZENOH_ROUTER_HOST:-localhost}
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}
+      FSDS_BRIDGE_NAMESPACE: ${FSDS_BRIDGE_NAMESPACE:-fsds}
+      FSDS_PRISM_NAMESPACE: ${FSDS_PRISM_NAMESPACE:-fsds/prism}
+      FSDS_BRIDGE_RPC_HOST: ${FSDS_BRIDGE_RPC_HOST:-localhost}
+      FSDS_BRIDGE_RPC_PORT: ${FSDS_BRIDGE_RPC_PORT:-41451}
+      FSDS_BRIDGE_COMPETITION_MODE: ${FSDS_BRIDGE_COMPETITION_MODE:-false}
+      FSDS_RPC_TIMEOUT_SEC: ${FSDS_RPC_TIMEOUT_SEC:-120}
+    volumes:
+      - ../config:/config:ro
+      - ../../../ros2-dv-stack/sros2/keystore:/sros2/keystore:ro
+      - fsds-artifacts:/artifacts
+      - fsds-bridge-run:/var/run/fsds-bridge
+    healthcheck:
+      test: ["CMD", "/opt/fsds/scripts/healthcheck_bridge.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+      fsds-simulator:
+        condition: service_started
+
+  fsds-control:
+    profiles: ["default", "headless", "x11", "monitor"]
+    build:
+      context: ../..
+      dockerfile: fsds/docker/sim-control/Dockerfile
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:-kilted}
+    image: fsds/sim-control:local
+    network_mode: host
+    environment:
+      <<: *common-env
+      ROS_SECURITY_ENABLE: "true"
+      ROS_SECURITY_STRATEGY: "Enforce"
+      ROS_SECURITY_KEYSTORE: "/sros2/keystore"
+      ROS_SECURITY_ENCLAVE_OVERRIDE: "/fsds_control_node"
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}
+      FSDS_PRISM_NAMESPACE: ${FSDS_PRISM_NAMESPACE:-fsds/prism}
+      FSDS_BRIDGE_RPC_HOST: ${FSDS_BRIDGE_RPC_HOST:-localhost}
+      FSDS_BRIDGE_RPC_PORT: ${FSDS_BRIDGE_RPC_PORT:-41451}
+      FSDS_STARTUP_TIMEOUT_SEC: ${FSDS_STARTUP_TIMEOUT_SEC:-120}
+      FSDS_RPC_TIMEOUT_SEC: ${FSDS_RPC_TIMEOUT_SEC:-30}
+      FSDS_TRACK_FILE: ${FSDS_TRACK_FILE:-/artifacts/tracks/current.json}
+      FSDS_DEFAULT_TRACK_FILE: ${FSDS_DEFAULT_TRACK_FILE:-/opt/fsds/tracks/default_track.json}
+      FSDS_AUTO_APPLY_ON_RESET: ${FSDS_AUTO_APPLY_ON_RESET:-true}
+    volumes:
+      - ../config:/config:ro
+      - ../../../ros2-dv-stack/sros2/keystore:/sros2/keystore:ro
+      - fsds-artifacts:/artifacts
+    healthcheck:
+      test: ["CMD", "bash", "-c", "source /opt/ros/$$ROS_DISTRO/setup.bash && source /opt/fsds/ros_ws/install/setup.bash && timeout 5 ros2 topic echo --once /$$FSDS_PRISM_NAMESPACE/status std_msgs/msg/String | grep -q connected"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+      fsds-simulator:
+        condition: service_started
+      fsds-bridge:
+        condition: service_started
+
+  fsds-monitor:
+    profiles: ["monitor"]
+    build:
+      context: ../..
+      dockerfile: fsds-monitor/docker/Dockerfile
+    image: fsds/monitor:local
+    network_mode: host
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8088/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+
+  autonomy-test-client:
+    profiles: ["bridge"]
+    build:
+      context: ..
+      dockerfile: docker/autonomy-test-client/Dockerfile
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:-kilted}
+    image: fsds/autonomy-test-client:local
+    network_mode: host
+    shm_size: "2gb"
+    environment:
+      <<: *common-env
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}
+    volumes:
+      - ../config:/config:ro
+      - fsds-artifacts:/artifacts
+    command: ["/opt/fsds/scripts/test_smoke.sh"]
+
+
+volumes:
+  fsds-artifacts:
+  fsds-simulator-run:
+  fsds-bridge-run:

@@ -1,8 +1,19 @@
 import { Config, QueryTarget, ReplyError, Sample, Session } from '@eclipse-zenoh/zenoh-ts'
 import { Duration } from 'typed-duration'
+import {
+  NANOSECONDS_PER_MILLISECOND,
+  ZENOH_CLIENT_GID_BYTES,
+  ZENOH_QUERY_ATTACHMENT_BYTES,
+  ZENOH_QUERY_GID_LENGTH_OFFSET,
+  ZENOH_QUERY_GID_OFFSET,
+  ZENOH_QUERY_SEQ_OFFSET,
+  ZENOH_QUERY_TIMESTAMP_OFFSET,
+  ZENOH_REMOTE_API_RESPONSE_TIMEOUT_MS,
+  ZENOH_SERVICE_CALL_TIMEOUT_MS,
+} from '../constants'
 
 const { milliseconds } = Duration
-const DEFAULT_REMOTE_API_RESPONSE_TIMEOUT_MS = 30000
+const DEFAULT_REMOTE_API_RESPONSE_TIMEOUT_MS = ZENOH_REMOTE_API_RESPONSE_TIMEOUT_MS
 
 export interface MessageReader {
   readMessage(buffer: ArrayBufferView | ArrayBuffer | ArrayBufferLike): unknown
@@ -56,14 +67,16 @@ export class ZenohQueryTransport implements ServiceTransport {
 
   constructor(session: Session, opts: ZenohQueryTransportOptions = {}) {
     this.session = session
-    this.timeoutMs = opts.timeoutMs ?? 10000
+    this.timeoutMs = opts.timeoutMs ?? ZENOH_SERVICE_CALL_TIMEOUT_MS
     if (opts.gid) {
-      if (opts.gid.byteLength !== 16) {
-        throw new Error(`client GID must be 16 bytes, got ${opts.gid.byteLength}`)
+      if (opts.gid.byteLength !== ZENOH_CLIENT_GID_BYTES) {
+        throw new Error(
+          `client GID must be ${ZENOH_CLIENT_GID_BYTES} bytes, got ${opts.gid.byteLength}`,
+        )
       }
       this.gid = opts.gid
     } else {
-      this.gid = new Uint8Array(16)
+      this.gid = new Uint8Array(ZENOH_CLIENT_GID_BYTES)
       crypto.getRandomValues(this.gid as Uint8Array<ArrayBuffer>)
     }
   }
@@ -71,13 +84,13 @@ export class ZenohQueryTransport implements ServiceTransport {
   // copied from zenoh-cli
   buildAttachment(): Uint8Array {
     const seq = this.nextSeq++
-    const ts = BigInt(Date.now()) * 1_000_000n
-    const buf = new Uint8Array(33)
+    const ts = BigInt(Date.now()) * BigInt(NANOSECONDS_PER_MILLISECOND)
+    const buf = new Uint8Array(ZENOH_QUERY_ATTACHMENT_BYTES)
     const view = new DataView(buf.buffer)
-    view.setBigInt64(0, seq, true)
-    view.setBigInt64(8, ts, true)
-    buf[16] = 16
-    buf.set(this.gid, 17)
+    view.setBigInt64(ZENOH_QUERY_SEQ_OFFSET, seq, true)
+    view.setBigInt64(ZENOH_QUERY_TIMESTAMP_OFFSET, ts, true)
+    buf[ZENOH_QUERY_GID_LENGTH_OFFSET] = ZENOH_CLIENT_GID_BYTES
+    buf.set(this.gid, ZENOH_QUERY_GID_OFFSET)
     return buf
   }
 

@@ -88,7 +88,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+/lib/
 lib64/
 parts/
 sdist/
@@ -125,6 +125,10 @@ ENV/
 env.bak/
 venv.bak/
 .venv/
+
+!simulator/fsds/compose/env/
+simulator/fsds/compose/env/*
+!simulator/fsds/compose/env/x11.env
 
 # mypy
 .mypy_cache/
@@ -220,8 +224,14 @@ log/
 *.bag
 
 # FSDS local-only asset hydration cache. Large UE/LFS assets stay out of GitLab.
-integration-testbed/fsds/.asset-cache/
-integration-testbed/fsds/backup_repo_with_large_files.zip
+simulator/fsds/.asset-cache/
+simulator/fsds/.runtime/
+
+# FSDS upstream assets (fetched via fetch_fsds_assets.sh)
+simulator/fsds-lfs-assets.zip
+simulator/fsds/third_party/fsds-lfs-assets/
+
+
 *.bag.active
 *.db3
 *.db3-shm
@@ -240,7 +250,11 @@ keystore/
 
 # Docker files
 .dockerignore
-!integration-testbed/.dockerignore
+!simulator/.dockerignore
+!simulator/fsds/.dockerignore
+!simulator/fsds-monitor/.dockerignore
+!simulator/fsds-gamepad-controller/.dockerignore
+!simulator/track-generator/.dockerignore
 docker-compose.override.yml
 
 # Docker volumes
@@ -328,6 +342,9 @@ NOTES.local.md
 scratch/
 .scratch/
 
+# Protocol contract — extracted type hashes (build artifacts from Docker images)
+ros2-dv-stack/contracts/type_hashes/
+
 # Local development overrides
 *.local.yml
 *.local.json
@@ -366,6 +383,9 @@ scratch/
 # Package managers
 .pnpm-store/
 
+# Search tool ignore files (ripgrep, fd, etc.)
+.ignore
+
 # Editor history
 .history/
 
@@ -403,3 +423,4 @@ scratch/
 !LICENSE
 !CHANGELOG.md
 /project-milestones/
+

@@ -1,6 +1,7 @@
 import { Component } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { Box, Typography, Paper, Button } from '@mui/material'
+import i18n from '../i18n'
 
 interface Props {
   children: ReactNode
@@ -40,10 +41,10 @@ export class ErrorBoundary extends Component<Props, State> {
         >
           <Paper sx={{ p: 4, maxWidth: 600, bgcolor: 'background.paper' }}>
             <Typography variant="h4" gutterBottom color="error">
-              Something went wrong
+              {i18n.t('errorBoundary.heading')}
             </Typography>
             <Typography variant="body1" sx={{ mb: 2, color: 'text.secondary' }}>
-              {this.state.error?.message || 'An unexpected error occurred'}
+              {this.state.error?.message || i18n.t('errorBoundary.fallbackMessage')}
             </Typography>
             <Typography
               variant="caption"
@@ -60,13 +61,13 @@ export class ErrorBoundary extends Component<Props, State> {
               {this.state.error?.stack}
             </Typography>
             <Button variant="contained" onClick={() => window.location.reload()} sx={{ mr: 1 }}>
-              Reload Page
+              {i18n.t('errorBoundary.reloadPage')}
             </Button>
             <Button
               variant="outlined"
               onClick={() => this.setState({ hasError: false, error: null })}
             >
-              Try Again
+              {i18n.t('errorBoundary.tryAgain')}
             </Button>
           </Paper>
         </Box>

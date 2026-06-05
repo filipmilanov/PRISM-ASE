@@ -7,17 +7,16 @@ import {
   type ZenohQueryTransportOptions,
 } from './zenoh-client'
 
-export const PARAMETER_DOUBLE = 3
+const PARAMETER_DOUBLE = 3
+const VELOCITY_PARAMETER = 'velocity_desired'
 
-// Service key expressions - from integration-testbed protocol.json zenoh section
-const SERVICE_GET_PARAMETERS =
-  '42/prism/adapter/get_parameters/prism_msgs::srv::dds_::GetParameters_/RIHS01_76f7c440a0777c43bb2338c4064215877e85fe0fccfe79f5bca1bc9ff0157f85'
-const SERVICE_SET_PARAMETERS =
-  '42/prism/adapter/set_parameters/prism_msgs::srv::dds_::SetParameters_/RIHS01_1b223c4b658ab2a59b25529fdf770caf4492761eb6fd92c1645a45dedfa49161'
-const SERVICE_DESCRIBE_PARAMETERS =
-  '42/prism/adapter/describe_parameters/prism_msgs::srv::dds_::DescribeParameters_/RIHS01_75ecf067effd6bce60eeaa1af126c20e3f6bcdda49a74669e0462692c2c82d60'
+export type ServiceKeyExpressions = {
+  getParameters: string
+  setParameters: string
+  describeParameters: string
+}
 
-export type ParameterValue = {
+type ParameterValue = {
   type: number
   bool_value: boolean
   integer_value: number
@@ -52,7 +51,6 @@ export type ParameterDescriptor = {
 }
 
 type GetParametersRequest = {
-  auth_token: string
   names: string[]
 }
 
@@ -62,7 +60,6 @@ export type GetParametersResponse = {
 }
 
 type SetParametersRequest = {
-  auth_token: string
   parameters: Parameter[]
 }
 
@@ -71,7 +68,6 @@ export type SetParametersResponse = {
 }
 
 type DescribeParametersRequest = {
-  auth_token: string
   names: string[]
 }
 
@@ -89,49 +85,66 @@ export type VelocityControlState = {
 export class AdapterClient {
   private sessionProvider: () => Session | null
   private transportOptions: ZenohQueryTransportOptions
+  private keyExprs: ServiceKeyExpressions
 
   constructor(
     sessionProvider: () => Session | null,
+    keyExprs: ServiceKeyExpressions,
     transportOptions: ZenohQueryTransportOptions = {},
   ) {
     this.sessionProvider = sessionProvider
+    this.keyExprs = keyExprs
     this.transportOptions = transportOptions
   }
 
-  async setParameters(authToken: string, parameters: Parameter[]): Promise<SetParametersResponse> {
+  async readVelocityControl(): Promise<VelocityControlState> {
+    const [describe, current] = await Promise.all([this.describeVelocity(), this.getVelocity()])
+    return {
+      currentValue: current,
+      minValue: describe.minValue,
+      maxValue: describe.maxValue,
+    }
+  }
+
+  async setVelocity(value: number): Promise<SetParametersResult> {
     const response = await this.call<SetParametersRequest, SetParametersResponse>(
-      SERVICE_SET_PARAMETERS,
+      this.keyExprs.setParameters,
       'prism_msgs/SetParameters_Request',
       'prism_msgs/SetParameters_Response',
       {
-        auth_token: authToken,
-        parameters,
+        parameters: [
+          {
+            name: VELOCITY_PARAMETER,
+            value: {
+              type: PARAMETER_DOUBLE,
+              bool_value: false,
+              integer_value: 0,
+              double_value: value,
+              string_value: '',
+              byte_array_value: [],
+              bool_array_value: [],
+              integer_array_value: [],
+              double_array_value: [],
+              string_array_value: [],
+            },
+          },
+        ],
       },
     )
-    const failedResults = response.results.filter((r) => !r.successful)
-
-    if (failedResults.length > 0) {
-      console.warn('[AdapterClient] setParameters failures', failedResults)
-
-      const reasons = failedResults
-        .map((r) => r.reason)
-        .filter(Boolean)
-        .join(', ')
-
-      throw new Error(reasons || 'set_parameterss failed')
+    const result = response.results[0]
+    if (!result) {
+      throw new Error('set_parameters returned no result for velocity_desired')
     }
     return response
   }
 
-  async getParameters(authToken: string, names: string[]): Promise<GetParametersResponse> {
-    console.info('[AdapterClient] getParameters request', { authToken, names })
+  private async getVelocity(): Promise<number | null> {
     const response = await this.call<GetParametersRequest, GetParametersResponse>(
-      SERVICE_GET_PARAMETERS,
+      this.keyExprs.getParameters,
       'prism_msgs/GetParameters_Request',
       'prism_msgs/GetParameters_Response',
       {
-        auth_token: authToken,
-        names,
+        names: [VELOCITY_PARAMETER],
       },
     )
     console.info('[AdapterClient] getParameters response', response)
@@ -144,17 +157,13 @@ export class AdapterClient {
     return response
   }
 
-  async describeParameters(
-    authToken: string,
-    names: string[],
-  ): Promise<DescribeParametersResponse> {
+  private async describeVelocity(): Promise<{ minValue: number | null; maxValue: number | null }> {
     const response = await this.call<DescribeParametersRequest, DescribeParametersResponse>(
-      SERVICE_DESCRIBE_PARAMETERS,
+      this.keyExprs.describeParameters,
       'prism_msgs/DescribeParameters_Request',
       'prism_msgs/DescribeParameters_Response',
       {
-        auth_token: authToken,
-        names,
+        names: [VELOCITY_PARAMETER],
       },
     )
     const errors = response.errors?.filter((error) => error.trim() !== '') ?? []

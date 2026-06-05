@@ -31,7 +31,7 @@ Real Zenoh-TS browser connection for controlling Pure Pursuit parameters.
 
 ### CDR Serialization
 
-Based on integration-testbed protocol contract:
+Based on ROS2 DV Stack protocol contract:
 
 - `ParameterValue` - ROS2 parameter value types
 - `GetParametersRequest/Response` - Service request/response types
@@ -67,7 +67,7 @@ Default: `ws://localhost:10000`
 
 ### Protocol Contract Dependency
 
-The frontend uses hardcoded Zenoh key expressions from `integration-testbed/contracts/protocol.json`:
+The frontend uses key expressions from `ros2-dv-stack/contracts/protocol.json`:
 
 - **Service key expressions**: `frontend/src/lib/adapter-client.ts` (lines 14-19)
   - `get_parameters`, `set_parameters`, `describe_parameters`
@@ -92,26 +92,23 @@ The `@eclipse-zenoh/zenoh-ts` library includes WebAssembly modules that require 
 - **Status updates**: Real-time connection state (connecting/connected/error)
 - **Error display**: Shows specific error messages (timeout, WebSocket failure, etc.)
 
-## Integration with integration-testbed
+## Integration with the Full Stack
 
-To test with the actual Zenoh stack:
+To test with the full PRISM stack:
 
-1. Start integration testbed:
+1. Start the demo stack:
 
    ```bash
-   cd ../integration-testbed
-   ./run_stack.sh --target browser
+   cd ../..
+   ./run-prism-demo.sh
    ```
 
-2. Start frontend:
-   ```bash
-   npm run dev
-   ```
+2. The frontend dev server will start automatically at http://localhost:5173.
 
-The UI will automatically connect when zenohd becomes available.
+The UI will automatically connect when the Zenoh router becomes available.
 
 ## References
 
-- Integration testbed: `/integration-testbed/viz-web/`
-- Protocol contract: `/integration-testbed/contracts/protocol.json`
+- Simulator / DV Stack: [`../../simulator/`](../../simulator/) and [`../../ros2-dv-stack/`](../../ros2-dv-stack/)
+- Protocol contract: [`../../ros2-dv-stack/contracts/protocol.json`](../../ros2-dv-stack/contracts/protocol.json)
 - Issue: https://reset.inso-world.com/repo/2026ss-ase-pr-group/26ss-ase-pr-qse-07/-/work_items/104

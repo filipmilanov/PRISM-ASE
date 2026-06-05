@@ -1,0 +1,20 @@
+services:
+  gamepad-controller:
+    profiles: ["gamepad"]
+    build:
+      context: ../../fsds-gamepad-controller
+      dockerfile: docker/Dockerfile
+    image: fsds/gamepad-controller:local
+    network_mode: host
+    devices:
+      - ${JOYSTICK_DEVICE:-/dev/input/js0}:${JOYSTICK_DEVICE:-/dev/input/js0}
+    environment:
+      RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_zenoh_cpp}
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}
+      ZENOH_CONFIG_OVERRIDE: ${ZENOH_CONFIG_OVERRIDE:-transport/shared_memory/enabled=false}
+    volumes:
+      - ../config:/config:ro
+    depends_on:
+      zenoh-router:
+        condition: service_healthy

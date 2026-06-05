@@ -111,14 +111,13 @@ src/
 │   ├── RecordingGuardContext.tsx
 │   └── useZenohSession.ts
 ├── zenoh/                        # Zenoh protocol layer
-│   ├── zenohClient.ts            # Session management
 │   ├── browserContract.ts        # Protocol contract loading
+│   ├── config.ts                 # Router URL and query-string configuration
 │   ├── cdr.ts                    # CDR deserialization
 │   ├── liveStream.ts             # Topic subscription
 │   ├── protocol.ts               # Message type definitions
 │   ├── types.ts                  # Zenoh type definitions
-│   ├── normalize.ts              # Key expression utilities
-│   └── zenohUrl.ts               # Router URL configuration
+│   └── normalize.ts              # Key expression utilities
 ├── lib/                          # Service layer
 │   ├── adapter-client.ts         # Adapter parameter services
 │   ├── cdr.ts                    # CDR reader factory

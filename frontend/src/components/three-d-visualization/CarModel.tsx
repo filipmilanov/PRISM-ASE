@@ -1,39 +1,50 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import type { MutableRefObject } from 'react'
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
-import { enuPositionToThree, enuQuatToThree } from './coords'
+import { useFrame } from '@react-three/fiber'
+import { enuPositionToThreeInto, enuQuatToThreeInto } from './coords'
 import type { Pose3D } from '../../zenoh/types'
 
 interface CarModelProps {
-  carPose: Pose3D | null
+  carPoseRef: MutableRefObject<Pose3D | null>
 }
 
 /**
- * Loads the TUW Racing Edge GLB and places it at the car's live ENU odometry
- * pose. The ENU→three conversion (see coords.ts) already makes the Blender
- * Z-up model stand upright and face the right way, so no model correction is
- * needed. Hidden until pose data arrives.
+ * Renders the TUW Racing Edge GLB at the car's live ENU odometry pose.
+ * The ENU→three conversion (coords.ts) aligns the Blender Z-up model.
+ * Hidden until the first odometry message.
+ *
+ * Pose is read from a ref and applied imperatively in useFrame so
+ * odometry (~250 Hz) never triggers React re-renders.
  */
-export function CarModel({ carPose }: CarModelProps) {
+export function CarModel({ carPoseRef }: CarModelProps) {
   const { scene } = useGLTF('/models/tuwr_edge.glb')
 
-  // Clone the scene to avoid mutating the cached original.
-  const clonedScene = useMemo(() => scene.clone(), [scene])
+  // Clone to avoid mutating the cached original. Hidden until the first
+  // odometry message sets a valid pose.
+  const clonedScene = useMemo(() => {
+    const cloned = scene.clone()
+    cloned.visible = false
+    return cloned
+  }, [scene])
 
-  const { position, quaternion, visible } = useMemo(() => {
-    if (!carPose) {
-      return { position: [0, 0, 0] as const, quaternion: [0, 0, 0, 1] as const, visible: false }
+  // Mutate the live object through a ref each frame (not the memoized value).
+  const objectRef = useRef<THREE.Object3D | null>(null)
+
+  // Requires Canvas frameloop="always".
+  useFrame(() => {
+    const obj = objectRef.current
+    if (!obj) return
+    const pose = carPoseRef.current
+    if (!pose) {
+      obj.visible = false
+      return
     }
-
-    const pos = enuPositionToThree(carPose.position)
-    const q = enuQuatToThree(carPose.orientation)
-
-    return {
-      position: [pos.x, pos.y, pos.z] as const,
-      quaternion: [q.x, q.y, q.z, q.w] as const,
-      visible: true,
-    }
-  }, [carPose])
+    enuPositionToThreeInto(pose.position, obj.position)
+    enuQuatToThreeInto(pose.orientation, obj.quaternion)
+    obj.visible = true
+  })
 
   // Dispose the cloned scene on unmount.
   useEffect(() => {
@@ -51,7 +62,5 @@ export function CarModel({ carPose }: CarModelProps) {
     }
   }, [clonedScene])
 
-  if (!visible) return null
-
-  return <primitive object={clonedScene} position={position} quaternion={quaternion} />
+  return <primitive ref={objectRef} object={clonedScene} />
 }

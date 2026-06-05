@@ -16,14 +16,17 @@ import type { RerunSinkStatus } from './rerun/RerunSink'
 import { nextSegmentName } from './rerun/segmentNaming'
 import { loadBrowserContract } from '../../zenoh/browserContract'
 import { LiveStream } from '../../zenoh/liveStream'
-import { rerunEpochMsFromLocation, zenohUrlFromLocation } from '../../zenoh/zenohUrl'
+import { rerunEpochMsFromLocation } from '../../zenoh/config'
 import { useRecordingGuard } from '../../context/RecordingGuardContext'
+import { useZenohSession } from '../../context/useZenohSession'
+import { NANOSECONDS_PER_MILLISECOND } from '../../constants'
 import '../../styles.css'
 
 export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
   const { t } = useTranslation()
   const { isRecordingRef, stopRecordingRef } = useRecordingGuard()
-  const zenohUrl = useMemo(() => zenohUrlFromLocation(window.location), [])
+  const { routerUrl } = useZenohSession()
+  const zenohUrl = routerUrl
   const rerunEpochMs = useMemo(() => rerunEpochMsFromLocation(window.location), [])
   const sceneStateRef = useRef(new SceneState())
   const rerunPanelRef = useRef<RerunPanelHandle>(null)
@@ -177,7 +180,7 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
   }, [isVisible])
 
   return (
-    <Box sx={{ height: 'calc(100vh - 64px)', p: 3 }}>
+    <Box sx={{ height: 'calc(100vh - var(--prism-app-bar-height))', p: 3 }}>
       <Box sx={{ display: 'flex', height: '100%', gap: 2 }}>
         <Box sx={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'auto' }}>
           <RerunPanel
@@ -255,7 +258,7 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
 }
 
 function replaySnapshotToSink(sink: VisualizationSink, snapshot: SceneSnapshot): void {
-  const fallbackStampNs = BigInt(Date.now()) * 1_000_000n
+  const fallbackStampNs = BigInt(Date.now()) * BigInt(NANOSECONDS_PER_MILLISECOND)
   if (snapshot.car !== null) {
     sink.handleEvent({ type: 'car', car: snapshot.car })
   }

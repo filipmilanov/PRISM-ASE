@@ -1,7 +1,9 @@
 #include "dv_path_follower/dv_path_follower_node.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -47,6 +49,7 @@ DvPathFollowerNode::DvPathFollowerNode(const rclcpp::NodeOptions & options)
   this->declare_parameter("odom_timeout_sec", 0.5);
   this->declare_parameter("resampling_ds", 0.1);
   this->declare_parameter("max_laps", -1);
+  this->declare_parameter("segment_overrides_json", "[]");
 
   // --- Read initial parameter values ---
   target_speed_mps_        = this->get_parameter("target_speed_mps").as_double();
@@ -76,6 +79,15 @@ DvPathFollowerNode::DvPathFollowerNode(const rclcpp::NodeOptions & options)
       << ") > vehicle max_steer_angle (" << vehicle_info_.max_steer_angle
       << "), clamping");
     max_steer_rad_ = vehicle_info_.max_steer_angle;
+  }
+
+  std::string segment_overrides_reason;
+  if (!parse_segment_overrides_json(
+        this->get_parameter("segment_overrides_json").as_string(),
+        vehicle_info_.max_steer_angle, segment_overrides_, segment_overrides_reason)) {
+    RCLCPP_WARN_STREAM(this->get_logger(),
+      "Ignoring initial segment_overrides_json: " << segment_overrides_reason);
+    segment_overrides_.clear();
   }
 
   // --- Configure Pure Pursuit ---
@@ -184,6 +196,16 @@ void DvPathFollowerNode::track_callback(fs_msgs::msg::Track::SharedPtr msg)
 
   Trajectory traj = centerline_to_trajectory(
     msg->centerline, resampling_ds_, target_speed_mps_);
+  const double trajectory_total_length = msg->centerline.empty() ? 0.0 :
+    [&]() {
+      double total = 0.0;
+      for (size_t i = 1; i < msg->centerline.size(); ++i) {
+        const auto & prev = msg->centerline[i - 1];
+        const auto & curr = msg->centerline[i];
+        total += std::hypot(curr.x - prev.x, curr.y - prev.y);
+      }
+      return total;
+    }();
 
   pure_pursuit_.setTrajectory(traj);
 
@@ -191,6 +213,7 @@ void DvPathFollowerNode::track_callback(fs_msgs::msg::Track::SharedPtr msg)
     std::lock_guard<std::mutex> lock(state_mutex_);
     trajectory_ = std::move(traj);
     has_valid_trajectory_ = true;
+    trajectory_total_length_ = trajectory_total_length;
   }
 
   if (is_new_track) {
@@ -269,6 +292,7 @@ void DvPathFollowerNode::control_timer_callback()
 
   // --- Get current state ---
   double vehicle_x, vehicle_y, vehicle_yaw, current_speed;
+  EffectiveControlParams effective_params;
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
     if (!last_odom_) {
@@ -290,6 +314,13 @@ void DvPathFollowerNode::control_timer_callback()
     double vx = last_odom_->twist.twist.linear.x;
     double vy = last_odom_->twist.twist.linear.y;
     current_speed = std::hypot(vx, vy);
+
+    effective_params = current_global_control_params();
+    if (trajectory_total_length_ > 0.0) {
+      const double lap_s = pure_pursuit_.getLastArcLengthPosition() / trajectory_total_length_;
+      const SegmentOverrideSet * active = find_segment_containing(segment_overrides_, lap_s);
+      effective_params = apply_segment_override(effective_params, active);
+    }
   }
 
   // Nan guard: protect against corrupted odometry
@@ -301,15 +332,18 @@ void DvPathFollowerNode::control_timer_callback()
 
   // --- Pure Pursuit steering ---
   double steering_raw = pure_pursuit_.computeSteering(
-    vehicle_x, vehicle_y, vehicle_yaw, current_speed);
+    vehicle_x, vehicle_y, vehicle_yaw, current_speed,
+    effective_params.ld_velocity_ratio,
+    effective_params.ld_lateral_error_ratio,
+    effective_params.ld_curvature_ratio);
 
   // Pure Pursuit delta is positive-left in the REP 103 vehicle frame; FSDS
   // ControlCommand uses -1 left, +1 right.
-  double steering_cmd = -steering_raw / max_steer_rad_;
+  double steering_cmd = -steering_raw / effective_params.max_steer_rad;
   steering_cmd = std::clamp(steering_cmd, -1.0, 1.0);
 
   // --- Slew-rate limit ---
-  double max_delta_per_tick = max_steer_rate_rad_per_s_ / max_steer_rad_ * dt;
+  double max_delta_per_tick = max_steer_rate_rad_per_s_ / effective_params.max_steer_rad * dt;
   double delta_steer = steering_cmd - last_steering_;
   if (delta_steer > max_delta_per_tick) {
     steering_cmd = last_steering_ + max_delta_per_tick;
@@ -319,7 +353,11 @@ void DvPathFollowerNode::control_timer_callback()
   last_steering_ = steering_cmd;
 
   // --- Longitudinal control ---
-  auto ctrl = longitudinal_.computeControl(target_speed_mps_, current_speed, dt);
+  auto ctrl = longitudinal_.computeControl(
+    effective_params.target_speed_mps, current_speed, dt,
+    effective_params.throttle_kp, effective_params.throttle_ki,
+    effective_params.brake_kp, effective_params.brake_ki,
+    effective_params.max_throttle, effective_params.max_brake);
 
   // --- Publish ---
   fs_msgs::msg::ControlCommand cmd_msg;
@@ -343,7 +381,7 @@ void DvPathFollowerNode::control_timer_callback()
     probe_msg.path_curvature = pure_pursuit_.getLastPathCurvature();
     probe_msg.arc_length_position = pure_pursuit_.getLastArcLengthPosition();
     probe_msg.current_speed_mps = current_speed;
-    probe_msg.target_speed_mps = target_speed_mps_;
+    probe_msg.target_speed_mps = effective_params.target_speed_mps;
     probe_msg.steering_cmd = steering_cmd;
     probe_msg.steering_raw_rad = pure_pursuit_.getLastRawSteering();
     probe_msg.throttle_cmd = ctrl.throttle;
@@ -363,12 +401,30 @@ DvPathFollowerNode::on_set_parameters(const std::vector<rclcpp::Parameter> & par
 
   double new_min_ld = this->get_parameter("min_lookahead_distance").as_double();
   double new_max_ld = this->get_parameter("max_lookahead_distance").as_double();
+  std::optional<std::vector<SegmentOverrideSet>> new_segment_overrides;
   for (const auto & param : params) {
     const auto & name = param.get_name();
     if (name == "min_lookahead_distance") {
       new_min_ld = param.as_double();
     } else if (name == "max_lookahead_distance") {
       new_max_ld = param.as_double();
+    } else if (name == "segment_overrides_json") {
+      if (param.get_type() != rclcpp::ParameterType::PARAMETER_STRING) {
+        rcl_interfaces::msg::SetParametersResult result;
+        result.successful = false;
+        result.reason = "segment_overrides_json must be a string";
+        return result;
+      }
+      std::vector<SegmentOverrideSet> parsed;
+      std::string reason;
+      if (!parse_segment_overrides_json(
+            param.as_string(), vehicle_info_.max_steer_angle, parsed, reason)) {
+        rcl_interfaces::msg::SetParametersResult result;
+        result.successful = false;
+        result.reason = reason;
+        return result;
+      }
+      new_segment_overrides = std::move(parsed);
     }
   }
 
@@ -381,7 +437,11 @@ DvPathFollowerNode::on_set_parameters(const std::vector<rclcpp::Parameter> & par
   for (const auto & param : params) {
     const auto & name = param.get_name();
 
-    if (name == "ld_velocity_ratio" ||
+    if (name == "segment_overrides_json") {
+      if (param.get_type() != rclcpp::ParameterType::PARAMETER_STRING) {
+        return reject("segment_overrides_json must be a string");
+      }
+    } else if (name == "ld_velocity_ratio" ||
         name == "ld_lateral_error_ratio" ||
         name == "ld_curvature_ratio" ||
         name == "long_ld_lateral_error_threshold" ||
@@ -437,6 +497,11 @@ DvPathFollowerNode::on_set_parameters(const std::vector<rclcpp::Parameter> & par
 
   if (new_max_ld < new_min_ld) {
     return reject("max_lookahead_distance must be >= min_lookahead_distance");
+  }
+
+  std::lock_guard<std::mutex> apply_lock(state_mutex_);
+  if (new_segment_overrides.has_value()) {
+    segment_overrides_ = std::move(*new_segment_overrides);
   }
 
   for (const auto & param : params) {
@@ -520,6 +585,23 @@ DvPathFollowerNode::on_set_parameters(const std::vector<rclcpp::Parameter> & par
   }
 
   return result;
+}
+
+EffectiveControlParams DvPathFollowerNode::current_global_control_params() const
+{
+  EffectiveControlParams params;
+  params.target_speed_mps = target_speed_mps_;
+  params.ld_velocity_ratio = pure_pursuit_.getLookaheadVelocityRatio();
+  params.ld_lateral_error_ratio = pure_pursuit_.getLookaheadLateralErrorRatio();
+  params.ld_curvature_ratio = pure_pursuit_.getLookaheadCurvatureRatio();
+  params.throttle_kp = throttle_kp_;
+  params.throttle_ki = throttle_ki_;
+  params.brake_kp = brake_kp_;
+  params.brake_ki = brake_ki_;
+  params.max_throttle = max_throttle_;
+  params.max_brake = max_brake_;
+  params.max_steer_rad = max_steer_rad_;
+  return params;
 }
 
 bool DvPathFollowerNode::is_odom_valid() const

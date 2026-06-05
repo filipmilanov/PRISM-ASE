@@ -11,6 +11,16 @@ LongitudinalController::LongitudinalController() = default;
 ControlCommand LongitudinalController::computeControl(
     double target_speed_mps, double current_speed_mps, double dt)
 {
+  return computeControl(
+    target_speed_mps, current_speed_mps, dt,
+    throttle_kp_, throttle_ki_, brake_kp_, brake_ki_, max_throttle_, max_brake_);
+}
+
+ControlCommand LongitudinalController::computeControl(
+    double target_speed_mps, double current_speed_mps, double dt,
+    double throttle_kp, double throttle_ki, double brake_kp, double brake_ki,
+    double max_throttle, double max_brake)
+{
   ControlCommand cmd;
 
   // NaN guard: if any input is non-finite, reset integrator and return zero actuation
@@ -26,8 +36,8 @@ ControlCommand LongitudinalController::computeControl(
   double e = target_speed_mps - current_speed_mps;
   last_speed_error_ = e;
 
-  double kp = (e >= 0.0) ? throttle_kp_ : brake_kp_;
-  double ki = (e >= 0.0) ? throttle_ki_ : brake_ki_;
+  double kp = (e >= 0.0) ? throttle_kp : brake_kp;
+  double ki = (e >= 0.0) ? throttle_ki : brake_ki;
 
   double u_raw = kp * e + ki * integ_;
 
@@ -37,9 +47,9 @@ ControlCommand LongitudinalController::computeControl(
   //   - error > 0 (should accelerate) AND u_raw > max_throttle_ (already saturating throttle)
   //   - error < 0 (should brake)     AND -u_raw > max_brake_ (already saturating brake)
   bool saturated = false;
-  if (e > 0.0 && u_raw > max_throttle_) {
+  if (e > 0.0 && u_raw > max_throttle) {
     saturated = true;
-  } else if (e < 0.0 && -u_raw > max_brake_) {
+  } else if (e < 0.0 && -u_raw > max_brake) {
     saturated = true;
   }
 
@@ -57,7 +67,7 @@ ControlCommand LongitudinalController::computeControl(
   double u = kp * e + ki * integ_;
 
   if (u >= 0.0) {
-    cmd.throttle = std::clamp(u, 0.0, max_throttle_);
+    cmd.throttle = std::clamp(u, 0.0, max_throttle);
     cmd.brake = 0.0;
   } else {
     double abs_e = (e < 0.0) ? -e : e;
@@ -66,7 +76,7 @@ ControlCommand LongitudinalController::computeControl(
       cmd.brake = 0.0;
     } else {
       cmd.throttle = 0.0;
-      cmd.brake = std::clamp(-u, 0.0, max_brake_);
+      cmd.brake = std::clamp(-u, 0.0, max_brake);
     }
   }
 

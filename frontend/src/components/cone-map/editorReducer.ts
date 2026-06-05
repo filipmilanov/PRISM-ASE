@@ -104,7 +104,7 @@ export function apply(history: HistoryState, cmd: EditorCommand): HistoryState {
       const nextSelectedId =
         keepSelected && nextCones.some((c) => c.id === s.selectedId)
           ? s.selectedId
-          : nextCones.at(-1)?.id ?? null
+          : (nextCones.at(-1)?.id ?? null)
       return push(history, { ...s, cones: nextCones, selectedId: nextSelectedId })
     }
   }

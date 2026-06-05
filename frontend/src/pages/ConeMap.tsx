@@ -23,19 +23,31 @@ import RefreshIcon from '@mui/icons-material/Refresh'
 
 import { useZenohConnection } from '../hooks/useZenohConnection'
 import { zenohUrlFromLocation } from '../lib/zenohUrl'
-import { apply, initialHistory, redo, resetHistory, undo } from '../components/cone-map/editorReducer'
+import {
+  apply,
+  initialHistory,
+  redo,
+  resetHistory,
+  undo,
+} from '../components/cone-map/editorReducer'
 import type { EditorCommand, HistoryState } from '../components/cone-map/editorReducer'
 import type { ConeColor, ConeData, TrackPoint } from '../components/cone-map/types'
 import { ConeMapScene } from '../components/cone-map/ConeMapScene'
 import { useZenohCones } from '../hooks/useZenohCones.ts'
 
-type HistoryAction = EditorCommand | { type: 'undo' } | { type: 'redo' } | { type: 'reset'; cones: ConeData[] }
+type HistoryAction =
+  | EditorCommand
+  | { type: 'undo' }
+  | { type: 'redo' }
+  | { type: 'reset'; cones: ConeData[] }
 
 export default function ConeMap() {
   const routerUrl = useMemo(() => zenohUrlFromLocation(window.location), [])
   const connection = useZenohConnection(routerUrl)
   const [importedMode, setImportedMode] = useState(false)
-  const { cones: liveCones, track } = useZenohCones(importedMode ? null : connection.session ?? null)
+  const { cones: liveCones, track } = useZenohCones(
+    importedMode ? null : (connection.session ?? null),
+  )
 
   const initialConesRef = useRef<ConeData[] | null>(null)
   const initialTrackRef = useRef<TrackPoint[] | null>(null)
@@ -79,7 +91,8 @@ export default function ConeMap() {
   const hasStreamedTrack = !importedMode && track.length > 0
   const statusLabel = importedMode ? 'IMPORTED DATA' : connection.status.toUpperCase()
   const isImportedEmpty = importedMode && present.cones.length === 0 && renderedTrack.length === 0
-  const hasInputData = present.cones.length > 0 || renderedTrack.length > 0 || hasStreamedCones || hasStreamedTrack
+  const hasInputData =
+    present.cones.length > 0 || renderedTrack.length > 0 || hasStreamedCones || hasStreamedTrack
 
   const [moveSelectedEnabled, setMoveSelectedEnabled] = useReducer((v) => !v, false)
   const [editAnchorEl, setEditAnchorEl] = useState<HTMLElement | null>(null)
@@ -112,7 +125,11 @@ export default function ConeMap() {
   }, [hasStreamedCones, hasStreamedTrack])
 
   const handleResetApply = () => {
-    const { cones: resetConesEnabled, track: resetTrackEnabled, camera: resetCameraEnabled } = resetOptions
+    const {
+      cones: resetConesEnabled,
+      track: resetTrackEnabled,
+      camera: resetCameraEnabled,
+    } = resetOptions
     if (!resetConesEnabled && !resetTrackEnabled && !resetCameraEnabled) return
 
     if (resetConesEnabled && hasStreamedCones) {
@@ -288,9 +305,15 @@ export default function ConeMap() {
           </Stack>
         </Box>
         <Stack direction="row" spacing={1}>
-          <Button variant="contained" size="small" onClick={handleImportClick}>Import</Button>
-          <Button variant="contained" size="small" onClick={handleExport}>Export</Button>
-          <Button variant="contained" size="small" onClick={handleResetOpen}>Reset</Button>
+          <Button variant="contained" size="small" onClick={handleImportClick}>
+            Import
+          </Button>
+          <Button variant="contained" size="small" onClick={handleExport}>
+            Export
+          </Button>
+          <Button variant="contained" size="small" onClick={handleResetOpen}>
+            Reset
+          </Button>
         </Stack>
       </Box>
 
@@ -381,7 +404,6 @@ export default function ConeMap() {
         >
           <Stack spacing={2}>
             <Typography variant="h6">Edit</Typography>
-
 
             <Stack spacing={1}>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
@@ -530,7 +552,9 @@ export default function ConeMap() {
                   control={
                     <Checkbox
                       checked={resetOptions.cones}
-                      onChange={(e) => setResetOptions((prev) => ({ ...prev, cones: e.target.checked }))}
+                      onChange={(e) =>
+                        setResetOptions((prev) => ({ ...prev, cones: e.target.checked }))
+                      }
                     />
                   }
                   label="Cones"
@@ -541,7 +565,9 @@ export default function ConeMap() {
                   control={
                     <Checkbox
                       checked={resetOptions.track}
-                      onChange={(e) => setResetOptions((prev) => ({ ...prev, track: e.target.checked }))}
+                      onChange={(e) =>
+                        setResetOptions((prev) => ({ ...prev, track: e.target.checked }))
+                      }
                     />
                   }
                   label="Tracking Line"
@@ -551,7 +577,9 @@ export default function ConeMap() {
                 control={
                   <Checkbox
                     checked={resetOptions.camera}
-                    onChange={(e) => setResetOptions((prev) => ({ ...prev, camera: e.target.checked }))}
+                    onChange={(e) =>
+                      setResetOptions((prev) => ({ ...prev, camera: e.target.checked }))
+                    }
                   />
                 }
                 label="Camera"

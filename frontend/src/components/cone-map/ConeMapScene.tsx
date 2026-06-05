@@ -188,14 +188,14 @@ export function ConeMapScene(props: {
 
       {sectorStartIndex !== null && (
         <mesh position={[track[sectorStartIndex].x, 0.05, track[sectorStartIndex].y]}>
-          <sphereGeometry args={[0.2,24,24]} />
+          <sphereGeometry args={[0.2, 24, 24]} />
           <meshStandardMaterial color="red" />
         </mesh>
       )}
 
       {sectorEndIndex !== null && (
         <mesh position={[track[sectorEndIndex].x, 0.05, track[sectorEndIndex].y]}>
-          <sphereGeometry args={[0.2,24,24]} />
+          <sphereGeometry args={[0.2, 24, 24]} />
           <meshStandardMaterial color="red" />
         </mesh>
       )}

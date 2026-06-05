@@ -55,7 +55,9 @@ PRISM is a web-based trackside configuration and visualization system that enabl
    ./run-prism-demo.sh
    ```
    This starts the full stack: FSDS simulator, ROS 2 DV stack, and the frontend dev server.
-   Add `--visual-output` for X11 rendering, or `--skip-building-images` to reuse existing Docker images.
+   Add `--visual-output` for X11 rendering, `--skip-building-images` to reuse existing Docker images,
+   `--frontend container` to run the Vite dev server in a Docker container on the shared bridge network,
+   or `--frontend none` to skip the frontend entirely.
 
 3. **Read the workflow documentation:**
    - 📖 [WORKFLOW_GUIDE.md](ci-testing/WORKFLOW_GUIDE.md) - Complete Git workflow, CI/CD pipeline, and development practices

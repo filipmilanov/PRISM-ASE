@@ -6,7 +6,8 @@ services:
       args:
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
     image: dv-stack/e2e-test:local
-    network_mode: host
+    networks:
+      - prism-net
     environment:
       ROS_DISTRO: ${ROS_DISTRO:-kilted}
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-42}

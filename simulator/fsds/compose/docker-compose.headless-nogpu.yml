@@ -9,7 +9,7 @@ services:
       NVIDIA_VISIBLE_DEVICES: ""
       NVIDIA_DRIVER_CAPABILITIES: ""
     healthcheck:
-      test: ["CMD", "nc", "-z", "localhost", "41451"]
+      test: ["CMD", "nc", "-z", "fsds-simulator", "41451"]
       interval: 5s
       timeout: 3s
       retries: 36

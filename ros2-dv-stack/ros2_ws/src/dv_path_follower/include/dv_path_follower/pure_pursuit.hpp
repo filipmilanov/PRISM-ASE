@@ -20,6 +20,9 @@ public:
   // Returns 0.0 if no trajectory is set.
   double computeSteering(double vehicle_x, double vehicle_y, double vehicle_yaw,
                          double current_speed_mps);
+  double computeSteering(double vehicle_x, double vehicle_y, double vehicle_yaw,
+                         double current_speed_mps, double ld_velocity_ratio,
+                         double ld_lateral_error_ratio, double ld_curvature_ratio);
 
   // Parameters (mutable at runtime)
   void setLookaheadGains(double velocity_ratio, double lateral_error_ratio,
@@ -52,7 +55,9 @@ public:
 private:
   std::size_t findClosestIndex(double x, double y) const;
   double computeLookaheadDistance(double speed_mps, double lateral_error,
-                                  double curvature) const;
+                                  double curvature, double ld_velocity_ratio,
+                                  double ld_lateral_error_ratio,
+                                  double ld_curvature_ratio) const;
   bool findLookaheadPoint(double vehicle_x, double vehicle_y,
                           double lookahead_distance, std::size_t start_idx,
                           double & lx, double & ly) const;

@@ -38,9 +38,17 @@ export function ZenohSessionProvider({
       if (prev && prev.connected === status.connected && prev.paused === status.paused) return
       lastStatusRef.current = status
       setSimStatus(status)
-    }).then((sub) => {
-      if (!cancelled) unsub = () => sub.unsubscribe()
     })
+      .then((sub) => {
+        if (!cancelled) unsub = () => sub.unsubscribe()
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        const message = error instanceof Error ? error.message : String(error)
+        console.error('[sim-status] Subscription failed:', message)
+        lastStatusRef.current = { connected: false, paused: null }
+        setSimStatus(lastStatusRef.current)
+      })
 
     return () => {
       cancelled = true

@@ -51,6 +51,16 @@ double PurePursuit::computeSteering(
     double vehicle_x, double vehicle_y, double vehicle_yaw,
     double current_speed_mps)
 {
+  return computeSteering(
+    vehicle_x, vehicle_y, vehicle_yaw, current_speed_mps,
+    ld_velocity_ratio_, ld_lateral_error_ratio_, ld_curvature_ratio_);
+}
+
+double PurePursuit::computeSteering(
+    double vehicle_x, double vehicle_y, double vehicle_yaw,
+    double current_speed_mps, double ld_velocity_ratio,
+    double ld_lateral_error_ratio, double ld_curvature_ratio)
+{
   if (!has_trajectory_ || trajectory_.empty()) {
     last_raw_steering_ = 0.0;
     return 0.0;
@@ -100,7 +110,9 @@ double PurePursuit::computeSteering(
   } else {
     lateral_error = 0.0;
   }
-  double ld = computeLookaheadDistance(current_speed_mps, lateral_error, curvature);
+  double ld = computeLookaheadDistance(
+    current_speed_mps, lateral_error, curvature,
+    ld_velocity_ratio, ld_lateral_error_ratio, ld_curvature_ratio);
   last_lookahead_distance_ = ld;
 
   double lx = 0.0, ly = 0.0;
@@ -147,11 +159,13 @@ size_t PurePursuit::findClosestIndex(double x, double y) const
 }
 
 double PurePursuit::computeLookaheadDistance(
-    double speed_mps, double lateral_error, double curvature) const
+    double speed_mps, double lateral_error, double curvature,
+    double ld_velocity_ratio, double ld_lateral_error_ratio,
+    double ld_curvature_ratio) const
 {
-  double ld = speed_mps * ld_velocity_ratio_ +
-              lateral_error * ld_lateral_error_ratio_ +
-              curvature * ld_curvature_ratio_;
+  double ld = speed_mps * ld_velocity_ratio +
+              lateral_error * ld_lateral_error_ratio +
+              curvature * ld_curvature_ratio;
   return std::clamp(ld, min_lookahead_distance_, max_lookahead_distance_);
 }
 

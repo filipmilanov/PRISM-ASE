@@ -10,8 +10,10 @@ import { getReader } from '../../zenoh/cdr'
 import { SCHEMAS } from '../../generated/schemas'
 import { TopicList, type TopicEntry } from './TopicList'
 import { TopicValueCard, type TopicSampleData } from './TopicValueCard'
+import { RELATIVE_TIME_REFRESH_MS, THIRTY_FPS_FLUSH_INTERVAL_MS } from '../../constants'
 
 const EXCLUDED_TOPICS = new Set(['/parameter_events'])
+type TopicSubscriber = Subscriber | null
 
 /**
  * Converts a rosType from the protocol contract (which may contain /msg/ or /srv/
@@ -34,15 +36,13 @@ export default function RosTopicsView() {
   const [topicErrors, setTopicErrors] = useState<Map<string, string>>(new Map())
 
   // Non-reactive tracking of active subscribers and currently-selected set.
-  const subscribersRef = useRef<Map<string, Subscriber>>(new Map())
+  const subscribersRef = useRef<Map<string, TopicSubscriber>>(new Map())
   const selectedRef = useRef<Set<string>>(new Set())
 
   // Pending topic-sample updates accumulated since the last flush.
   const pendingSamplesRef = useRef<Map<string, TopicSampleData>>(new Map())
   // Pending error updates. null = "clear the error for this topic" sentinel.
   const pendingErrorsRef = useRef<Map<string, string | null>>(new Map())
-  // Throttle state flushes to ~30 fps via setTimeout.
-  const FLUSH_INTERVAL_MS = 33
   const lastFlushRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -85,13 +85,13 @@ export default function RosTopicsView() {
   }, [])
 
   // Flush accumulated topic samples and errors to React state,
-  // throttled to at most once per FLUSH_INTERVAL_MS.
+  // throttled to at most once per THIRTY_FPS_FLUSH_INTERVAL_MS.
   const scheduleFlush = useCallback(() => {
     if (timerRef.current !== undefined) return
 
     const now = Date.now()
     const elapsed = now - lastFlushRef.current
-    const delay = Math.max(0, FLUSH_INTERVAL_MS - elapsed)
+    const delay = Math.max(0, THIRTY_FPS_FLUSH_INTERVAL_MS - elapsed)
 
     timerRef.current = setTimeout(() => {
       timerRef.current = undefined
@@ -162,7 +162,7 @@ export default function RosTopicsView() {
       const keyExpr = meta.zenohKeyExpr
 
       // Track that we're subscribing so rapid toggles don't create duplicates.
-      subscribersRef.current.set(rosPath, null as unknown as Subscriber)
+      subscribersRef.current.set(rosPath, null)
 
       session
         .declareSubscriber(keyExpr, {
@@ -225,7 +225,7 @@ export default function RosTopicsView() {
     if (topicSamples.size === 0) return
     const interval = setInterval(() => {
       setTopicSamples((prev) => new Map(prev))
-    }, 5000)
+    }, RELATIVE_TIME_REFRESH_MS)
     return () => clearInterval(interval)
   }, [topicSamples.size])
 

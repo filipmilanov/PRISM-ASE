@@ -41,7 +41,9 @@ export function ParameterTuningPage() {
           }}
         >
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            <strong style={{ color: '#FF6F00' }}>{t('parameterTuning.noteLabel')}</strong>{' '}
+            <Box component="strong" sx={{ color: 'primary.main' }}>
+              {t('parameterTuning.noteLabel')}
+            </Box>{' '}
             {t('parameterTuning.noteText')}
           </Typography>
         </Box>

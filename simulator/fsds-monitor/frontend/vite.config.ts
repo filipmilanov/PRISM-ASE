@@ -13,8 +13,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@protocol': resolve(__dirname, '../../../../ros2-dv-stack/contracts/protocol.json'),
-      '@shared/parameterCatalog': resolve(__dirname, '../../../../frontend/src/lib/parameterCatalog.ts'),
+      '@protocol': resolve(__dirname, '../../../ros2-dv-stack/contracts/protocol.json'),
+      '@shared/parameterCatalog': resolve(__dirname, '../../../frontend/src/lib/parameterCatalog.ts'),
     },
   },
 })

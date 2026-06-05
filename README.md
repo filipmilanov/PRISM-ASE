@@ -59,23 +59,54 @@ PRISM is a web-based trackside configuration and visualization system that enabl
    `--frontend container` to run the Vite dev server in a Docker container on the shared bridge network,
    or `--frontend none` to skip the frontend entirely.
 
-3. **Read the workflow documentation:**
+3. **Expose FSDS from WSL to the LAN (Windows only, optional):**
+   When FSDS runs inside WSL and another machine must connect with
+   `./run-prism-demo.sh --remote-fsds <windows-host-ip>`, Windows has to expose
+   the FSDS Zenoh and RPC ports (`7447` and `41451`) from WSL to the LAN.
+
+   Run this from an elevated Windows PowerShell session:
+   ```powershell
+   Set-ExecutionPolicy -Scope Process Bypass
+   .\simulator\scripts\enable-fsds-wsl-lan.ps1
+   ```
+
+   The script uses WSL mirrored networking when supported and falls back to
+   `netsh interface portproxy` otherwise. By default it limits firewall access
+   to the `Private` Windows Firewall profile and `LocalSubnet` remote addresses.
+
+   Useful variants:
+   ```powershell
+   # Force NAT/portproxy mode, useful when mirrored networking is unavailable.
+   .\simulator\scripts\enable-fsds-wsl-lan.ps1 -Mode PortProxy -DistroName Ubuntu
+
+   # Apply mirrored networking and restart WSL immediately.
+   .\simulator\scripts\enable-fsds-wsl-lan.ps1 -Mode Mirrored -RestartWsl
+
+   # Remove firewall rules, portproxy entries, and networkingMode=mirrored.
+   .\simulator\scripts\enable-fsds-wsl-lan.ps1 -Undo -RestartWsl
+   ```
+
+   Use `-FirewallProfile Any` only when the Windows network profile cannot be
+   changed to `Private`. Use `-RemoteAddress` to narrow or widen the allowed
+   source addresses explicitly.
+
+4. **Read the workflow documentation:**
    - 📖 [WORKFLOW_GUIDE.md](ci-testing/WORKFLOW_GUIDE.md) - Complete Git workflow, CI/CD pipeline, and development practices
    - 📖 [WORKFLOW_QUICK_REFERENCE.md](ci-testing/WORKFLOW_QUICK_REFERENCE.md) - Quick reference cheat sheet
 
-4. **Create a feature branch:**
+5. **Create a feature branch:**
    ```bash
    git checkout -b feat/your-feature-name
    ```
 
-5. **Make changes, commit, and push:**
+6. **Make changes, commit, and push:**
    ```bash
    git add .
    git commit -m "feat(component): description of change"
    git push origin feat/your-feature-name
    ```
 
-6. **Create a Merge Request:**
+7. **Create a Merge Request:**
    - Go to GitLab repository
    - Click "Create merge request"
    - Use the **Default** MR template

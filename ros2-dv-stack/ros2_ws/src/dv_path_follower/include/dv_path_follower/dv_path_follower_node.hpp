@@ -2,6 +2,7 @@
 
 #include "dv_path_follower/longitudinal_controller.hpp"
 #include "dv_path_follower/pure_pursuit.hpp"
+#include "dv_path_follower/segment_overrides.hpp"
 #include "dv_path_follower/track_processor.hpp"
 #include "dv_path_follower/vehicle_info.hpp"
 
@@ -16,6 +17,7 @@
 #include <functional>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace dv_path_follower
 {
@@ -38,6 +40,7 @@ private:
   bool is_track_valid() const;
   void publish_safe_stop(uint8_t controller_mode);
   void recreate_control_timer();
+  EffectiveControlParams current_global_control_params() const;
 
   OnSetParametersCallbackHandle::SharedPtr param_callback_handle_;
 
@@ -65,6 +68,8 @@ private:
   Trajectory trajectory_;
   bool has_valid_trajectory_{false};
   size_t last_centerline_size_{0};
+  double trajectory_total_length_{0.0};
+  std::vector<SegmentOverrideSet> segment_overrides_;
 
   // Parameters
   double target_speed_mps_{3.0};

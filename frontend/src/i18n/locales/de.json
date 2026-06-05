@@ -128,7 +128,22 @@
   "threeDVisualization": {
     "waitingForConnection": "Warte auf Zenoh-Verbindung...",
     "freeCamera": "Freie Kamera",
-    "chaseCamera": "Verfolgungskamera"
+    "chaseCamera": "Verfolgungskamera",
+    "segmentParamTuning": "Parameter-Abstimmung",
+    "segments": "Segmente",
+    "noSegmentSelected": "Segment auswählen, um Parameter abzustimmen",
+    "recenterCamera": "Kamera zentrieren",
+    "editorModeSplitMerge": "Teilen/Zusammenführen",
+    "editorModeSelectEdit": "Auswählen/Bearbeiten",
+    "viewerParamPanel": "Parameter",
+    "validation": {
+      "invalid": "Ungültig",
+      "integerRequired": "Ganzzahl erforderlich",
+      "greaterThan": "> {{value}}",
+      "greaterThanOrEqual": "≥ {{value}}",
+      "lessThan": "< {{value}}",
+      "lessThanOrEqual": "≤ {{value}}"
+    }
   },
   "layoutHelp": {
     "layoutHelp": "Layout-Hilfe",

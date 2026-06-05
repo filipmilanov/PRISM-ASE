@@ -5,6 +5,11 @@ import Chip from '@mui/material/Chip'
 import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
+import {
+  RELATIVE_TIME_REFRESH_MS,
+  TOPIC_ARRAY_PREVIEW_MAX_ITEMS,
+  TOPIC_STRING_PREVIEW_MAX_CHARS,
+} from '../../constants'
 
 export type TopicSampleData = {
   value: Record<string, unknown>
@@ -26,7 +31,7 @@ type TopicValueCardProps = {
 function useNow(): number {
   const [now, setNow] = useState(0)
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 5000)
+    const id = setInterval(() => setNow(Date.now()), RELATIVE_TIME_REFRESH_MS)
     return () => clearInterval(id)
   }, [])
   return now
@@ -262,7 +267,11 @@ function ValueTree({
           component="span"
           sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'success.light' }}
         >
-          "{value.length > 80 ? value.slice(0, 80) + '…' : value}"
+          {`"${
+            value.length > TOPIC_STRING_PREVIEW_MAX_CHARS
+              ? value.slice(0, TOPIC_STRING_PREVIEW_MAX_CHARS) + '…'
+              : value
+          }"`}
         </Typography>
       </Box>
     )
@@ -324,7 +333,7 @@ function ValueTree({
         </Typography>
         {!suppressExpansion && (
           <>
-            {value.slice(0, 50).map((item, index) => (
+            {value.slice(0, TOPIC_ARRAY_PREVIEW_MAX_ITEMS).map((item, index) => (
               <ValueTree
                 key={index}
                 label={`[${index}]`}
@@ -333,7 +342,7 @@ function ValueTree({
                 rosPath={rosPath}
               />
             ))}
-            {value.length > 50 ? (
+            {value.length > TOPIC_ARRAY_PREVIEW_MAX_ITEMS ? (
               <Typography
                 variant="body2"
                 sx={{
@@ -343,7 +352,7 @@ function ValueTree({
                   color: 'text.secondary',
                 }}
               >
-                … {value.length - 50} more items
+                … {value.length - TOPIC_ARRAY_PREVIEW_MAX_ITEMS} more items
               </Typography>
             ) : null}
           </>

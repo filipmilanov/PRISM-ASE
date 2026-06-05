@@ -89,7 +89,9 @@ export function ZenohBrowserConnectionPrototype() {
           }}
         >
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            <strong style={{ color: '#FF6F00' }}>{t('connection.noteLabel')}</strong>{' '}
+            <Box component="strong" sx={{ color: 'primary.main' }}>
+              {t('connection.noteLabel')}
+            </Box>{' '}
             {t('connection.noteText')}
           </Typography>
         </Box>

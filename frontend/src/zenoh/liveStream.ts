@@ -10,7 +10,7 @@ import {
 } from './normalize'
 import type { ProtocolContract } from './protocol'
 import type { ConnectionState } from './types'
-import { openSession } from './zenohClient'
+import { openSession } from '../lib/zenoh-client'
 import { PARAMETER_CATALOG } from '../lib/parameterCatalog'
 
 type StreamListeners = {

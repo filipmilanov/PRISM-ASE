@@ -58,7 +58,7 @@ images=(
   "autonomy-test-client:docker/autonomy-test-client/Dockerfile:true"
   "sim-control:fsds/docker/sim-control/Dockerfile:true:${REPO_ROOT}/.."
   "gamepad-controller:fsds-gamepad-controller/docker/Dockerfile:true:${REPO_ROOT}/.."
-  "monitor:fsds-monitor/docker/Dockerfile:true:${REPO_ROOT}/.."
+  "monitor:simulator/fsds-monitor/docker/Dockerfile:true:${REPO_ROOT}/../.."
 )
 
 for spec in "${images[@]}"; do

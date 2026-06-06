@@ -1,0 +1,16 @@
+# Debug override: disable SROS2 on FSDS bridge and control.
+# Apply as the last -f argument:
+#
+#   docker compose -f simulator/fsds/compose/docker-compose.yml \
+#                  -f simulator/fsds/compose/docker-compose.headless.yml \
+#                  -f ros2-dv-stack/compose/fsds-nosecurity.override.yml \
+#                  up
+
+services:
+  fsds-bridge:
+    environment:
+      ROS_SECURITY_ENABLE: "false"
+
+  fsds-control:
+    environment:
+      ROS_SECURITY_ENABLE: "false"

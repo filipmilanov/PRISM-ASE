@@ -9,8 +9,7 @@ import type { MessageReader, MessageWriter } from './zenoh-client'
 // Inline ROS2 message schemas for parameter services
 // These are the concatenated definitions with dependencies
 const SCHEMAS: Record<string, string> = {
-  'prism_msgs/GetParameters_Request': `string auth_token
-string[] names`,
+  'prism_msgs/GetParameters_Request': `string[] names`,
 
   'prism_msgs/GetParameters_Response': `rcl_interfaces/Parameter[] parameters
 string[] errors
@@ -31,8 +30,7 @@ int64[] integer_array_value
 float64[] double_array_value
 string[] string_array_value`,
 
-  'prism_msgs/SetParameters_Request': `string auth_token
-rcl_interfaces/Parameter[] parameters
+  'prism_msgs/SetParameters_Request': `rcl_interfaces/Parameter[] parameters
 ${'='.repeat(80)}
 MSG: rcl_interfaces/Parameter
 string name
@@ -56,8 +54,7 @@ MSG: rcl_interfaces/SetParametersResult
 bool successful
 string reason`,
 
-  'prism_msgs/DescribeParameters_Request': `string auth_token
-string[] names`,
+  'prism_msgs/DescribeParameters_Request': `string[] names`,
 
   'prism_msgs/DescribeParameters_Response': `rcl_interfaces/ParameterDescriptor[] descriptors
 string[] errors
@@ -80,6 +77,26 @@ MSG: rcl_interfaces/IntegerRange
 int64 from_value
 int64 to_value
 uint64 step`,
+
+  'std_msgs/String': `string data`,
+
+  'sim_control/PauseSimulation_Request': `bool pause`,
+
+  'sim_control/PauseSimulation_Response': `bool success
+string message`,
+
+  'sim_control/ResetSimulation_Request': ``,
+
+  'sim_control/ResetSimulation_Response': `bool success
+string message`,
+
+  'sim_control/LoadRandomTrack_Request': `float32 length
+float32 width
+uint32 seed`,
+
+  'sim_control/LoadRandomTrack_Response': `bool success
+string message
+string track_json`,
 
   'prism_msgs/CarState': `std_msgs/Header header
 geometry_msgs/Pose pose
@@ -117,6 +134,100 @@ MSG: geometry_msgs/Vector3
 float64 x
 float64 y
 float64 z`,
+
+  // --- rcl_interfaces primitives (for dv_path_follower parameter services) ---
+
+  'rcl_interfaces/ParameterValue': `uint8 type
+bool bool_value
+int64 integer_value
+float64 double_value
+string string_value
+byte[] byte_array_value
+bool[] bool_array_value
+int64[] integer_array_value
+float64[] double_array_value
+string[] string_array_value`,
+
+  'rcl_interfaces/Parameter': `string name
+rcl_interfaces/ParameterValue value
+${'='.repeat(80)}
+MSG: rcl_interfaces/ParameterValue
+uint8 type
+bool bool_value
+int64 integer_value
+float64 double_value
+string string_value
+byte[] byte_array_value
+bool[] bool_array_value
+int64[] integer_array_value
+float64[] double_array_value
+string[] string_array_value`,
+
+  'rcl_interfaces/ParameterEvent': `builtin_interfaces/Time stamp
+string node
+rcl_interfaces/Parameter[] new_parameters
+rcl_interfaces/Parameter[] changed_parameters
+rcl_interfaces/Parameter[] deleted_parameters
+${'='.repeat(80)}
+MSG: builtin_interfaces/Time
+int32 sec
+uint32 nanosec
+${'='.repeat(80)}
+MSG: rcl_interfaces/Parameter
+string name
+rcl_interfaces/ParameterValue value
+${'='.repeat(80)}
+MSG: rcl_interfaces/ParameterValue
+uint8 type
+bool bool_value
+int64 integer_value
+float64 double_value
+string string_value
+byte[] byte_array_value
+bool[] bool_array_value
+int64[] integer_array_value
+float64[] double_array_value
+string[] string_array_value`,
+
+  'rcl_interfaces/GetParameters_Request': `string[] names`,
+
+  'rcl_interfaces/GetParameters_Response': `rcl_interfaces/ParameterValue[] values
+${'='.repeat(80)}
+MSG: rcl_interfaces/ParameterValue
+uint8 type
+bool bool_value
+int64 integer_value
+float64 double_value
+string string_value
+byte[] byte_array_value
+bool[] bool_array_value
+int64[] integer_array_value
+float64[] double_array_value
+string[] string_array_value`,
+
+  'rcl_interfaces/SetParameters_Request': `rcl_interfaces/Parameter[] parameters
+${'='.repeat(80)}
+MSG: rcl_interfaces/Parameter
+string name
+rcl_interfaces/ParameterValue value
+${'='.repeat(80)}
+MSG: rcl_interfaces/ParameterValue
+uint8 type
+bool bool_value
+int64 integer_value
+float64 double_value
+string string_value
+byte[] byte_array_value
+bool[] bool_array_value
+int64[] integer_array_value
+float64[] double_array_value
+string[] string_array_value`,
+
+  'rcl_interfaces/SetParameters_Response': `rcl_interfaces/SetParametersResult[] results
+${'='.repeat(80)}
+MSG: rcl_interfaces/SetParametersResult
+bool successful
+string reason`,
 
   // Cone array (used by ConeMap and viz-web)
   'prism_msgs/ConeArray': `std_msgs/Header header

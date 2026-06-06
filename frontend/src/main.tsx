@@ -3,15 +3,16 @@ import './i18n'
 import { ThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
-import './index.css'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
+import { useState } from 'react'
 
-import * as React from 'react'
 import MapIcon from '@mui/icons-material/Map'
 import HubIcon from '@mui/icons-material/Hub'
-import MenuIcon from '@mui/icons-material/Menu'
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
+import TimelineIcon from '@mui/icons-material/Timeline'
+import TuneIcon from '@mui/icons-material/Tune'
+import ListAltIcon from '@mui/icons-material/ListAlt'
+import ViewInArIcon from '@mui/icons-material/ViewInAr'
 import Box from '@mui/material/Box'
 import Drawer from '@mui/material/Drawer'
 import AppBar from '@mui/material/AppBar'
@@ -20,18 +21,37 @@ import Typography from '@mui/material/Typography'
 import List from '@mui/material/List'
 import ListItemButton from '@mui/material/ListItemButton'
 import ListItemText from '@mui/material/ListItemText'
-import IconButton from '@mui/material/IconButton'
+import ListItemIcon from '@mui/material/ListItemIcon'
+import Tooltip from '@mui/material/Tooltip'
 
 import HomePage from './pages/HomePage.tsx'
+import { ParameterTuningPage } from './pages/ParameterTuningPage.tsx'
+import TelemetryView from './components/telemetry-view/TelemetryView.tsx'
+import RosTopicsView from './components/ros-topics/RosTopicsView.tsx'
+import { ThreeDVisualizationPage } from './components/three-d-visualization/index.ts'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
+import { ZenohSessionProvider } from './context/ZenohSessionContext'
+import { ParameterStateProvider } from './context/ParameterStateContext'
+import { SimControlStateProvider } from './context/SimControlStateContext'
+import { SegmentStateProvider } from './context/SegmentStateContext'
+import { RecordingGuardProvider, useRecordingGuard } from './context/RecordingGuardContext'
+import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router-dom'
+import { resolveZenohRouterUrl } from './zenoh/config'
 import ConeMap from './pages/ConeMap.tsx'
 import PageNotFound from './pages/PageNotFound.tsx'
 
-const drawerWidth = 160
+const ZENOH_ROUTER_URL = resolveZenohRouterUrl(
+  window.location,
+  import.meta.env.VITE_ZENOH_ROUTER_URL,
+)
 
 export function Shell() {
-  const [drawerOpen, setDrawerOpen] = React.useState(true)
+  const { t } = useTranslation()
+  const location = useLocation()
+  const [drawerHovered, setDrawerHovered] = useState(false)
+  const { requestNavigate } = useRecordingGuard()
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
@@ -39,21 +59,10 @@ export function Shell() {
         position="fixed"
         sx={{
           zIndex: (t) => t.zIndex.drawer + 1,
-          marginBottom: '10px',
+          marginBottom: 'var(--prism-app-bar-bottom-margin)',
         }}
       >
         <Toolbar>
-          {/* Header */}
-          <IconButton
-            edge="start"
-            color="inherit"
-            aria-label={drawerOpen ? 'collapse sidebar' : 'expand sidebar'}
-            onClick={() => setDrawerOpen((v) => !v)}
-            sx={{ mr: 1 }}
-          >
-            {drawerOpen ? <ChevronLeftIcon /> : <MenuIcon />}
-          </IconButton>
-
           <Typography variant="h5" noWrap component="div">
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Box
@@ -67,7 +76,15 @@ export function Shell() {
                   alignItems: 'center',
                 }}
               >
-                <Box component="img" src="/prism.svg" alt="Prism" sx={{ width: 22, height: 22 }} />
+                <Box
+                  component="img"
+                  src="/prism.svg"
+                  alt="Prism"
+                  sx={{
+                    width: 'var(--prism-shell-logo-size)',
+                    height: 'var(--prism-shell-logo-size)',
+                  }}
+                />
                 PRISM
               </Box>
             </Box>
@@ -79,75 +96,235 @@ export function Shell() {
       </AppBar>
 
       <Drawer
-        variant="persistent"
-        open={drawerOpen}
+        variant="permanent"
+        onMouseEnter={() => setDrawerHovered(true)}
+        onMouseLeave={() => setDrawerHovered(false)}
         sx={{
-          width: drawerOpen ? drawerWidth : 0,
+          width: drawerHovered
+            ? 'var(--prism-shell-drawer-width)'
+            : 'var(--prism-shell-drawer-collapsed-width)',
           flexShrink: 0,
+          transition: 'var(--prism-shell-drawer-transition)',
           '& .MuiDrawer-paper': {
-            width: drawerWidth,
+            width: drawerHovered
+              ? 'var(--prism-shell-drawer-width)'
+              : 'var(--prism-shell-drawer-collapsed-width)',
             boxSizing: 'border-box',
+            transition: 'var(--prism-shell-drawer-transition)',
             overflowX: 'hidden',
           },
         }}
       >
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
-          {/* Sidebar Tabs */}
           <List>
-            <ListItemButton
-              component={Link}
-              to="/cone-map"
-              sx={{ color: (t) => t.palette.text.primary }}
+              <ListItemButton
+                  component={Link}
+                  to="/cone-map"
+                  sx={{ color: (t) => t.palette.text.primary }}
+              >
+                  <MapIcon sx={{ marginRight: 1 }} />
+                  <ListItemText primary="Track Editor" />
+              </ListItemButton>
+            <Tooltip title={!drawerHovered ? t('sidebar.connection') : ''} placement="right">
+              <ListItemButton
+                onClick={() => requestNavigate('/zenoh')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <HubIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.connection')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
+            <Tooltip title={!drawerHovered ? t('sidebar.parameterTuning') : ''} placement="right">
+              <ListItemButton
+                onClick={() => requestNavigate('/parameters')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <TuneIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.parameterTuning')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
+            <Tooltip title={!drawerHovered ? t('sidebar.rosTopics') : ''} placement="right">
+              <ListItemButton
+                onClick={() => requestNavigate('/topics')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ListAltIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.rosTopics')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
+            <Tooltip
+              title={!drawerHovered ? t('sidebar.threeDVisualization') : ''}
+              placement="right"
             >
-              <MapIcon sx={{ marginRight: 1 }} />
-              <ListItemText primary="Track Editor" />
-            </ListItemButton>
-            <ListItemButton
-              component={Link}
-              to="/zenoh"
-              sx={{ color: (t) => t.palette.text.primary }}
-            >
-              <HubIcon sx={{ marginRight: 1 }} />
-              <ListItemText primary="Zenoh Prototype" />
-            </ListItemButton>
+              <ListItemButton
+                onClick={() => requestNavigate('/three-d-visualization')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ViewInArIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.threeDVisualization')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
+            <Tooltip title={!drawerHovered ? t('sidebar.telemetry') : ''} placement="right">
+              <ListItemButton
+                onClick={() => requestNavigate('/telemetry')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <TimelineIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.telemetry')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
           </List>
         </Box>
 
-        <Box sx={{ mt: 'auto', p: 2, display: 'flex', justifyContent: 'center' }}>
-          {/* Sidebar footer */}
-          <Typography variant="caption" color="text.secondary">
-            Powered by{' '}
-            <Box component="span" sx={{ color: (t) => t.palette.primary.main }}>
-              PRISM
-            </Box>
-          </Typography>
-        </Box>
+        {drawerHovered && (
+          <Box sx={{ mt: 'auto', p: 2, display: 'flex', justifyContent: 'center' }}>
+            <Typography variant="caption" color="text.secondary">
+              {t('sidebar.poweredBy')}{' '}
+              <Box component="span" sx={{ color: (t) => t.palette.primary.main }}>
+                PRISM
+              </Box>
+            </Typography>
+          </Box>
+        )}
       </Drawer>
 
-      <Box component="main" sx={{ flexGrow: 1, p: 2 }}>
+      <Box
+        component="main"
+        sx={{
+          flexGrow: 1,
+          minWidth: 0,
+          p: 0,
+        }}
+      >
         <Toolbar />
-        <Outlet />
+        <Box
+          sx={{ display: location.pathname === '/telemetry' ? 'block' : 'none', height: '100%' }}
+        >
+          <ErrorBoundary>
+            <TelemetryView isVisible={location.pathname === '/telemetry'} />
+          </ErrorBoundary>
+        </Box>
+        <Box sx={{ display: location.pathname === '/topics' ? 'block' : 'none', height: '100%' }}>
+          <ErrorBoundary>
+            <RosTopicsView />
+          </ErrorBoundary>
+        </Box>
+        {location.pathname !== '/telemetry' && location.pathname !== '/topics' && <Outlet />}
       </Box>
     </Box>
   )
 }
 
-createRoot(document.getElementById('root')!).render(
+const rootElement = document.getElementById('root')
+if (!rootElement) {
+  throw new Error('React root element #root was not found')
+}
+
+createRoot(rootElement).render(
   <ErrorBoundary>
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <BrowserRouter>
-        <Routes>
-          <Route element={<Shell />}>
-            <Route index element={<Navigate to="/home" replace />} />
-            <Route path="/home" element={<HomePage />} />
-            <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
-            <Route path="/cone-map" element={<ConeMap />} />
-            <Route path="*" element={<PageNotFound />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <ZenohSessionProvider routerUrl={ZENOH_ROUTER_URL}>
+        <ParameterStateProvider>
+          <SimControlStateProvider>
+            <SegmentStateProvider>
+              <BrowserRouter unstable_useTransitions={false}>
+                <RecordingGuardProvider>
+                  <Routes>
+                    <Route element={<Shell />}>
+                      <Route index element={<Navigate to="/home" replace />} />
+                      <Route path="/home" element={<HomePage />} />
+                      <Route path="/telemetry" element={null} />
+                        <Route path="/cone-map" element={<ConeMap />} />
+                      <Route path="/topics" element={null} />
+                      <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
+                      <Route path="/parameters" element={<ParameterTuningPage />} />
+                      <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
+                        <Route path="*" element={<PageNotFound />} />
+                    </Route>
+                  </Routes>
+                </RecordingGuardProvider>
+              </BrowserRouter>
+            </SegmentStateProvider>
+          </SimControlStateProvider>
+        </ParameterStateProvider>
+      </ZenohSessionProvider>
     </ThemeProvider>
   </ErrorBoundary>,
 )

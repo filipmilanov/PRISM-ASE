@@ -1,0 +1,6 @@
+fsds-lfs-assets.zip
+**/node_modules
+**/dist
+**/.pytest_cache
+**/__pycache__
+**/*.pyc

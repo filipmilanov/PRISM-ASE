@@ -1,0 +1,33 @@
+/* ── Segment labels rendered as DOM overlays inside the 3D canvas ── */
+
+.segment-label-html {
+  pointer-events: none;
+  overflow: visible;
+  width: max-content;
+}
+
+.segment-label {
+  display: inline-block;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: monospace;
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* ── Merge-animation "✕" indicator ── */
+
+.merge-overlay-html {
+  pointer-events: none;
+}
+
+.merge-overlay {
+  color: #ff4444;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 0 6px rgba(255, 0, 0, 0.6);
+  user-select: none;
+}

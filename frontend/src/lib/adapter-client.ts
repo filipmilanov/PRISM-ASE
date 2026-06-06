@@ -10,13 +10,11 @@ import {
 const PARAMETER_DOUBLE = 3
 const VELOCITY_PARAMETER = 'velocity_desired'
 
-// Service key expressions - from integration-testbed protocol.json zenoh section
-const SERVICE_GET_PARAMETERS =
-  '42/prism/adapter/get_parameters/prism_msgs::srv::dds_::GetParameters_/RIHS01_76f7c440a0777c43bb2338c4064215877e85fe0fccfe79f5bca1bc9ff0157f85'
-const SERVICE_SET_PARAMETERS =
-  '42/prism/adapter/set_parameters/prism_msgs::srv::dds_::SetParameters_/RIHS01_1b223c4b658ab2a59b25529fdf770caf4492761eb6fd92c1645a45dedfa49161'
-const SERVICE_DESCRIBE_PARAMETERS =
-  '42/prism/adapter/describe_parameters/prism_msgs::srv::dds_::DescribeParameters_/RIHS01_75ecf067effd6bce60eeaa1af126c20e3f6bcdda49a74669e0462692c2c82d60'
+export type ServiceKeyExpressions = {
+  getParameters: string
+  setParameters: string
+  describeParameters: string
+}
 
 type ParameterValue = {
   type: number
@@ -53,7 +51,6 @@ type ParameterDescriptor = {
 }
 
 type GetParametersRequest = {
-  auth_token: string
   names: string[]
 }
 
@@ -63,7 +60,6 @@ type GetParametersResponse = {
 }
 
 type SetParametersRequest = {
-  auth_token: string
   parameters: Parameter[]
 }
 
@@ -72,7 +68,6 @@ type SetParametersResponse = {
 }
 
 type DescribeParametersRequest = {
-  auth_token: string
   names: string[]
 }
 
@@ -90,20 +85,20 @@ export type VelocityControlState = {
 export class AdapterClient {
   private sessionProvider: () => Session | null
   private transportOptions: ZenohQueryTransportOptions
+  private keyExprs: ServiceKeyExpressions
 
   constructor(
     sessionProvider: () => Session | null,
+    keyExprs: ServiceKeyExpressions,
     transportOptions: ZenohQueryTransportOptions = {},
   ) {
     this.sessionProvider = sessionProvider
+    this.keyExprs = keyExprs
     this.transportOptions = transportOptions
   }
 
-  async readVelocityControl(authToken: string): Promise<VelocityControlState> {
-    const [describe, current] = await Promise.all([
-      this.describeVelocity(authToken),
-      this.getVelocity(authToken),
-    ])
+  async readVelocityControl(): Promise<VelocityControlState> {
+    const [describe, current] = await Promise.all([this.describeVelocity(), this.getVelocity()])
     return {
       currentValue: current,
       minValue: describe.minValue,
@@ -111,13 +106,12 @@ export class AdapterClient {
     }
   }
 
-  async setVelocity(authToken: string, value: number): Promise<SetParametersResult> {
+  async setVelocity(value: number): Promise<SetParametersResult> {
     const response = await this.call<SetParametersRequest, SetParametersResponse>(
-      SERVICE_SET_PARAMETERS,
+      this.keyExprs.setParameters,
       'prism_msgs/SetParameters_Request',
       'prism_msgs/SetParameters_Response',
       {
-        auth_token: authToken,
         parameters: [
           {
             name: VELOCITY_PARAMETER,
@@ -144,13 +138,12 @@ export class AdapterClient {
     return result
   }
 
-  private async getVelocity(authToken: string): Promise<number | null> {
+  private async getVelocity(): Promise<number | null> {
     const response = await this.call<GetParametersRequest, GetParametersResponse>(
-      SERVICE_GET_PARAMETERS,
+      this.keyExprs.getParameters,
       'prism_msgs/GetParameters_Request',
       'prism_msgs/GetParameters_Response',
       {
-        auth_token: authToken,
         names: [VELOCITY_PARAMETER],
       },
     )
@@ -165,15 +158,12 @@ export class AdapterClient {
     return parameter.value.double_value ?? null
   }
 
-  private async describeVelocity(
-    authToken: string,
-  ): Promise<{ minValue: number | null; maxValue: number | null }> {
+  private async describeVelocity(): Promise<{ minValue: number | null; maxValue: number | null }> {
     const response = await this.call<DescribeParametersRequest, DescribeParametersResponse>(
-      SERVICE_DESCRIBE_PARAMETERS,
+      this.keyExprs.describeParameters,
       'prism_msgs/DescribeParameters_Request',
       'prism_msgs/DescribeParameters_Response',
       {
-        auth_token: authToken,
         names: [VELOCITY_PARAMETER],
       },
     )

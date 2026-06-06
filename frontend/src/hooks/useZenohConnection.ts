@@ -1,6 +1,11 @@
 import { useState, useEffect } from 'react'
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import { openSession } from '../lib/zenoh-client'
+import {
+  MILLISECONDS_PER_SECOND,
+  ZENOH_CONNECTION_TIMEOUT_MS,
+  ZENOH_RETRY_DELAY_MS,
+} from '../constants'
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
@@ -10,9 +15,6 @@ export interface ZenohConnection {
   routerUrl: string
   session: Session | null
 }
-
-const CONNECTION_TIMEOUT_MS = 5000 // 5 seconds
-const RETRY_DELAY_MS = 5000 // Retry every 5 seconds
 
 export function useZenohConnection(routerUrl: string): ZenohConnection {
   const [status, setStatus] = useState<ConnectionStatus>('disconnected')
@@ -38,8 +40,8 @@ export function useZenohConnection(routerUrl: string): ZenohConnection {
         const connectionPromise = openSession(routerUrl)
         const timeoutPromise = new Promise<never>((_, reject) => {
           timeoutId = setTimeout(() => {
-            reject(new Error(`Connection timeout after ${CONNECTION_TIMEOUT_MS}ms`))
-          }, CONNECTION_TIMEOUT_MS)
+            reject(new Error(`Connection timeout after ${ZENOH_CONNECTION_TIMEOUT_MS}ms`))
+          }, ZENOH_CONNECTION_TIMEOUT_MS)
         })
 
         const newSession = await Promise.race([connectionPromise, timeoutPromise])
@@ -73,10 +75,12 @@ export function useZenohConnection(routerUrl: string): ZenohConnection {
           setStatus('error')
 
           // Schedule retry
-          console.info(`[zenoh] Retrying connection in ${RETRY_DELAY_MS / 1000}s...`)
+          console.info(
+            `[zenoh] Retrying connection in ${ZENOH_RETRY_DELAY_MS / MILLISECONDS_PER_SECOND}s...`,
+          )
           retryTimeoutId = setTimeout(() => {
             connect()
-          }, RETRY_DELAY_MS)
+          }, ZENOH_RETRY_DELAY_MS)
         }
       }
     }

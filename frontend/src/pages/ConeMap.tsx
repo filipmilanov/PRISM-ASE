@@ -370,10 +370,11 @@ export default function ConeMap() {
                 showTrack={showTrack}
                 selectedId={present.selectedId}
                 onSelect={(id) => dispatch({ type: 'select', id })}
-                onMove={(id, x, y) => {
-                  if (!moveSelectedEnabled) return
-                  if (present.selectedId !== id) return
+                onMove={(id, x, y): boolean => {
+                  if (!moveSelectedEnabled) return false
+                  if (present.selectedId !== id) return false
                   dispatch({ type: 'moveCone', id, x, y })
+                  return true
                 }}
                 onUpdateTrack={(next) => setTrackOverride(next)}
               />

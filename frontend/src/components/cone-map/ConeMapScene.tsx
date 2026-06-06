@@ -13,7 +13,7 @@ export function ConeMapScene(props: {
   showTrack: boolean
   selectedId: string | null
   onSelect: (id: string | null) => void
-  onMove: (id: string, x: number, y: number) => void
+  onMove: (id: string, x: number, y: number) => boolean
   onUpdateTrack: (track: TrackPoint[]) => void
 }) {
   const { cones, track, showCones, showTrack, selectedId, onSelect, onMove, onUpdateTrack } = props
@@ -165,6 +165,8 @@ export function ConeMapScene(props: {
             ev.stopPropagation()
             if (!canEditTrack) return
             ignoreGroundClickRef.current = true
+
+            onSelect(null);
             const idx = pickClosestTrackIndex(ev.point.x, ev.point.z)
             if (sectorStartIndex === null) {
               setSectorStartIndex(idx)
@@ -214,10 +216,13 @@ export function ConeMapScene(props: {
             return
           }
           if (!showCones) return
-          if (!selectedId) return
-          ev.stopPropagation()
-          const p = ev.point
-          onMove(selectedId, p.x, p.z)
+          if (selectedId) {
+            const p = ev.point
+            const moved = onMove(selectedId, p.x, p.z)
+            if (!moved) onSelect(null)
+          } else {
+            onSelect(null)
+          }
         }}
         onPointerMove={(ev) => {
           if (!isSectorReady || !draggingRef.current) return
@@ -249,7 +254,7 @@ export function ConeMapScene(props: {
             onPointerLeave={() => {
               document.body.style.cursor = 'default'
             }}
-            onPointerDown={(ev) => {
+            onClick={(ev) => {
               ev.stopPropagation()
               clearSectorSelection()
               onSelect(cone.id)

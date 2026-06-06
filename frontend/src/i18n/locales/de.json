@@ -136,6 +136,9 @@
     "editorModeSplitMerge": "Teilen/Zusammenführen",
     "editorModeSelectEdit": "Auswählen/Bearbeiten",
     "viewerParamPanel": "Parameter",
+    "trackChangedSegmentsResetTitle": "Strecke geändert",
+    "trackChangedSegmentsResetBody": "Segmentdefinitionen und segmentbezogene Überschreibungen wurden gelöscht, da sie nur für die vorherige Strecke gelten.",
+    "trackChangedSegmentsResetClose": "Schließen",
     "validation": {
       "invalid": "Ungültig",
       "integerRequired": "Ganzzahl erforderlich",

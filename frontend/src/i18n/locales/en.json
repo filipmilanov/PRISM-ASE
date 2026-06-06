@@ -139,6 +139,9 @@
     "editorModeSplitMerge": "Split/Merge Mode",
     "editorModeSelectEdit": "Select/Edit Mode",
     "viewerParamPanel": "Parameters",
+    "trackChangedSegmentsResetTitle": "Track changed",
+    "trackChangedSegmentsResetBody": "Segment definitions and per-segment overrides were deleted because they only apply to the previous track.",
+    "trackChangedSegmentsResetClose": "Close",
     "validation": {
       "invalid": "Invalid",
       "integerRequired": "Integer required",

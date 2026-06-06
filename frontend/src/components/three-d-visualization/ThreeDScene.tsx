@@ -7,6 +7,7 @@ import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong'
 import { ContactShadows, Html } from '@react-three/drei'
+import { Toast } from '../alert/Toast'
 import { enuPositionToThree } from './coords'
 import { useSegmentState } from '../../context/SegmentStateContext'
 import Box from '@mui/material/Box'
@@ -53,7 +54,6 @@ import {
   CENTERLINE_CLOSING_DISTANCE_EPSILON,
   MERGE_ANIMATION_DURATION_MS,
   SCENE_BG,
-  SEGMENT_OVERRIDES_SAVE_DEBOUNCE_MS,
 } from '../../constants'
 import './styles.css'
 
@@ -64,9 +64,16 @@ interface ThreeDSceneProps {
   cones: ConeDatum[]
   centerline: Vec3[]
   laps: number
+  trackFingerprint: string | null
 }
 
-export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDSceneProps) {
+export function ThreeDScene({
+  carPoseRef,
+  cones,
+  centerline,
+  laps,
+  trackFingerprint,
+}: ThreeDSceneProps) {
   const { t } = useTranslation()
   const { session, contract, status } = useZenohSession()
   const parameterKeyExprs = useMemo(() => {
@@ -102,8 +109,10 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
   const [listHoveredSegmentIndex, setListHoveredSegmentIndex] = useState<number | null>(null)
   const [hiddenSeamS, setHiddenSeamS] = useState<number | null>(null)
   const [editingSegmentIndex, setEditingSegmentIndex] = useState<number | null>(null)
-  const [segmentOverridesHydrated, setSegmentOverridesHydrated] = useState(false)
-  const [segmentOverrideWritesEnabled, setSegmentOverrideWritesEnabled] = useState(false)
+  const [, setSegmentOverridesHydrated] = useState(false)
+  const [segmentOverridesDirty, setSegmentOverridesDirty] = useState(false)
+  const [segmentOverridesSaving, setSegmentOverridesSaving] = useState(false)
+  const [segmentSaveError, setSegmentSaveError] = useState<string | null>(null)
   const [segmentNames, setSegmentNames] = useState<string[]>([])
   const [mergeAnimation, setMergeAnimation] = useState<{
     position: THREE.Vector3
@@ -113,21 +122,13 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
   const mergeAnimActiveRef = useRef(false)
   const lastSentSegmentOverridesJsonRef = useRef<string | null>(null)
   const lastAppliedSegmentOverridesJsonRef = useRef<string | null>(null)
-
-  const handleModeToggle = useCallback(() => {
-    setMode((prev) => {
-      const next = prev === 'viewer' ? 'editor' : 'viewer'
-      if (next === 'editor') {
-        setEditingSegmentIndex(null)
-        hoveredSegmentIndexRef.current = null
-        isCurrentSplitValidRef.current = false
-        closestBoundaryIndexRef.current = null
-        setHoveredSegmentIndex(null)
-        currentSRef.current = null
-      }
-      return next
-    })
-  }, [])
+  const lastSyncedTrackFingerprintRef = useRef<string | null | undefined>(undefined)
+  const pendingExternalSegmentResyncRef = useRef(false)
+  const segmentOverrideFlushInFlightRef = useRef(false)
+  const segmentOverrideFetchGenerationRef = useRef(0)
+  const segmentOverrideLocalWriteGenerationRef = useRef(0)
+  const modeRef = useRef(mode)
+  modeRef.current = mode
 
   const segments = useMemo(() => deriveSegments(splitBoundaries), [splitBoundaries])
 
@@ -160,6 +161,8 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
 
   const hydrateSegmentOverrides = useCallback(
     (json: string) => {
+      setSegmentOverridesDirty(false)
+
       const parsed = parseSegmentOverridesJson(json)
 
       if (parsed.segments.length >= 2) {
@@ -182,6 +185,10 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         nameMapRef.current = nextNameMap
         nameCounterRef.current = maxCounter
         bumpNameVersion()
+      } else {
+        nameMapRef.current = new Map()
+        nameCounterRef.current = 0
+        bumpNameVersion()
       }
 
       setSegmentOverrides(parsed.overrides)
@@ -201,21 +208,48 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     if (!session || status !== 'connected' || !parameterKeyExprs) {
       queueMicrotask(() => {
         setSegmentOverridesHydrated(false)
-        setSegmentOverrideWritesEnabled(false)
+        setSegmentOverridesDirty(false)
       })
       return
     }
 
+    const trackChanged = lastSyncedTrackFingerprintRef.current !== trackFingerprint
+
+    if (segmentOverrideFlushInFlightRef.current) {
+      return
+    }
+
+    if (mode === 'editor') {
+      if (trackChanged || pendingExternalSegmentResyncRef.current) {
+        pendingExternalSegmentResyncRef.current = true
+      }
+      return
+    }
+
+    const shouldResync = pendingExternalSegmentResyncRef.current || trackChanged
+    if (!shouldResync) {
+      return
+    }
+
     let cancelled = false
+    const fetchGeneration = ++segmentOverrideFetchGenerationRef.current
+    const localWriteGeneration = segmentOverrideLocalWriteGenerationRef.current
     queueMicrotask(() => {
       if (!cancelled) setSegmentOverridesHydrated(false)
     })
     fetchSegmentOverridesJson(session, parameterKeyExprs.getParameters)
       .then((json) => {
-        if (cancelled) return
+        if (
+          cancelled ||
+          segmentOverrideFlushInFlightRef.current ||
+          fetchGeneration !== segmentOverrideFetchGenerationRef.current ||
+          localWriteGeneration !== segmentOverrideLocalWriteGenerationRef.current
+        )
+          return
         hydrateSegmentOverrides(json)
-        setSegmentOverrideWritesEnabled(true)
         setSegmentOverridesHydrated(true)
+        lastSyncedTrackFingerprintRef.current = trackFingerprint
+        pendingExternalSegmentResyncRef.current = false
       })
       .catch(() => {
         if (!cancelled) setSegmentOverridesHydrated(true)
@@ -224,7 +258,90 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     return () => {
       cancelled = true
     }
-  }, [session, status, parameterKeyExprs, hydrateSegmentOverrides])
+  }, [session, status, parameterKeyExprs, trackFingerprint, mode, hydrateSegmentOverrides])
+
+  const getCurrentSegmentOverrideJson = useCallback(() => {
+    const map = nameMapRef.current
+    const names = segments.map((segment) => {
+      const key = segment.s0.toFixed(9)
+      let name = map.get(key)
+      if (!name) {
+        name = formatSegmentName(++nameCounterRef.current)
+        map.set(key, name)
+      }
+      return name
+    })
+
+    return serializeSegmentOverrides(segments, names, segmentOverrides)
+  }, [nameCounterRef, nameMapRef, segments, segmentOverrides])
+
+  const flushSegmentOverrides = useCallback(async (): Promise<{
+    success: boolean
+    reason?: string
+  }> => {
+    pendingExternalSegmentResyncRef.current = false
+    lastSyncedTrackFingerprintRef.current = trackFingerprint
+
+    if (!session || status !== 'connected' || !parameterKeyExprs) {
+      return { success: false, reason: t('threeDVisualization.segmentSaveUnavailable') }
+    }
+
+    const json = getCurrentSegmentOverrideJson()
+    if (json === lastAppliedSegmentOverridesJsonRef.current) {
+      setSegmentOverridesDirty(false)
+      return { success: true }
+    }
+
+    segmentOverrideFlushInFlightRef.current = true
+    segmentOverrideLocalWriteGenerationRef.current += 1
+    lastSentSegmentOverridesJsonRef.current = json
+    try {
+      const result = await setSegmentOverridesJson(session, parameterKeyExprs.setParameters, json)
+      if (result.successful) {
+        lastAppliedSegmentOverridesJsonRef.current = json
+        setSegmentOverridesDirty(false)
+        return { success: true }
+      }
+      if (lastSentSegmentOverridesJsonRef.current === json) {
+        lastSentSegmentOverridesJsonRef.current = null
+      }
+      return { success: false, reason: result.reason || t('threeDVisualization.segmentSaveFailed') }
+    } catch {
+      if (lastSentSegmentOverridesJsonRef.current === json) {
+        lastSentSegmentOverridesJsonRef.current = null
+      }
+      return { success: false, reason: t('threeDVisualization.segmentSaveFailed') }
+    } finally {
+      segmentOverrideFlushInFlightRef.current = false
+    }
+  }, [getCurrentSegmentOverrideJson, parameterKeyExprs, session, status, t, trackFingerprint])
+
+  const handleModeToggle = useCallback(async () => {
+    if (segmentOverridesSaving) return
+
+    if (mode === 'editor') {
+      if (segmentOverridesDirty) {
+        setSegmentOverridesSaving(true)
+        setSegmentSaveError(null)
+        const result = await flushSegmentOverrides()
+        setSegmentOverridesSaving(false)
+        if (!result.success) {
+          setSegmentSaveError(result.reason ?? t('threeDVisualization.segmentSaveFailed'))
+          return
+        }
+      }
+      setMode('viewer')
+      return
+    }
+
+    setEditingSegmentIndex(null)
+    hoveredSegmentIndexRef.current = null
+    isCurrentSplitValidRef.current = false
+    closestBoundaryIndexRef.current = null
+    setHoveredSegmentIndex(null)
+    currentSRef.current = null
+    setMode('editor')
+  }, [flushSegmentOverrides, mode, segmentOverridesDirty, segmentOverridesSaving, t])
 
   useEffect(() => {
     if (!session || status !== 'connected' || !parameterKeyExprs) return
@@ -237,9 +354,16 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         lastAppliedSegmentOverridesJsonRef.current = json
         return
       }
+      if (segmentOverrideFlushInFlightRef.current) {
+        return
+      }
+      if (modeRef.current === 'editor') {
+        pendingExternalSegmentResyncRef.current = true
+        return
+      }
       try {
         hydrateSegmentOverrides(json)
-        setSegmentOverrideWritesEnabled(true)
+        pendingExternalSegmentResyncRef.current = false
       } catch {
         // Ignore invalid remote state; the stack validates accepted values.
       }
@@ -258,50 +382,6 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
       unsubscribe?.()
     }
   }, [session, status, parameterKeyExprs, hydrateSegmentOverrides])
-
-  useEffect(() => {
-    if (
-      !session ||
-      status !== 'connected' ||
-      !parameterKeyExprs ||
-      !segmentOverridesHydrated ||
-      !segmentOverrideWritesEnabled
-    )
-      return
-
-    if (segmentNames.length !== segments.length) return
-
-    const json = serializeSegmentOverrides(segments, segmentNames, segmentOverrides)
-    if (json === lastAppliedSegmentOverridesJsonRef.current) return
-
-    const timeout = setTimeout(() => {
-      lastSentSegmentOverridesJsonRef.current = json
-      setSegmentOverridesJson(session, parameterKeyExprs.setParameters, json)
-        .then((result) => {
-          if (!result.successful && lastSentSegmentOverridesJsonRef.current === json) {
-            lastSentSegmentOverridesJsonRef.current = null
-          }
-        })
-        .catch(() => {
-          if (lastSentSegmentOverridesJsonRef.current === json) {
-            lastSentSegmentOverridesJsonRef.current = null
-          }
-        })
-    }, SEGMENT_OVERRIDES_SAVE_DEBOUNCE_MS)
-
-    return () => {
-      clearTimeout(timeout)
-    }
-  }, [
-    session,
-    status,
-    parameterKeyExprs,
-    segmentOverridesHydrated,
-    segmentOverrideWritesEnabled,
-    segments,
-    segmentNames,
-    segmentOverrides,
-  ])
 
   // Half-width is a static track property. estimateTrackHalfWidth is
   // O(cones × centerline); compute once per centerline and freeze when
@@ -334,7 +414,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
 
   const handleSplit = useCallback(
     (s: number) => {
-      setSegmentOverrideWritesEnabled(true)
+      setSegmentOverridesDirty(true)
       setSelectedSegmentIndex(null)
       setSplitBoundaries((prev) => addSplitBoundary(prev, s, totalLength))
     },
@@ -343,7 +423,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
 
   const handleRemoveBoundary = useCallback(
     (boundaryIndex: number) => {
-      setSegmentOverrideWritesEnabled(true)
+      setSegmentOverridesDirty(true)
       setSelectedSegmentIndex(null)
       setSplitBoundaries((prev) => {
         // Compute the 3D position of the removed boundary for the merge animation.
@@ -417,7 +497,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     (index: number, name: string) => {
       const seg = segments[index]
       if (!seg) return
-      setSegmentOverrideWritesEnabled(true)
+      setSegmentOverridesDirty(true)
       nameMapRef.current.set(seg.s0.toFixed(9), name)
       bumpNameVersion()
     },
@@ -430,7 +510,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
 
   const handleOverrideChange = useCallback(
     (segmentName: string, paramName: string, override: SegmentParamOverride) => {
-      setSegmentOverrideWritesEnabled(true)
+      setSegmentOverridesDirty(true)
       setSegmentOverrides((prev) => ({
         ...prev,
         [segmentName]: {
@@ -621,7 +701,13 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         </Suspense>
       </Canvas>
 
-      <ModeToggleHUD mode={mode} onToggle={handleModeToggle} />
+      <ModeToggleHUD
+        mode={mode}
+        onToggle={() => {
+          void handleModeToggle()
+        }}
+        disabled={segmentOverridesSaving}
+      />
       {isViewer && activeSegmentIndex !== null && (
         <ViewerParamPanel
           segmentName={segmentNames[activeSegmentIndex]}
@@ -678,6 +764,12 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
           </IconButton>
         </Tooltip>
       )}
+      <Toast
+        open={segmentSaveError !== null}
+        severity="error"
+        message={segmentSaveError ?? ''}
+        onClose={() => setSegmentSaveError(null)}
+      />
     </Box>
   )
 }

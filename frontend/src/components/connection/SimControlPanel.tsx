@@ -6,6 +6,10 @@ import {
   Button,
   Card,
   CardContent,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Typography,
   Alert,
   CircularProgress,
@@ -25,6 +29,7 @@ import {
 } from '../../lib/simControl'
 import { useSimStatus } from '../../context/useZenohSession'
 import { useSimControlState } from '../../context/SimControlStateContext'
+import { useSegmentState } from '../../context/SegmentStateContext'
 
 interface SimControlPanelProps {
   connected: boolean
@@ -37,6 +42,7 @@ export function SimControlPanel({ connected, session, keyExprs }: SimControlPane
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [showResetConfirm, setShowResetConfirm] = useState(false)
+  const [showTrackResetDialog, setShowTrackResetDialog] = useState(false)
 
   const {
     enableRandomTrack,
@@ -48,6 +54,16 @@ export function SimControlPanel({ connected, session, keyExprs }: SimControlPane
     setRandWidth,
     setRandSeed,
   } = useSimControlState()
+  const {
+    splitBoundaries,
+    segmentOverrides,
+    setSplitBoundaries,
+    setSegmentOverrides,
+    setSelectedSegmentIndex,
+    nameMapRef,
+    nameCounterRef,
+    bumpNameVersion,
+  } = useSegmentState()
 
   // Simulation paused/running state is tracked by the ZenohSessionProvider
   // via a persistent subscription to /fsds/prism/status.
@@ -85,9 +101,22 @@ export function SimControlPanel({ connected, session, keyExprs }: SimControlPane
     const doRandomTrack = enableRandomTrack
     setShowResetConfirm(false)
     setEnableRandomTrack(false)
-    call(async () => {
-      const r = await resetSimulation(session!, keyExprs.resetSimulation)
-      if (r.success && doRandomTrack) {
+    setBusy(true)
+    setResult(null)
+
+    void (async () => {
+      try {
+        const r = await resetSimulation(session!, keyExprs.resetSimulation)
+        if (!r.success) {
+          setResult({ type: 'error', text: r.message })
+          return
+        }
+
+        if (!doRandomTrack) {
+          setResult({ type: 'success', text: r.message })
+          return
+        }
+
         const rt = await loadRandomTrack(
           session!,
           keyExprs.loadRandomTrack,
@@ -95,10 +124,30 @@ export function SimControlPanel({ connected, session, keyExprs }: SimControlPane
           Number(randWidth),
           Number(randSeed),
         )
-        return rt
+        setResult({ type: rt.success ? 'success' : 'error', text: rt.message })
+        if (!rt.success) return
+
+        const hadSegmentDefinitions =
+          splitBoundaries.length > 0 || Object.keys(segmentOverrides).length > 0
+
+        if (hadSegmentDefinitions) {
+          nameMapRef.current = new Map()
+          nameCounterRef.current = 0
+          setSplitBoundaries([])
+          setSegmentOverrides({})
+          setSelectedSegmentIndex(null)
+          bumpNameVersion()
+          setShowTrackResetDialog(true)
+        }
+      } catch (err) {
+        setResult({
+          type: 'error',
+          text: err instanceof Error ? err.message : t('simControl.serviceCallFailed'),
+        })
+      } finally {
+        setBusy(false)
       }
-      return r
-    })
+    })()
   }
 
   return (
@@ -235,6 +284,20 @@ export function SimControlPanel({ connected, session, keyExprs }: SimControlPane
           </Box>
         )}
       </CardContent>
+
+      <Dialog open={showTrackResetDialog} onClose={() => setShowTrackResetDialog(false)}>
+        <DialogTitle>{t('threeDVisualization.trackChangedSegmentsResetTitle')}</DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="body2">
+            {t('threeDVisualization.trackChangedSegmentsResetBody')}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowTrackResetDialog(false)}>
+            {t('threeDVisualization.trackChangedSegmentsResetClose')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Card>
   )
 }

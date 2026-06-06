@@ -12,6 +12,7 @@ import { ThreeDScene } from './ThreeDScene'
 import type { ConeDatum } from './ConeModels'
 import type { Pose3D, Quat, Vec3 } from '../../zenoh/types'
 import { FS_CONE_COLOR_UNKNOWN, THIRTY_FPS_FLUSH_INTERVAL_MS } from '../../constants'
+import { createTrackFingerprint, type TrackFingerprintCone } from '../../lib/trackFingerprint'
 
 const ODOM_TOPIC = '/fsds/testing_only/odom'
 const TRACK_TOPIC = '/fsds/prism/testing_only/track'
@@ -29,10 +30,12 @@ export function ThreeDVisualizationPage() {
   const [cones, setCones] = useState<ConeDatum[]>([])
   const [centerline, setCenterline] = useState<Vec3[]>([])
   const [laps, setLaps] = useState<number>(-1)
+  const [trackFingerprint, setTrackFingerprint] = useState<string | null>(null)
 
   const subscribersRef = useRef<Map<string, TrackSubscriber>>(new Map())
   const pendingConesRef = useRef<ConeDatum[] | null>(null)
   const lastCenterlineRef = useRef<Vec3[] | null>(null)
+  const lastTrackFingerprintRef = useRef<string | null>(null)
   const lastFlushRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const mountedRef = useRef(true)
@@ -134,9 +137,18 @@ export function ThreeDVisualizationPage() {
               try {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
-                pendingConesRef.current = normalizeTrackCones(value)
+                const nextCones = normalizeTrackCones(value)
+                pendingConesRef.current = nextCones
                 // Centerline is static track geometry. Only push to state on change.
                 const nextCenterline = extractCenterlinePoints(value)
+                const nextTrackFingerprint =
+                  nextCenterline.length > 0 && nextCones.length > 0
+                    ? createTrackFingerprint(nextCenterline, toTrackFingerprintCones(nextCones))
+                    : null
+                if (nextTrackFingerprint !== lastTrackFingerprintRef.current) {
+                  lastTrackFingerprintRef.current = nextTrackFingerprint
+                  setTrackFingerprint(nextTrackFingerprint)
+                }
                 if (
                   nextCenterline.length > 0 &&
                   !centerlinesEqual(lastCenterlineRef.current, nextCenterline)
@@ -240,9 +252,23 @@ export function ThreeDVisualizationPage() {
         width: '100%',
       }}
     >
-      <ThreeDScene carPoseRef={carPoseRef} cones={cones} centerline={centerline} laps={laps} />
+      <ThreeDScene
+        carPoseRef={carPoseRef}
+        cones={cones}
+        centerline={centerline}
+        laps={laps}
+        trackFingerprint={trackFingerprint}
+      />
     </Box>
   )
+}
+
+function toTrackFingerprintCones(cones: ConeDatum[]): TrackFingerprintCone[] {
+  return cones.map((cone) => ({
+    x: cone.position.x,
+    y: cone.position.y,
+    color: cone.color,
+  }))
 }
 
 // ---- Track message deserialization ----------------------------------------

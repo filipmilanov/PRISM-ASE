@@ -136,6 +136,8 @@
     "editorModeSplitMerge": "Teilen/Zusammenführen",
     "editorModeSelectEdit": "Auswählen/Bearbeiten",
     "viewerParamPanel": "Parameter",
+    "segmentSaveFailed": "Segmentdefinitionen konnten nicht gespeichert werden.",
+    "segmentSaveUnavailable": "Segmentdefinitionen können nicht gespeichert werden, solange Zenoh getrennt ist.",
     "trackChangedSegmentsResetTitle": "Strecke geändert",
     "trackChangedSegmentsResetBody": "Segmentdefinitionen und segmentbezogene Überschreibungen wurden gelöscht, da sie nur für die vorherige Strecke gelten.",
     "trackChangedSegmentsResetClose": "Schließen",

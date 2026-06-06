@@ -7,10 +7,11 @@ import VisibilityIcon from '@mui/icons-material/Visibility'
 interface ModeToggleHUDProps {
   mode: 'viewer' | 'editor'
   onToggle: () => void
+  disabled?: boolean
 }
 
 /** HUD toggle between viewer and editor mode. */
-export function ModeToggleHUD({ mode, onToggle }: ModeToggleHUDProps) {
+export function ModeToggleHUD({ mode, onToggle, disabled = false }: ModeToggleHUDProps) {
   const { t } = useTranslation()
 
   const isViewer = mode === 'viewer'
@@ -22,6 +23,7 @@ export function ModeToggleHUD({ mode, onToggle }: ModeToggleHUDProps) {
     <Tooltip title={label} placement="left">
       <IconButton
         onClick={onToggle}
+        disabled={disabled}
         size="small"
         sx={{
           position: 'absolute',
@@ -30,6 +32,10 @@ export function ModeToggleHUD({ mode, onToggle }: ModeToggleHUDProps) {
           zIndex: 10,
           bgcolor: 'rgba(30, 30, 30, 0.75)',
           color: 'grey.400',
+          '&.Mui-disabled': {
+            bgcolor: 'rgba(30, 30, 30, 0.45)',
+            color: 'grey.600',
+          },
           '&:hover': {
             bgcolor: 'rgba(50, 50, 50, 0.85)',
             color: 'primary.main',

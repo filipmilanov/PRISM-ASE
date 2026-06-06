@@ -145,7 +145,7 @@ export function serializeSegmentOverrides(
     doc.push({ s0: segment.s0, s1: segment.s1, name, parameters })
   }
 
-  if (!hasEnabledOverride) return '[]'
+  if (!hasEnabledOverride && doc.length <= 1) return '[]'
   validateSegmentOverrideDocument(doc)
   return JSON.stringify(doc)
 }

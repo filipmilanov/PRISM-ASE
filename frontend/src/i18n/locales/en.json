@@ -139,6 +139,8 @@
     "editorModeSplitMerge": "Split/Merge Mode",
     "editorModeSelectEdit": "Select/Edit Mode",
     "viewerParamPanel": "Parameters",
+    "segmentSaveFailed": "Failed to save segment definitions.",
+    "segmentSaveUnavailable": "Cannot save segment definitions while Zenoh is disconnected.",
     "trackChangedSegmentsResetTitle": "Track changed",
     "trackChangedSegmentsResetBody": "Segment definitions and per-segment overrides were deleted because they only apply to the previous track.",
     "trackChangedSegmentsResetClose": "Close",

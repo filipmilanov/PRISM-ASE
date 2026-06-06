@@ -21,15 +21,6 @@ export function ZenohBrowserConnectionPrototype() {
     }
   }, [contract])
 
-  const segmentOverrideParameterKeyExprs = useMemo(() => {
-    const all = contractKeyExprs(contract)
-    if (!all) return null
-    return {
-      getParameters: all.getParameters,
-      setParameters: all.setParameters,
-    }
-  }, [contract])
-
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', py: 3 }}>
       <Container maxWidth="md">
@@ -77,14 +68,12 @@ export function ZenohBrowserConnectionPrototype() {
           </Box>
         </Paper>
 
-        {simControlKeyExprs && segmentOverrideParameterKeyExprs && (
+        {simControlKeyExprs && (
           <Box sx={{ mt: 2 }}>
             <SimControlPanel
               connected={status === 'connected'}
               session={session}
               keyExprs={simControlKeyExprs}
-              segmentOverrideGetParametersKeyExpr={segmentOverrideParameterKeyExprs.getParameters}
-              segmentOverrideSetParametersKeyExpr={segmentOverrideParameterKeyExprs.setParameters}
             />
           </Box>
         )}

@@ -72,7 +72,14 @@ export function ZenohSessionProvider({
       session: connection.session,
       contract,
     }),
-    [connection.status, connection.error, connection.routerUrl, handleSetRouterUrl, connection.session, contract],
+    [
+      connection.status,
+      connection.error,
+      connection.routerUrl,
+      handleSetRouterUrl,
+      connection.session,
+      contract,
+    ],
   )
 
   return (

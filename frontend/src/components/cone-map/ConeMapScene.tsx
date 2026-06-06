@@ -166,7 +166,7 @@ export function ConeMapScene(props: {
             if (!canEditTrack) return
             ignoreGroundClickRef.current = true
 
-            onSelect(null);
+            onSelect(null)
             const idx = pickClosestTrackIndex(ev.point.x, ev.point.z)
             if (sectorStartIndex === null) {
               setSectorStartIndex(idx)

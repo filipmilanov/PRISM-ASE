@@ -4,10 +4,12 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FSDS_PROJECT="${FSDS_PROJECT:-prism-demo-fsds}"
 VISUAL_OUTPUT=0
+NO_GPU=0
+FSDS_STARTED=0
 
 usage() {
   cat <<'EOF'
-Usage: ./run-fsds-only.sh [--visual-output]
+Usage: ./run-fsds-only.sh [--visual-output] [--no-gpu]
 
 Starts the FSDS simulator stack for use with a remote PRISM demo.
 Run this on the remote host before starting ./run-prism-demo.sh --remote-fsds <host>
@@ -15,6 +17,7 @@ on the local machine.
 
 Options:
   --visual-output  X11 simulator rendering (requires DISPLAY and NVIDIA GPU).
+  --no-gpu         Force CPU-only headless mode.
 EOF
 }
 
@@ -22,6 +25,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --visual-output)
       VISUAL_OUTPUT=1
+      shift
+      ;;
+    --no-gpu)
+      NO_GPU=1
       shift
       ;;
     --help|-h)
@@ -35,6 +42,11 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "${VISUAL_OUTPUT}" == "1" && "${NO_GPU}" == "1" ]]; then
+  echo "Error: --visual-output cannot be combined with --no-gpu." >&2
+  exit 2
+fi
 
 # ---------------------------------------------------------------------------
 # Compose file assembly
@@ -58,7 +70,7 @@ if [[ "${VISUAL_OUTPUT}" == "1" ]]; then
     -f "${ROOT_DIR}/simulator/fsds/compose/docker-compose.x11.yml"
   )
 else
-  if ! nvidia-smi >/dev/null 2>&1; then
+  if [[ "${NO_GPU}" == "1" ]] || ! nvidia-smi >/dev/null 2>&1; then
     FSDS_COMPOSE_FILES+=(
       -f "${ROOT_DIR}/simulator/fsds/compose/docker-compose.headless-nogpu.yml"
     )
@@ -104,7 +116,7 @@ wait_for_service_container() {
   return 1
 }
 
-warn_missing_images() {
+require_fsds_images() {
   local missing=()
   for image in \
     fsds/zenoh-router:local \
@@ -118,9 +130,15 @@ warn_missing_images() {
   done
 
   if [[ "${#missing[@]}" -gt 0 ]]; then
-    echo "Warning: required FSDS images are not present:" >&2
+    echo "ERROR: required FSDS images are not present:" >&2
     printf '  %s\n' "${missing[@]}" >&2
-    echo "Build them with: ./simulator/run-fsds.sh build-images" >&2
+    echo "" >&2
+    echo "Build them with:" >&2
+    echo "  ./simulator/run-fsds.sh build-images" >&2
+    echo "" >&2
+    echo "On a fresh machine, build the packaged simulator artifact first:" >&2
+    echo "  ./simulator/run-fsds.sh rebuild-all" >&2
+    exit 1
   fi
 }
 
@@ -129,6 +147,9 @@ warn_missing_images() {
 # ---------------------------------------------------------------------------
 
 cleanup() {
+  if [[ "${FSDS_STARTED}" != "1" ]]; then
+    return
+  fi
   echo ""
   echo "Shutting down..."
   "${FSDS_COMPOSE[@]}" down -v 2>/dev/null || true
@@ -151,9 +172,10 @@ echo ""
 
 export FSDS_NETWORK="${FSDS_NETWORK:-fsds-net}"
 
-warn_missing_images
+require_fsds_images
 
 echo "Starting FSDS simulator stack..."
+FSDS_STARTED=1
 "${FSDS_COMPOSE[@]}" up -d
 
 echo "Waiting for FSDS services..."

@@ -370,7 +370,7 @@ if ($Undo) {
         Write-Host 'Stopping WSL so cleanup takes effect...'
         & wsl.exe --shutdown | Out-Null
     } else {
-        Write-Host 'Restart WSL manually if mirrored networking was removed: wsl --shutdown'
+        Write-Host 'Run wsl --shutdown, then start WSL again if mirrored networking was removed.'
     }
 
     Write-Host ''
@@ -395,7 +395,7 @@ if ($useMirrored) {
         Write-Host 'Stopping WSL so the .wslconfig change takes effect...'
         & wsl.exe --shutdown | Out-Null
     } else {
-        Write-Host 'Restart WSL manually for the .wslconfig change to take effect: wsl --shutdown'
+        Write-Host 'Run wsl --shutdown, then start WSL again for the .wslconfig change to take effect.'
     }
 }
 else {

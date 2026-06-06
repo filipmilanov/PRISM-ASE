@@ -1,10 +1,11 @@
 services:
   fsds-simulator:
-    runtime: ""
+    runtime: !reset null
+    gpus: !reset []
     deploy:
       resources:
         reservations:
-          devices: []
+          devices: !reset []
     environment:
       NVIDIA_VISIBLE_DEVICES: ""
       NVIDIA_DRIVER_CAPABILITIES: ""

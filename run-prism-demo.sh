@@ -114,6 +114,10 @@ DV_COMPOSE=(
 )
 
 DV_IMAGE="dv-stack/dv-path-follower:local"
+DV_REQUIRED_IMAGES=(
+  dv-stack/zenoh-remote-api:local
+  dv-stack/dv-path-follower:local
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -169,7 +173,7 @@ generate_remote_configs() {
     "${REMOTE_FSDS}" > "${ZENOH_CONFIG_DIR}/session.remote.json5"
 }
 
-warn_missing_images() {
+require_fsds_images() {
   local missing=()
   for image in \
     fsds/zenoh-router:local \
@@ -183,9 +187,34 @@ warn_missing_images() {
   done
 
   if [[ "${#missing[@]}" -gt 0 ]]; then
-    echo "Warning: required FSDS images are not present:" >&2
+    echo "ERROR: required FSDS images are not present:" >&2
     printf '  %s\n' "${missing[@]}" >&2
-    echo "Build them with: ./simulator/run-fsds.sh build-images" >&2
+    echo "" >&2
+    echo "Build them with:" >&2
+    echo "  ./simulator/run-fsds.sh build-images" >&2
+    echo "" >&2
+    echo "On a fresh machine, build the packaged simulator artifact first:" >&2
+    echo "  ./simulator/run-fsds.sh rebuild-all" >&2
+    exit 1
+  fi
+}
+
+require_dv_images() {
+  local missing=()
+  local image
+  for image in "${DV_REQUIRED_IMAGES[@]}"; do
+    if ! docker image inspect "${image}" >/dev/null 2>&1; then
+      missing+=("${image}")
+    fi
+  done
+
+  if [[ "${#missing[@]}" -gt 0 ]]; then
+    echo "ERROR: required DV stack images are not present:" >&2
+    printf '  %s\n' "${missing[@]}" >&2
+    echo "" >&2
+    echo "Build them by running without --skip-building-images, or explicitly with:" >&2
+    echo "  docker compose -p ${DV_PROJECT} -f ${ROOT_DIR}/ros2-dv-stack/docker-compose.yml build" >&2
+    exit 1
   fi
 }
 
@@ -195,8 +224,15 @@ warn_missing_images() {
 
 FRONTEND_PID=""
 REMOTE_CONFIG_DIR=""
+DV_STARTED=0
+FSDS_STARTED=0
+NETWORK_CREATED=0
 
 cleanup() {
+  if [[ -z "${FRONTEND_PID}" && "${DV_STARTED}" != "1" && "${FSDS_STARTED}" != "1" && "${NETWORK_CREATED}" != "1" && -z "${REMOTE_CONFIG_DIR}" ]]; then
+    return
+  fi
+
   echo ""
   echo "Shutting down..."
 
@@ -205,17 +241,19 @@ cleanup() {
     wait "${FRONTEND_PID}" 2>/dev/null || true
   fi
 
-  if [[ "${FRONTEND_MODE}" == "container" ]]; then
+  if [[ "${FRONTEND_MODE}" == "container" && "${DV_STARTED}" == "1" ]]; then
     "${DV_COMPOSE[@]}" \
       -f "${ROOT_DIR}/ros2-dv-stack/compose/docker-compose.frontend.yml" \
       down -v 2>/dev/null || true
   fi
 
-  "${DV_COMPOSE[@]}" down -v 2>/dev/null || true
+  if [[ "${DV_STARTED}" == "1" ]]; then
+    "${DV_COMPOSE[@]}" down -v 2>/dev/null || true
+  fi
 
-  if [[ -z "${REMOTE_FSDS}" ]]; then
+  if [[ "${FSDS_STARTED}" == "1" ]]; then
     "${FSDS_COMPOSE[@]}" down -v 2>/dev/null || true
-  else
+  elif [[ "${NETWORK_CREATED}" == "1" ]]; then
     # In remote mode we created the network manually; DV/frontend won't
     # remove it because they declare it external.
     docker network rm "${PRISM_NETWORK:-prism-net}" 2>/dev/null || true
@@ -253,7 +291,11 @@ echo "DV project:   ${DV_PROJECT}"
 echo ""
 
 if [[ -z "${REMOTE_FSDS}" ]]; then
-  warn_missing_images
+  require_fsds_images
+fi
+
+if [[ "${SKIP_BUILD}" == "1" ]]; then
+  require_dv_images
 fi
 
 # --- SROS2 keystore ---
@@ -284,6 +326,7 @@ if [[ -n "${REMOTE_FSDS}" ]]; then
   # so the DV stack and optional frontend container can join it.
   if ! docker network inspect "${PRISM_NETWORK}" >/dev/null 2>&1; then
     docker network create "${PRISM_NETWORK}"
+    NETWORK_CREATED=1
   fi
 
   DV_COMPOSE+=(
@@ -304,6 +347,7 @@ else
 
   echo ""
   echo "Starting FSDS simulator stack..."
+  FSDS_STARTED=1
   "${FSDS_COMPOSE[@]}" up -d
 
   echo "Waiting for FSDS services..."
@@ -352,6 +396,7 @@ fi
 # --- DV stack ---
 echo ""
 echo "Starting ROS2 DV stack..."
+DV_STARTED=1
 "${DV_COMPOSE[@]}" up -d
 
 echo "Waiting for DV services..."

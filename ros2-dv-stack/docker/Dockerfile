@@ -12,7 +12,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && apt-get install -y --no-install-recommends \
     bash ca-certificates ccache python3-colcon-common-extensions \
-    libyaml-cpp-dev \
+    libyaml-cpp-dev nlohmann-json3-dev \
     ros-${ROS_DISTRO}-ament-cmake \
     ros-${ROS_DISTRO}-ament-cmake-gtest \
     ros-${ROS_DISTRO}-builtin-interfaces \
@@ -27,6 +27,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/dv/ros2_ws
+COPY third_party /opt/dv/third_party
+COPY schemas /opt/dv/schemas
 COPY ros2_ws/src/fs_msgs src/fs_msgs
 COPY ros2_ws/src/dv_path_follower src/dv_path_follower
 RUN --mount=type=cache,target=/opt/dv/.ccache \
@@ -58,6 +60,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 COPY --from=builder /opt/dv/ros2_ws/install /opt/dv/ros2_ws/install
 COPY docker/entrypoint.sh /entrypoint.sh
 COPY contracts /opt/dv/contracts
+COPY schemas /opt/dv/schemas
 COPY ros2_ws/src/dv_path_follower/config /opt/dv/config
 
 ENTRYPOINT ["/usr/bin/tini", "--", "/entrypoint.sh"]

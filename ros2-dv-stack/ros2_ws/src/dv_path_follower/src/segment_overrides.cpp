@@ -1,9 +1,14 @@
 #include "dv_path_follower/segment_overrides.hpp"
 
-#include <yaml-cpp/yaml.h>
+#include <nlohmann/json-schema.hpp>
+#include <nlohmann/json.hpp>
 
 #include <cmath>
+#include <cstdlib>
+#include <fstream>
 #include <set>
+#include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace dv_path_follower
@@ -25,24 +30,46 @@ const std::set<std::string> kAllowedParams = {
   "max_steer_rad",
 };
 
-bool read_finite_double(const YAML::Node & node, const std::string & field, double & out,
-                        std::string & reason)
+std::string schema_path()
 {
-  if (!node[field] || !node[field].IsScalar()) {
-    reason = field + " must be a number";
-    return false;
+  if (const char * env_path = std::getenv("DV_PATH_FOLLOWER_SEGMENT_OVERRIDES_SCHEMA")) {
+    if (env_path[0] != '\0') {
+      return env_path;
+    }
   }
+#ifdef DV_PATH_FOLLOWER_SOURCE_SCHEMA_DIR
+  {
+    const std::string source_path =
+      std::string(DV_PATH_FOLLOWER_SOURCE_SCHEMA_DIR) + "/segment-overrides.schema.json";
+    std::ifstream source_schema(source_path);
+    if (source_schema.good()) {
+      return source_path;
+    }
+  }
+#endif
+  return "/opt/dv/schemas/segment-overrides.schema.json";
+}
+
+nlohmann::json read_json_file(const std::string & path)
+{
+  std::ifstream input(path);
+  if (!input) {
+    throw std::runtime_error("unable to open " + path);
+  }
+  return nlohmann::json::parse(input);
+}
+
+bool validate_segment_overrides_schema(const nlohmann::json & document, std::string & reason)
+{
   try {
-    out = node[field].as<double>();
-  } catch (const YAML::Exception &) {
-    reason = field + " must be a number";
+    const nlohmann::json schema = read_json_file(schema_path());
+    nlohmann::json_schema::json_validator validator(schema);
+    validator.validate(document);
+    return true;
+  } catch (const std::exception & ex) {
+    reason = std::string("segment_overrides_json schema validation failed: ") + ex.what();
     return false;
   }
-  if (!std::isfinite(out)) {
-    reason = field + " must be finite";
-    return false;
-  }
-  return true;
 }
 
 }  // namespace
@@ -86,71 +113,39 @@ bool parse_segment_overrides_json(
   const std::string & json, double vehicle_max_steer_angle,
   std::vector<SegmentOverrideSet> & out, std::string & reason)
 {
-  YAML::Node root;
+  nlohmann::json root;
   try {
-    root = YAML::Load(json);
-  } catch (const YAML::Exception & ex) {
+    root = nlohmann::json::parse(json);
+  } catch (const nlohmann::json::parse_error & ex) {
     reason = std::string("segment_overrides_json is malformed: ") + ex.what();
     return false;
   }
 
-  if (!root.IsSequence()) {
-    reason = "segment_overrides_json must be an array";
+  if (!validate_segment_overrides_schema(root, reason)) {
     return false;
   }
 
   std::vector<SegmentOverrideSet> parsed;
   std::set<std::string> names;
-  for (std::size_t i = 0; i < root.size(); ++i) {
-    const YAML::Node segment_node = root[i];
-    if (!segment_node.IsMap()) {
-      reason = "segment override entries must be objects";
-      return false;
-    }
-
+  for (const auto & segment_node : root) {
     SegmentOverrideSet segment;
-    if (!read_finite_double(segment_node, "s0", segment.s0, reason) ||
-        !read_finite_double(segment_node, "s1", segment.s1, reason)) {
-      return false;
-    }
-    if (segment.s0 < 0.0 || segment.s0 >= 1.0 || segment.s1 < 0.0 || segment.s1 > 1.0 ||
-        segment.s0 == segment.s1) {
-      reason = "s0 must be in [0, 1), s1 must be in [0, 1], and they must not be equal";
+    segment.s0 = segment_node.at("s0").get<double>();
+    segment.s1 = segment_node.at("s1").get<double>();
+    if (segment.s0 == segment.s1) {
+      reason = "s0 and s1 must not be equal";
       return false;
     }
 
-    if (!segment_node["name"] || !segment_node["name"].IsScalar()) {
-      reason = "segment name must be a string";
-      return false;
-    }
-    segment.name = segment_node["name"].as<std::string>();
-    if (segment.name.empty()) {
-      reason = "segment name must not be empty";
-      return false;
-    }
+    segment.name = segment_node.at("name").get<std::string>();
     if (!names.insert(segment.name).second) {
       reason = "duplicate segment name: " + segment.name;
       return false;
     }
 
-    const YAML::Node params_node = segment_node["parameters"];
-    if (!params_node || !params_node.IsMap()) {
-      reason = "segment parameters must be an object";
-      return false;
-    }
-    for (const auto & entry : params_node) {
-      const std::string param_name = entry.first.as<std::string>();
-      if (!entry.second.IsScalar()) {
-        reason = param_name + " must be a number";
-        return false;
-      }
-      double value = 0.0;
-      try {
-        value = entry.second.as<double>();
-      } catch (const YAML::Exception &) {
-        reason = param_name + " must be a number";
-        return false;
-      }
+    const auto & params_node = segment_node.at("parameters");
+    for (const auto & entry : params_node.items()) {
+      const std::string param_name = entry.key();
+      const double value = entry.value().get<double>();
       if (!validate_segment_override_value(param_name, value, vehicle_max_steer_angle, reason)) {
         return false;
       }

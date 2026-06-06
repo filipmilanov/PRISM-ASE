@@ -39,7 +39,29 @@ TEST(SegmentOverrides, UnsafeParamIsRejected)
   EXPECT_FALSE(parse_segment_overrides_json(
     R"([{"s0":0.1,"s1":0.2,"name":"corner","parameters":{"control_rate_hz":100.0}}])",
     0.6, parsed, reason));
-  EXPECT_NE(reason.find("unknown or unsafe"), std::string::npos);
+  EXPECT_NE(reason.find("schema validation failed"), std::string::npos);
+}
+
+TEST(SegmentOverrides, UnknownSegmentFieldIsRejected)
+{
+  std::vector<SegmentOverrideSet> parsed;
+  std::string reason;
+
+  EXPECT_FALSE(parse_segment_overrides_json(
+    R"([{"s0":0.1,"s1":0.2,"name":"corner","color":"red","parameters":{}}])",
+    0.6, parsed, reason));
+  EXPECT_NE(reason.find("schema validation failed"), std::string::npos);
+}
+
+TEST(SegmentOverrides, MissingRequiredFieldIsRejected)
+{
+  std::vector<SegmentOverrideSet> parsed;
+  std::string reason;
+
+  EXPECT_FALSE(parse_segment_overrides_json(
+    R"([{"s0":0.1,"s1":0.2,"name":"corner"}])",
+    0.6, parsed, reason));
+  EXPECT_NE(reason.find("schema validation failed"), std::string::npos);
 }
 
 TEST(SegmentOverrides, RangeValidationRejectsInvalidAllowedValues)
@@ -50,7 +72,7 @@ TEST(SegmentOverrides, RangeValidationRejectsInvalidAllowedValues)
   EXPECT_FALSE(parse_segment_overrides_json(
     R"([{"s0":0.1,"s1":0.2,"name":"corner","parameters":{"max_throttle":1.2}}])",
     0.6, parsed, reason));
-  EXPECT_NE(reason.find("max_throttle"), std::string::npos);
+  EXPECT_NE(reason.find("schema validation failed"), std::string::npos);
 
   EXPECT_FALSE(parse_segment_overrides_json(
     R"([{"s0":0.1,"s1":0.2,"name":"corner","parameters":{"max_steer_rad":0.7}}])",

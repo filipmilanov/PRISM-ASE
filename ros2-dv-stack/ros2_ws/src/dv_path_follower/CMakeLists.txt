@@ -18,6 +18,17 @@ find_package(std_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(yaml-cpp REQUIRED)
+find_package(nlohmann_json REQUIRED)
+
+set(JSON_VALIDATOR_INSTALL OFF CACHE BOOL "" FORCE)
+set(JSON_VALIDATOR_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(JSON_VALIDATOR_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(JSON_VALIDATOR_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_subdirectory(
+  ${CMAKE_CURRENT_SOURCE_DIR}/../../../third_party/json-schema-validator
+  ${CMAKE_CURRENT_BINARY_DIR}/json-schema-validator
+)
 
 set(DV_PATH_FOLLOWER_SOURCES
   src/dv_path_follower_node.cpp
@@ -36,6 +47,11 @@ target_include_directories(dv_path_follower_lib
     $<INSTALL_INTERFACE:include>
 )
 
+target_compile_definitions(dv_path_follower_lib
+  PRIVATE
+    DV_PATH_FOLLOWER_SOURCE_SCHEMA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../schemas"
+)
+
 ament_target_dependencies(dv_path_follower_lib
   rclcpp
   nav_msgs
@@ -47,7 +63,12 @@ ament_target_dependencies(dv_path_follower_lib
   yaml-cpp
 )
 
-target_link_libraries(dv_path_follower_lib yaml-cpp)
+target_link_libraries(
+  dv_path_follower_lib
+  yaml-cpp
+  nlohmann_json::nlohmann_json
+  nlohmann_json_schema_validator::validator
+)
 
 add_executable(dv_path_follower_node
   src/main.cpp

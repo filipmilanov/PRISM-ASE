@@ -28,7 +28,7 @@ import HomePage from './pages/HomePage.tsx'
 import { ParameterTuningPage } from './pages/ParameterTuningPage.tsx'
 import TelemetryView from './components/telemetry-view/TelemetryView.tsx'
 import RosTopicsView from './components/ros-topics/RosTopicsView.tsx'
-import { ThreeDVisualizationPage } from './components/three-d-visualization/index.ts'
+import { ThreeDVisualizationPage } from './components/three-d-visualization'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
 import { ZenohSessionProvider } from './context/ZenohSessionContext'
@@ -118,14 +118,31 @@ export function Shell() {
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
           <List>
+            <Tooltip title={!drawerHovered ? t('sidebar.coneMap') : ''} placement="right">
               <ListItemButton
-                  component={Link}
-                  to="/cone-map"
-                  sx={{ color: (t) => t.palette.text.primary }}
+                onClick={() => requestNavigate('/cone-map')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
               >
-                  <MapIcon sx={{ marginRight: 1 }} />
-                  <ListItemText primary="Track Editor" />
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <MapIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('Track Editor')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
               </ListItemButton>
+            </Tooltip>
+
             <Tooltip title={!drawerHovered ? t('sidebar.connection') : ''} placement="right">
               <ListItemButton
                 onClick={() => requestNavigate('/zenoh')}
@@ -311,12 +328,12 @@ createRoot(rootElement).render(
                       <Route index element={<Navigate to="/home" replace />} />
                       <Route path="/home" element={<HomePage />} />
                       <Route path="/telemetry" element={null} />
-                        <Route path="/cone-map" element={<ConeMap />} />
+                      <Route path="/cone-map" element={<ConeMap />} />
                       <Route path="/topics" element={null} />
                       <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
                       <Route path="/parameters" element={<ParameterTuningPage />} />
                       <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
-                        <Route path="*" element={<PageNotFound />} />
+                      <Route path="*" element={<PageNotFound />} />
                     </Route>
                   </Routes>
                 </RecordingGuardProvider>

@@ -16,6 +16,7 @@ build_date="${FSDS_BUILD_DATE:-local}"
 track_generator_dir="${REPO_ROOT}/../track-generator"
 track_generator_image="${FSDS_TRACK_GENERATOR_IMAGE:-fsds/track-generator:local}"
 
+require_fsds_assets "${assets_dir}"
 prepare_fsds_patch "${fsds_root}" "${assets_dir}" "${patch_file}"
 
 if [[ -d "${assets_dir}" ]] && [[ -f "${patch_file}" ]]; then

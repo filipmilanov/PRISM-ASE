@@ -1,6 +1,6 @@
-import { Container, Typography, Box, Paper } from '@mui/material'
+import { Container, Typography, Box, Paper, Input } from '@mui/material'
 import { useTranslation } from 'react-i18next'
-import { useMemo } from 'react'
+import { useMemo, useState, useCallback } from 'react'
 import { ConnectionStatusBadge } from './shared/ConnectionStatusBadge'
 import { SimControlPanel } from './connection/SimControlPanel'
 import { useZenohSession } from '../context/useZenohSession'
@@ -9,7 +9,9 @@ import type { SimControlKeyExpressions } from '../lib/simControl'
 
 export function ZenohBrowserConnectionPrototype() {
   const { t } = useTranslation()
-  const { status, error, routerUrl, session, contract } = useZenohSession()
+  const { status, error, routerUrl, setRouterUrl, session, contract } = useZenohSession()
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(routerUrl)
 
   const simControlKeyExprs: SimControlKeyExpressions | null = useMemo(() => {
     const all = contractKeyExprs(contract)
@@ -20,6 +22,31 @@ export function ZenohBrowserConnectionPrototype() {
       loadRandomTrack: all.loadRandomTrack,
     }
   }, [contract])
+
+  const startEditing = useCallback(() => {
+    setDraft(routerUrl)
+    setEditing(true)
+  }, [routerUrl])
+
+  const commit = useCallback(() => {
+    setEditing(false)
+    const trimmed = draft.trim()
+    if (trimmed && trimmed !== routerUrl) {
+      setRouterUrl(trimmed)
+    }
+  }, [draft, routerUrl, setRouterUrl])
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter') {
+        commit()
+      } else if (e.key === 'Escape') {
+        setEditing(false)
+        setDraft(routerUrl)
+      }
+    },
+    [commit, routerUrl],
+  )
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', py: 3 }}>
@@ -39,7 +66,7 @@ export function ZenohBrowserConnectionPrototype() {
         <Paper elevation={0} sx={{ p: 3, mb: 2, bgcolor: 'background.paper', borderRadius: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
             <Typography variant="h6" sx={{ color: 'text.primary' }}>
-              {t('connection.connectionStatus')}
+              {t('connection.connection')}
             </Typography>
             <ConnectionStatusBadge status={status} message={error} />
           </Box>
@@ -59,12 +86,39 @@ export function ZenohBrowserConnectionPrototype() {
             >
               {t('connection.routerUrl')}
             </Typography>
-            <Typography
-              variant="body2"
-              sx={{ color: '#FF8C00', fontFamily: 'monospace', wordBreak: 'break-all' }}
-            >
-              {routerUrl}
-            </Typography>
+            {editing ? (
+              <Input
+                autoFocus
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={commit}
+                onKeyDown={handleKeyDown}
+                sx={{
+                  color: '#FF8C00',
+                  fontFamily: 'monospace',
+                  fontSize: '0.875rem',
+                  width: '100%',
+                  '&::before': { borderBottomColor: '#FF8C00' },
+                  '&::after': { borderBottomColor: '#FF8C00' },
+                }}
+                inputProps={{ 'aria-label': t('connection.routerUrl') }}
+              />
+            ) : (
+              <Typography
+                variant="body2"
+                onClick={startEditing}
+                title={t('connection.clickToEdit')}
+                sx={{
+                  color: '#FF8C00',
+                  fontFamily: 'monospace',
+                  wordBreak: 'break-all',
+                  cursor: 'pointer',
+                  '&:hover': { opacity: 0.8 },
+                }}
+              >
+                {routerUrl}
+              </Typography>
+            )}
           </Box>
         </Paper>
 

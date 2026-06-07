@@ -90,8 +90,9 @@
   "connection": {
     "heading": "Verbindung & Simulationssteuerung",
     "subtitle": "Zenoh-Router-Verbindung und Simulationssteuerung.",
-    "connectionStatus": "Verbindungsstatus",
+    "connection": "Verbindung",
     "routerUrl": "Router-URL",
+    "clickToEdit": "Zum Bearbeiten klicken",
     "noteLabel": "Hinweis:",
     "noteText": "Die Simulation startet pausiert. Verwende die Steuerelemente oben, um sie fortzusetzen, zu pausieren oder zurückzusetzen. Die Authentifizierung erfolgt über SROS2 auf Transportebene (Keystore + Enclaves + Zugriffslisten)."
   },

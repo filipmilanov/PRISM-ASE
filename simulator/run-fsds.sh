@@ -56,13 +56,25 @@ CLI_DIR="${ROOT_DIR}/fsds-cli"
 COMPOSE_DIR="${ROOT_DIR}/fsds/compose"
 export FSDS_COMPOSE_DIR="${COMPOSE_DIR}"
 
+require_fsds_cli_click() {
+  if ! python3 -c "import click" >/dev/null 2>&1; then
+    echo "ERROR: missing Python dependency 'click' required by fsds-cli." >&2
+    echo "Install it from the FSDS CLI directory with:" >&2
+    echo "  cd ${ROOT_DIR}/fsds-cli && pip install -e ." >&2
+    return 1
+  fi
+}
+
 # Try Python CLI first; fall back to docker compose for lifecycle commands.
 delegate_to_python_cli() {
   if [[ -f "${CLI_DIR}/fsds_cli/cli.py" ]]; then
+    require_fsds_cli_click || return 1
     PYTHONPATH="${CLI_DIR}:${PYTHONPATH:-}" exec python3 -m fsds_cli.cli "$@"
   elif python3 -c "import fsds_cli" 2>/dev/null; then
+    require_fsds_cli_click || return 1
     exec python3 -m fsds_cli.cli "$@"
   elif pip3 show fsds-cli >/dev/null 2>&1; then
+    require_fsds_cli_click || return 1
     exec fsds-cli "$@"
   else
     echo "Warning: fsds-cli not installed. Falling back to docker compose." >&2
@@ -324,6 +336,14 @@ build_images() {
 
 # Lifecycle commands
 extract_invocation "$@"
+
+if [[ "${#INVOCATION_ARGS[@]}" -gt 0 ]]; then
+  case "${INVOCATION_ARGS[0]}" in
+    build-images|build-simulator|rebuild-all)
+      require_fsds_cli_click
+      ;;
+  esac
+fi
 
 if [[ "${#INVOCATION_ARGS[@]}" -eq 0 ]]; then
   _validate_profiles "${DEFAULT_PROFILE[@]}"

@@ -1,0 +1,18 @@
+services:
+  frontend:
+    build:
+      context: ../frontend
+    image: prism/frontend:local
+    networks:
+      - prism-net
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_ZENOH_ROUTER_URL: ${ZENOH_WS_URL:-ws://localhost:10000}
+    volumes:
+      - ../frontend:/app
+      - frontend-node-modules:/app/node_modules
+      - ./contracts:/ros2-dv-stack/contracts:ro
+
+volumes:
+  frontend-node-modules:

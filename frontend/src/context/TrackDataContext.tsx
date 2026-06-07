@@ -463,6 +463,20 @@ export function TrackDataProvider({
       } catch {
         // ignore invalid remote state
       }
+      // External override change may carry a new raceline; re-fetch.
+      if (racelineKeyExprs?.getRaceline) {
+        fetchRaceline(session, racelineKeyExprs.getRaceline)
+          .then((state) => {
+            if (!cancelled) {
+              setActiveRaceline(
+                state.successful && state.raceline.length >= 2
+                  ? state.raceline
+                  : centerlineToClosedRaceline(centerlineRef.current),
+              )
+            }
+          })
+          .catch(() => {})
+      }
     })
       .then((fn) => {
         if (!cancelled) unsubscribe = fn
@@ -473,7 +487,7 @@ export function TrackDataProvider({
       cancelled = true
       unsubscribe?.()
     }
-  }, [session, status, parameterKeyExprs, hydrateSegmentOverrides])
+  }, [session, status, parameterKeyExprs, racelineKeyExprs, hydrateSegmentOverrides])
 
   // ---- Effect: optimizer status polling ------------------------------------
   const refreshOptimizerStatus = useCallback(async () => {

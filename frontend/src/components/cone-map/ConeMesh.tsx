@@ -31,7 +31,7 @@ export function ConeMesh({
   )
 }
 
-useGLTF.preload('/assets/cones/traffic-cone-mini-yellow.glb')
-useGLTF.preload('/assets/cones/traffic-cone-mini-blue.glb')
-useGLTF.preload('/assets/cones/traffic-cone-mini-orange.glb')
-useGLTF.preload('/assets/cones/traffic-cone-big-orange.glb')
+useGLTF.preload('/models/traffic-cone-mini-yellow.glb')
+useGLTF.preload('/models/traffic-cone-mini-blue.glb')
+useGLTF.preload('/models/traffic-cone-mini-orange.glb')
+useGLTF.preload('/models/traffic-cone-big-orange.glb')

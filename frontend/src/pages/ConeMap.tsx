@@ -22,7 +22,7 @@ import EditIcon from '@mui/icons-material/Edit'
 import RefreshIcon from '@mui/icons-material/Refresh'
 
 import { useZenohConnection } from '../hooks/useZenohConnection'
-import { zenohUrlFromLocation } from '../zenoh/config'
+import { resolveZenohRouterUrl } from '../zenoh/config'
 import {
   apply,
   initialHistory,
@@ -42,7 +42,7 @@ type HistoryAction =
   | { type: 'reset'; cones: ConeData[] }
 
 export default function ConeMap() {
-  const routerUrl = useMemo(() => zenohUrlFromLocation(window.location), [])
+  const routerUrl = useMemo(() => resolveZenohRouterUrl(window.location), [])
   const connection = useZenohConnection(routerUrl)
   const [importedMode, setImportedMode] = useState(false)
   const { cones: liveCones, track } = useZenohCones(

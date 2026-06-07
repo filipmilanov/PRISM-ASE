@@ -16,9 +16,10 @@ if [[ ! -d "${assets_dir}" ]]; then
     log "FSDS_ASSETS_MISSING: running scripts/fetch_fsds_assets.sh"
     "${SCRIPT_DIR}/fetch_fsds_assets.sh"
   else
-    die "${EX_PROPRIETARY}" "FSDS base assets are missing; run ./scripts/fetch_fsds_assets.sh or set FSDS_FETCH_ASSETS=1"
+    require_fsds_assets "${assets_dir}"
   fi
 fi
+require_fsds_assets "${assets_dir}"
 
 prepare_fsds_patch "${fsds_root}" "${assets_dir}" "${patch_file}"
 

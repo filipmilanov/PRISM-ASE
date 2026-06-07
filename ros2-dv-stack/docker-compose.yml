@@ -12,7 +12,10 @@ services:
       context: .
       dockerfile: docker/zenoh-remote-api.Dockerfile
     image: dv-stack/zenoh-remote-api:local
-    network_mode: host
+    networks:
+      - prism-net
+    ports:
+      - "10000:10000"
     volumes:
       - ./config/zenoh-remote-api.json5:/etc/zenoh/zenoh-remote-api.json5:ro
     healthcheck:
@@ -29,18 +32,24 @@ services:
       args:
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
     image: dv-stack/dv-path-follower:local
-    network_mode: host
+    networks:
+      - prism-net
     environment:
       <<: *common-env
       ROS_SECURITY_ENABLE: "true"
       ROS_SECURITY_STRATEGY: "Enforce"
       ROS_SECURITY_KEYSTORE: "/sros2/keystore"
       ROS_SECURITY_ENCLAVE_OVERRIDE: "/dv_path_follower"
-      ZENOH_ROUTER_HOST: ${ZENOH_ROUTER_HOST:-localhost}
-      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}
+      ZENOH_ROUTER_HOST: ${ZENOH_ROUTER_HOST:-zenoh-router}
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.bridge.json5}
     volumes:
       - ../simulator/fsds/config:/config:ro
       - ./sros2/keystore:/sros2/keystore:ro
     depends_on:
       zenoh-remote-api:
         condition: service_healthy
+
+networks:
+  prism-net:
+    name: ${PRISM_NETWORK:-prism-net}
+    external: true

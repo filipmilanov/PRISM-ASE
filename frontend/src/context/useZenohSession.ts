@@ -8,6 +8,7 @@ export interface ZenohSessionState {
   status: ConnectionStatus
   error: string | null
   routerUrl: string
+  setRouterUrl: (url: string) => void
   session: Session | null
   contract: ProtocolContract | null
 }

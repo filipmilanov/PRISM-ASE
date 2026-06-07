@@ -19,7 +19,10 @@ services:
       context: ..
       dockerfile: docker/zenoh-router/Dockerfile
     image: fsds/zenoh-router:local
-    network_mode: host
+    networks:
+      - prism-net
+    ports:
+      - "7447:7447"
     environment:
       <<: *common-env
       ZENOH_ROUTER_CONFIG_URI: /config/zenoh/router.json5
@@ -40,7 +43,8 @@ services:
       context: ..
       dockerfile: docker/simulator-runtime/Dockerfile
     image: fsds/simulator-runtime:local
-    network_mode: host
+    networks:
+      - prism-net
     shm_size: "2gb"
     runtime: nvidia
     gpus: all
@@ -76,7 +80,10 @@ services:
       args:
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
     image: fsds/ros-bridge:local
-    network_mode: host
+    networks:
+      - prism-net
+    ports:
+      - "41451:41451"
     shm_size: "2gb"
     environment:
       <<: *common-env
@@ -84,11 +91,11 @@ services:
       ROS_SECURITY_STRATEGY: "Enforce"
       ROS_SECURITY_KEYSTORE: "/sros2/keystore"
       ROS_SECURITY_ENCLAVE_OVERRIDE: "/fsds_ros2_bridge"
-      ZENOH_ROUTER_HOST: ${ZENOH_ROUTER_HOST:-localhost}
-      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}
+      ZENOH_ROUTER_HOST: ${ZENOH_ROUTER_HOST:-zenoh-router}
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.bridge.json5}
       FSDS_BRIDGE_NAMESPACE: ${FSDS_BRIDGE_NAMESPACE:-fsds}
       FSDS_PRISM_NAMESPACE: ${FSDS_PRISM_NAMESPACE:-fsds/prism}
-      FSDS_BRIDGE_RPC_HOST: ${FSDS_BRIDGE_RPC_HOST:-localhost}
+      FSDS_BRIDGE_RPC_HOST: ${FSDS_BRIDGE_RPC_HOST:-fsds-simulator}
       FSDS_BRIDGE_RPC_PORT: ${FSDS_BRIDGE_RPC_PORT:-41451}
       FSDS_BRIDGE_COMPETITION_MODE: ${FSDS_BRIDGE_COMPETITION_MODE:-false}
       FSDS_RPC_TIMEOUT_SEC: ${FSDS_RPC_TIMEOUT_SEC:-120}
@@ -116,16 +123,17 @@ services:
       args:
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
     image: fsds/sim-control:local
-    network_mode: host
+    networks:
+      - prism-net
     environment:
       <<: *common-env
       ROS_SECURITY_ENABLE: "true"
       ROS_SECURITY_STRATEGY: "Enforce"
       ROS_SECURITY_KEYSTORE: "/sros2/keystore"
       ROS_SECURITY_ENCLAVE_OVERRIDE: "/fsds_control_node"
-      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.bridge.json5}
       FSDS_PRISM_NAMESPACE: ${FSDS_PRISM_NAMESPACE:-fsds/prism}
-      FSDS_BRIDGE_RPC_HOST: ${FSDS_BRIDGE_RPC_HOST:-localhost}
+      FSDS_BRIDGE_RPC_HOST: ${FSDS_BRIDGE_RPC_HOST:-fsds-simulator}
       FSDS_BRIDGE_RPC_PORT: ${FSDS_BRIDGE_RPC_PORT:-41451}
       FSDS_STARTUP_TIMEOUT_SEC: ${FSDS_STARTUP_TIMEOUT_SEC:-120}
       FSDS_RPC_TIMEOUT_SEC: ${FSDS_RPC_TIMEOUT_SEC:-30}
@@ -155,7 +163,10 @@ services:
       context: ../..
       dockerfile: fsds-monitor/docker/Dockerfile
     image: fsds/monitor:local
-    network_mode: host
+    networks:
+      - prism-net
+    ports:
+      - "8088:8088"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8088/healthz"]
       interval: 5s
@@ -173,11 +184,12 @@ services:
       args:
         ROS_DISTRO: ${ROS_DISTRO:-kilted}
     image: fsds/autonomy-test-client:local
-    network_mode: host
+    networks:
+      - prism-net
     shm_size: "2gb"
     environment:
       <<: *common-env
-      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.bridge.json5}
     volumes:
       - ../config:/config:ro
       - fsds-artifacts:/artifacts
@@ -188,3 +200,8 @@ volumes:
   fsds-artifacts:
   fsds-simulator-run:
   fsds-bridge-run:
+
+networks:
+  prism-net:
+    name: ${FSDS_NETWORK:-fsds-net}
+    driver: bridge

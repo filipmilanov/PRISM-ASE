@@ -24,6 +24,10 @@ Formula Student Driverless Simulator 2.2.0, Dockerized integration and packaging
 ./scripts/build_images.sh
 ```
 
+`bootstrap.sh` accepts CPU-only hosts for headless/no-GPU operation and skips
+NVIDIA checks when `nvidia-smi` is unavailable. Set `FSDS_REQUIRE_GPU=1` to make
+missing `nvidia-smi` or a broken Docker NVIDIA runtime fail the bootstrap.
+
 The top-level `../run-fsds.sh` wraps these as `build-simulator`, `build-images`, and `rebuild-all`.
 
 ## Run
@@ -91,4 +95,3 @@ python3 -m pytest ../fsds-cli/tests/ -v
 ./scripts/test_smoke.sh
 ./scripts/test_zenoh_local.sh
 ```
-

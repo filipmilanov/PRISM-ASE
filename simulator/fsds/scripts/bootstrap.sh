@@ -61,16 +61,25 @@ if ! docker image inspect "${UE_427_FULL_IMAGE}" >/dev/null 2>&1; then
 fi
 log "BOOTSTRAP_OK: ue_full_image=${UE_427_FULL_IMAGE}"
 
+require_gpu="${FSDS_REQUIRE_GPU:-0}"
 if ! command -v nvidia-smi >/dev/null 2>&1; then
-  die "${EX_GPU}" "nvidia-smi required"
+  if [[ "${require_gpu}" =~ ^(1|true|yes)$ ]]; then
+    die "${EX_GPU}" "nvidia-smi required when FSDS_REQUIRE_GPU=${require_gpu}"
+  fi
+  log "BOOTSTRAP_SKIP: nvidia-smi unavailable; GPU checks skipped (headless CPU-only mode only)"
+else
+  driver="$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1)"
+  version_ge "${driver}" "${NVIDIA_DRIVER_MIN}" || die "${EX_GPU}" "NVIDIA driver >= ${NVIDIA_DRIVER_MIN} required, found ${driver}"
+  log "BOOTSTRAP_OK: nvidia_driver=${driver}"
+
+  if docker run --rm --gpus all -e NVIDIA_DRIVER_CAPABILITIES=all "${CUDA_IMAGE}" nvidia-smi >/tmp/fsds-nvidia-smi.log; then
+    log "BOOTSTRAP_OK: gpu_container=nvidia-smi"
+  elif [[ "${require_gpu}" =~ ^(1|true|yes)$ ]]; then
+    die "${EX_GPU}" "Docker GPU runtime check failed; see /tmp/fsds-nvidia-smi.log"
+  else
+    log "BOOTSTRAP_SKIP: Docker GPU runtime check failed; GPU checks skipped (headless CPU-only mode only)"
+  fi
 fi
-
-driver="$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1)"
-version_ge "${driver}" "${NVIDIA_DRIVER_MIN}" || die "${EX_GPU}" "NVIDIA driver >= ${NVIDIA_DRIVER_MIN} required, found ${driver}"
-log "BOOTSTRAP_OK: nvidia_driver=${driver}"
-
-docker run --rm --gpus all -e NVIDIA_DRIVER_CAPABILITIES=all "${CUDA_IMAGE}" nvidia-smi >/tmp/fsds-nvidia-smi.log
-log "BOOTSTRAP_OK: gpu_container=nvidia-smi"
 
 shm_kb="$(df -Pk /dev/shm | awk 'NR==2 {print $2}')"
 if (( shm_kb < 2097152 )); then
@@ -80,7 +89,7 @@ log "BOOTSTRAP_OK: shm_kb=${shm_kb}"
 
 nofile="$(ulimit -n)"
 if (( nofile < 65536 )); then
-  die "${EX_CONFIG}" "file descriptor ulimit >= 65536 required, found ${nofile}"
+  die "${EX_CONFIG}" "file descriptor ulimit >= 65536 required, found ${nofile}; run 'ulimit -n 65536' in this shell before bootstrap, or raise the persistent nofile limit for your user/session"
 fi
 log "BOOTSTRAP_OK: nofile=${nofile}"
 
@@ -89,5 +98,12 @@ if (( free_gb < 60 )); then
   die "${EX_CONFIG}" "at least 60 GiB free disk required, found ${free_gb} GiB"
 fi
 log "BOOTSTRAP_OK: free_disk_gb=${free_gb}"
+
+assets_dir="$(fsds_assets_dir)"
+if check_fsds_assets "${assets_dir}"; then
+  log "BOOTSTRAP_OK: fsds_lfs_assets=${assets_dir}"
+else
+  log "BOOTSTRAP_WARN: FSDS LFS assets are missing or incomplete at ${assets_dir}. $(fsds_assets_fetch_hint)"
+fi
 
 log "BOOTSTRAP_READY"

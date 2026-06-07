@@ -53,6 +53,28 @@ require_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "${EX_DEPENDENCY}" "missing command: $1"
 }
 
+fsds_assets_dir() {
+  printf '%s\n' "${REPO_ROOT}/third_party/fsds-lfs-assets"
+}
+
+fsds_assets_fetch_hint() {
+  printf '%s\n' "Run: (cd ${REPO_ROOT} && ./scripts/fetch_fsds_assets.sh)"
+}
+
+check_fsds_assets() {
+  local assets_dir="${1:-$(fsds_assets_dir)}"
+  [[ -d "${assets_dir}" ]] || return 1
+  [[ -d "${assets_dir}/UE4Project/Content" ]] || return 1
+  find "${assets_dir}" -maxdepth 4 -name FSOnline.uproject -print -quit | grep -q .
+}
+
+require_fsds_assets() {
+  local assets_dir="${1:-$(fsds_assets_dir)}"
+  if ! check_fsds_assets "${assets_dir}"; then
+    die "${EX_PROPRIETARY}" "FSDS LFS assets are missing or incomplete at ${assets_dir}. $(fsds_assets_fetch_hint)"
+  fi
+}
+
 version_ge() {
   printf '%s\n%s\n' "$2" "$1" | sort -V -C
 }

@@ -34,6 +34,7 @@ import type { EditorCommand, HistoryState } from '../components/cone-map/editorR
 import type { ConeColor, ConeData, TrackPoint } from '../components/cone-map/types'
 import { ConeMapScene } from '../components/cone-map/ConeMapScene'
 import { useZenohCones } from '../hooks/useZenohCones.ts'
+import { SectorOverlay } from '../components/cone-map/SectorOverlay'
 
 type HistoryAction =
   | EditorCommand
@@ -69,6 +70,10 @@ export default function ConeMap() {
     undefined,
     initialHistory,
   )
+
+  const [showSectors, setShowSectors] = useState(false)
+  const [curvatureThreshold, setCurvatureThreshold] = useState(0.15)
+  const [showGrid, setShowGrid] = useState(true)
 
   // Use liveCones as the base, rendered for each liveCones update
   useEffect(() => {
@@ -109,6 +114,7 @@ export default function ConeMap() {
   const [exportSuccess, setExportSuccess] = useState<string | null>(null)
   const editOpen = Boolean(editAnchorEl)
   const resetOpen = Boolean(resetAnchorEl)
+
 
   useEffect(() => {
     if (!hasConeData && showCones) {
@@ -304,6 +310,9 @@ export default function ConeMap() {
           </Stack>
         </Box>
         <Stack direction="row" spacing={1}>
+        <Button variant="contained" size="small" onClick={() => setShowSectors(s => !s)}>
+          {showSectors ? 'Hide Sectors' : 'Detect Sectors'}
+        </Button>
           <Button variant="contained" size="small" onClick={handleImportClick}>
             Import
           </Button>
@@ -377,6 +386,8 @@ export default function ConeMap() {
                   return true
                 }}
                 onUpdateTrack={(next) => setTrackOverride(next)}
+                showSectors={showSectors}
+                showGrid={showGrid}
               />
             </Box>
           </Paper>
@@ -430,6 +441,16 @@ export default function ConeMap() {
                   />
                 }
                 label="Track"
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={showGrid}
+                    onChange={(_e, value) => setShowGrid(value)}
+                    size="small"
+                  />
+                }
+                label="Grid"
               />
             </Stack>
 

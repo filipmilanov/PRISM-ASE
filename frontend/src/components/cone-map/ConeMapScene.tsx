@@ -5,6 +5,7 @@ import * as THREE from 'three'
 
 import type { ConeData, TrackPoint } from './types'
 import { ConeMesh } from './ConeMesh'
+import { SectorOverlay } from './SectorOverlay'
 
 export function ConeMapScene(props: {
   cones: ConeData[]
@@ -15,8 +16,11 @@ export function ConeMapScene(props: {
   onSelect: (id: string | null) => void
   onMove: (id: string, x: number, y: number) => boolean
   onUpdateTrack: (track: TrackPoint[]) => void
+  showSectors?: boolean
+  curvatureThreshold?: number
+  showGrid?: boolean
 }) {
-  const { cones, track, showCones, showTrack, selectedId, onSelect, onMove, onUpdateTrack } = props
+  const { cones, track, showCones, showTrack, selectedId, onSelect, onMove, onUpdateTrack, showSectors, showGrid = true } = props
 
   const [trackSelected, setTrackSelected] = useState(false)
   const [sectorStartIndex, setSectorStartIndex] = useState<number | null>(null)
@@ -136,17 +140,20 @@ export function ConeMapScene(props: {
       <ambientLight intensity={0.7} />
       <directionalLight intensity={0.8} position={[5, 10, 5]} />
 
-      <Grid
-        args={[300, 300]}
-        sectionSize={5}
-        sectionThickness={1}
-        cellSize={0.5}
-        cellThickness={1.5}
-        fadeDistance={200}
-        fadeStrength={1}
-        cellColor={'#1d3a2a'}
-        sectionColor={'#2f7a4f'}
-      />
+        {showGrid && (
+          <Grid
+                  args={[300, 300]}
+                  sectionSize={5}
+                  sectionThickness={1}
+                  cellSize={0.5}
+                  cellThickness={1.5}
+                  fadeDistance={200}
+                  fadeStrength={1}
+                  cellColor={'#1d3a2a'}
+                  sectionColor={'#2f7a4f'}
+                />
+        )}
+
 
       {trackCurvePoints && (
         <Line
@@ -276,6 +283,7 @@ export function ConeMapScene(props: {
         panSpeed={0.8}
         touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.ROTATE }}
       />
+      <SectorOverlay track={track} visible={showSectors} />
     </Canvas>
   )
 }

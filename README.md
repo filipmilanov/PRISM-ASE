@@ -246,3 +246,41 @@ This is an academic project for TU Wien Advanced Software Engineering course.
 
 **Team Size:** 6 students
 **Total Effort:** 900 hours
+## Running on Mac ARM64 (Apple Silicon)
+
+The FSDS simulator binary is compiled for Linux x86_64. Running it on a Mac M1/M2/M3/M4 requires QEMU emulation and several configuration adjustments.
+
+### One-time setup
+
+1. Install QEMU emulation support:
+```bash
+   docker run --privileged --rm tonistiigi/binfmt --install all
+```
+
+2. Install a modern bash (macOS ships with bash 3.2 which is too old):
+```bash
+   brew install bash
+```
+
+3. Build the simulator binary on an x86_64 Linux machine:
+```bash
+   ./simulator/run-fsds.sh build-simulator
+```
+   Then transfer the contents of `simulator/fsds/artifacts/simulator/` to your Mac.
+
+4. The following configuration changes are required (already committed on `fix/devops/mac-arm64-headless-setup`):
+   - `simulator/fsds/compose/docker-compose.yml` — remove `runtime: nvidia` and `gpus: all` from `fsds-simulator`
+   - `simulator/fsds/compose/docker-compose.headless-nogpu.yml` — add `platform: linux/amd64` to `fsds-simulator`
+   - `ros2-dv-stack/config/zenoh-remote-api.json5` — change `websocket_port` to `0.0.0.0:10000` and zenoh endpoint to `tcp/192.168.65.3:7447`
+   - `ros2-dv-stack/docker-compose.yml` — replace `network_mode: host` with `ports: ["10000:10000"]` for `zenoh-remote-api`
+   - `frontend/src/pages/ConeMap.tsx` — fix import path from `../lib/zenohUrl` to `../zenoh/config`
+
+### Running the demo
+
+```bash
+/opt/homebrew/bin/bash ./run-prism-demo.sh --skip-building-images
+```
+
+Then open http://localhost:5173/ (or 5174 if 5173 is in use) and click **RESUME**.
+
+> **Note:** The simulator runs under QEMU x86_64 emulation. Occasional timing warnings in logs are expected.

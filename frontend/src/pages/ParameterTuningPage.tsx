@@ -9,9 +9,10 @@ function joinNatural(items: string[]): string {
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 }
 
+const categoriesText = joinNatural(PARAMETER_GROUPS.map((g) => g.label))
+
 export function ParameterTuningPage() {
   const { t } = useTranslation()
-  const categoriesText = joinNatural(PARAMETER_GROUPS.map((g) => g.label))
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', py: 3 }}>

@@ -10,6 +10,7 @@ import {
 } from './trackBorders'
 import { getSeamBoundaries, type SplitBoundary } from './trackSegments'
 import type { Vec3 } from '../../zenoh/types'
+import { SEAM_LINE_WIDTH } from '../../constants'
 
 interface SeamLinesProps {
   centerlinePoints: Vec3[]
@@ -60,7 +61,7 @@ export const SeamLines = memo(function SeamLines({
   return (
     <group>
       {lines.map((seg, i) => (
-        <Line key={i} points={seg} color={color} lineWidth={1.5} />
+        <Line key={i} points={seg} color={color} lineWidth={SEAM_LINE_WIDTH} />
       ))}
     </group>
   )

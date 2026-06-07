@@ -16,13 +16,14 @@ run_native() {
 
   ros2 security create_keystore "$KEYSTORE_DIR"
 
-  for enclave in /dv_path_follower /dv_e2e_probe /fsds_ros2_bridge /fsds_control_node; do
+  for enclave in /dv_path_follower /dv_e2e_probe /dv_raceline_optimizer /fsds_ros2_bridge /fsds_control_node; do
     echo "  Creating enclave: ${enclave}"
     ros2 security create_enclave "$KEYSTORE_DIR" "${enclave}"
   done
 
   ros2 security create_permission "$KEYSTORE_DIR" /dv_path_follower "$POLICY_DIR/dv_policy.xml"
   ros2 security create_permission "$KEYSTORE_DIR" /dv_e2e_probe "$POLICY_DIR/dv_policy.xml"
+  ros2 security create_permission "$KEYSTORE_DIR" /dv_raceline_optimizer "$POLICY_DIR/dv_policy.xml"
   ros2 security create_permission "$KEYSTORE_DIR" /fsds_ros2_bridge "$POLICY_DIR/dv_policy.xml"
   ros2 security create_permission "$KEYSTORE_DIR" /fsds_control_node "$POLICY_DIR/dv_policy.xml"
 

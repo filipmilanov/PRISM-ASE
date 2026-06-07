@@ -4,6 +4,7 @@ import { WebViewer } from '@rerun-io/web-viewer'
 import { RerunSink, type RerunSinkStatus } from './RerunSink'
 import { createBrowserRerunEncoder } from './RerunEncoder'
 import type { VisualizationSink } from '../domain/sceneEvents'
+import { VIEWER_START_TIMEOUT_MS } from '../../../constants'
 
 const RECORDING_NAME = 'prism-recording'
 
@@ -60,12 +61,19 @@ export const RerunPanel = forwardRef<RerunPanelHandle, Props>(function RerunPane
         const blueprintUrl = new URL('/blueprints/layout.rbl', window.location.origin).toString()
         const viewer = new WebViewer()
         viewerRef.current = viewer
-        await viewer.start(blueprintUrl, containerRef.current, {
+        const startPromise = viewer.start(blueprintUrl, containerRef.current, {
           width: '100%',
           height: '100%',
           hide_welcome_screen: true,
           theme: 'dark',
         })
+        const timeoutPromise = new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error('Rerun viewer start timed out after 15s')),
+            VIEWER_START_TIMEOUT_MS,
+          ),
+        )
+        await Promise.race([startPromise, timeoutPromise])
         if (cancelled || viewerRef.current !== viewer) {
           viewer.stop()
           return

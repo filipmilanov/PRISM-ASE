@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo, memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
@@ -9,7 +9,8 @@ import Box from '@mui/material/Box'
 import CircularProgress from '@mui/material/CircularProgress'
 import { useParameterState } from '../../context/ParameterStateContext'
 import { PARAMETER_GROUPS, catalogByName, type ParamSpec } from '../../lib/parameterCatalog'
-import { SAFE_SEGMENT_PARAM_SET } from '../../lib/segmentOverrideService'
+import { SEGMENT_OVERRIDE_SAFE_PARAM_SET } from '../../constants'
+import { overlayPanelSx } from './hudStyles'
 
 // Types
 
@@ -28,29 +29,23 @@ interface SegmentParamPanelProps {
 
 // Component
 
-export function SegmentParamPanel({
+export const SegmentParamPanel = memo(function SegmentParamPanel({
   segmentName,
   overrides,
   onOverrideChange,
 }: SegmentParamPanelProps) {
   const { t } = useTranslation()
   const { paramStates, busy } = useParameterState()
-  const specByName = catalogByName()
+  const specByName = useMemo(() => catalogByName(), [])
 
   return (
     <Paper
       sx={{
+        ...overlayPanelSx,
         position: 'absolute',
         left: 'calc(var(--prism-segment-list-panel-width) + var(--prism-overlay-panel-gap) * 2)',
-        top: 'var(--prism-overlay-panel-top)',
         width: 'var(--prism-segment-param-panel-width)',
         maxHeight: 'calc(100% - var(--prism-overlay-panel-top) - var(--prism-overlay-panel-gap))',
-        overflowY: 'auto',
-        zIndex: 'var(--prism-overlay-panel-z-index)',
-        bgcolor: 'var(--prism-overlay-panel-bg)',
-        backdropFilter: 'var(--prism-overlay-panel-backdrop-filter)',
-        border: 'var(--prism-overlay-panel-border)',
-        borderRadius: 1,
       }}
     >
       <Box
@@ -101,7 +96,7 @@ export function SegmentParamPanel({
               {group.label}
             </Typography>
             {group.params
-              .filter((paramName) => SAFE_SEGMENT_PARAM_SET.has(paramName))
+              .filter((paramName) => SEGMENT_OVERRIDE_SAFE_PARAM_SET.has(paramName))
               .map((paramName) => {
                 const spec = specByName.get(paramName)
                 if (!spec) return null
@@ -120,7 +115,7 @@ export function SegmentParamPanel({
       </Box>
     </Paper>
   )
-}
+})
 
 // Single parameter row
 
@@ -136,7 +131,7 @@ function ParamOverrideRow({
   onChange: (override: SegmentParamOverride) => void
 }) {
   const enabled = override?.enabled ?? false
-  const displayValue = enabled ? override!.value : (liveValue ?? spec.default)
+  const displayValue = enabled ? (override?.value ?? spec.default) : (liveValue ?? spec.default)
 
   const handleToggle = useCallback(() => {
     if (enabled) {
@@ -199,7 +194,7 @@ function ParamOverrideRow({
           ) : (
             <OverrideValueInput
               spec={spec}
-              value={override!.value as number}
+              value={(override?.value as number) ?? spec.default}
               onChange={(v) => onChange({ enabled: true, value: v })}
             />
           )

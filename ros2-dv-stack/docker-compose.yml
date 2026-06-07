@@ -49,6 +49,33 @@ services:
       zenoh-remote-api:
         condition: service_healthy
 
+  dv-raceline-optimizer:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:-kilted}
+    image: dv-stack/dv-raceline-optimizer:local
+    network_mode: host
+    environment:
+      <<: *common-env
+      ROS_SECURITY_ENABLE: "true"
+      ROS_SECURITY_STRATEGY: "Enforce"
+      ROS_SECURITY_KEYSTORE: "/sros2/keystore"
+      ROS_SECURITY_ENCLAVE_OVERRIDE: "/dv_raceline_optimizer"
+      ZENOH_ROUTER_HOST: ${ZENOH_ROUTER_HOST:-localhost}
+      ZENOH_SESSION_CONFIG_URI: ${ZENOH_SESSION_CONFIG_URI:-/config/zenoh/session.host.json5}
+    volumes:
+      - ../simulator/fsds/config:/config:ro
+      - ./sros2/keystore:/sros2/keystore:ro
+    command: >
+      bash -c "source /opt/ros/$${ROS_DISTRO}/setup.sh &&
+      source /opt/dv/ros2_ws/install/setup.bash &&
+      exec ros2 run dv_raceline_optimizer optimizer_node"
+    depends_on:
+      zenoh-remote-api:
+        condition: service_healthy
+
 networks:
   prism-net:
     name: ${PRISM_NETWORK:-prism-net}

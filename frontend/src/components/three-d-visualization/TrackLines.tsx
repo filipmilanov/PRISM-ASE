@@ -1,39 +1,60 @@
-import { useMemo } from 'react'
+import { useMemo, memo } from 'react'
 import * as THREE from 'three'
 import { Line } from '@react-three/drei'
 import { enuPositionToThree } from './coords'
 import { computeTrackBordersInThree, createClosedLoopPoints } from './trackBorders'
 import type { Vec3 } from '../../zenoh/types'
+import {
+  BORDER_COLOR,
+  BORDER_LINE_WIDTH,
+  RACELINE_COLOR,
+  RACELINE_LINE_WIDTH,
+} from '../../constants'
 
 interface TrackLinesProps {
   centerlinePoints: Vec3[]
+  racelinePoints: Vec3[]
   halfWidth: number
+  showBorders?: boolean
 }
 
 /**
- * Renders the track centerline (dark gray) and left/right borders (light gray,
- * almost white) offset by the track half-width.
+ * Renders the active raceline (theme accent orange) and left/right borders
+ * (light gray) offset by the track half-width.
  */
-export function TrackLines({ centerlinePoints, halfWidth }: TrackLinesProps) {
-  const { threeCL, leftBorder, rightBorder } = useMemo(() => {
-    const pts = createClosedLoopPoints(centerlinePoints.map((p) => enuPositionToThree(p)))
-    if (pts.length < 2 || halfWidth <= 0) {
-      return { threeCL: pts, leftBorder: [] as THREE.Vector3[], rightBorder: [] as THREE.Vector3[] }
+export const TrackLines = memo(function TrackLines({
+  centerlinePoints,
+  racelinePoints,
+  halfWidth,
+  showBorders = true,
+}: TrackLinesProps) {
+  const { threeRaceline, leftBorder, rightBorder } = useMemo(() => {
+    const raceline = createClosedLoopPoints(racelinePoints.map((p) => enuPositionToThree(p)))
+    const centerline = createClosedLoopPoints(centerlinePoints.map((p) => enuPositionToThree(p)))
+    if (!showBorders || centerline.length < 2 || halfWidth <= 0) {
+      return {
+        threeRaceline: raceline,
+        leftBorder: [] as THREE.Vector3[],
+        rightBorder: [] as THREE.Vector3[],
+      }
     }
-    const { leftBorder, rightBorder } = computeTrackBordersInThree(pts, halfWidth)
-    return { threeCL: pts, leftBorder, rightBorder }
-  }, [centerlinePoints, halfWidth])
+    const { leftBorder, rightBorder } = computeTrackBordersInThree(centerline, halfWidth)
+    return { threeRaceline: raceline, leftBorder, rightBorder }
+  }, [centerlinePoints, racelinePoints, halfWidth, showBorders])
 
-  if (threeCL.length < 2) return null
+  if (threeRaceline.length < 2) return null
 
   return (
     <group>
-      {/* Centerline */}
-      <Line points={threeCL} color="#555555" lineWidth={2} />
+      <Line points={threeRaceline} color={RACELINE_COLOR} lineWidth={RACELINE_LINE_WIDTH} />
       {/* Left border */}
-      {leftBorder.length >= 2 && <Line points={leftBorder} color="#d0d0d0" lineWidth={1.5} />}
+      {showBorders && leftBorder.length >= 2 && (
+        <Line points={leftBorder} color={BORDER_COLOR} lineWidth={BORDER_LINE_WIDTH} />
+      )}
       {/* Right border */}
-      {rightBorder.length >= 2 && <Line points={rightBorder} color="#d0d0d0" lineWidth={1.5} />}
+      {showBorders && rightBorder.length >= 2 && (
+        <Line points={rightBorder} color={BORDER_COLOR} lineWidth={BORDER_LINE_WIDTH} />
+      )}
     </group>
   )
-}
+})

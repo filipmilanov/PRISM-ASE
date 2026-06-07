@@ -1,5 +1,15 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, memo } from 'react'
 import * as THREE from 'three'
+import {
+  GEOMETRY_ARC_LENGTH_EPSILON,
+  SHADING_ACTIVE_COLOR,
+  SHADING_ACTIVE_OPACITY,
+  SHADING_GROUP_OFFSET_Y,
+  SHADING_HOVER_COLOR,
+  SHADING_HOVER_OPACITY,
+  SHADING_SELECTED_COLOR,
+  SHADING_SELECTED_OPACITY,
+} from '../../constants'
 import { enuPositionToThree } from './coords'
 import {
   computeCumulativeLengths,
@@ -59,7 +69,7 @@ function buildSegmentGeometries(
     .filter((geometry): geometry is THREE.BufferGeometry => geometry !== null)
 }
 
-export function SegmentShading({
+export const SegmentShading = memo(function SegmentShading({
   centerlinePoints,
   halfWidth,
   segments,
@@ -74,7 +84,7 @@ export function SegmentShading({
     const pts = createClosedLoopPoints(centerlinePoints.map((p) => enuPositionToThree(p)))
     const cumulativeLengths = computeCumulativeLengths(pts)
     const totalLength = cumulativeLengths[cumulativeLengths.length - 1]
-    if (pts.length < 2 || totalLength < 1e-6) return null
+    if (pts.length < 2 || totalLength < GEOMETRY_ARC_LENGTH_EPSILON) return null
     return { pts, cumulativeLengths, totalLength }
   }, [centerlinePoints])
 
@@ -120,13 +130,13 @@ export function SegmentShading({
     return null
 
   return (
-    <group position={[0, 0.02, 0]}>
+    <group position={[0, SHADING_GROUP_OFFSET_Y, 0]}>
       {activeGeometries.map((geometry, i) => (
         <mesh key={`active-${i}`} geometry={geometry}>
           <meshBasicMaterial
-            color="#666666"
+            color={SHADING_ACTIVE_COLOR}
             transparent
-            opacity={0.4}
+            opacity={SHADING_ACTIVE_OPACITY}
             side={THREE.DoubleSide}
             depthWrite={false}
           />
@@ -135,9 +145,9 @@ export function SegmentShading({
       {hoveredGeometries.map((geometry, i) => (
         <mesh key={`hover-${i}`} geometry={geometry}>
           <meshBasicMaterial
-            color="#888888"
+            color={SHADING_HOVER_COLOR}
             transparent
-            opacity={0.25}
+            opacity={SHADING_HOVER_OPACITY}
             side={THREE.DoubleSide}
             depthWrite={false}
           />
@@ -146,9 +156,9 @@ export function SegmentShading({
       {selectedGeometries.map((geometry, i) => (
         <mesh key={`sel-${i}`} geometry={geometry}>
           <meshBasicMaterial
-            color="#888888"
+            color={SHADING_SELECTED_COLOR}
             transparent
-            opacity={0.5}
+            opacity={SHADING_SELECTED_OPACITY}
             side={THREE.DoubleSide}
             depthWrite={false}
           />
@@ -156,7 +166,7 @@ export function SegmentShading({
       ))}
     </group>
   )
-}
+})
 
 function buildStripGeometry(
   points: THREE.Vector3[],

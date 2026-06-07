@@ -12,6 +12,7 @@ import type { ProtocolContract } from './protocol'
 import type { ConnectionState } from './types'
 import { openSession } from '../lib/zenoh-client'
 import { PARAMETER_CATALOG } from '../lib/parameterCatalog'
+import { NANOSECONDS_PER_SECOND } from '../constants'
 
 type StreamListeners = {
   onEvent: (event: SceneEvent) => void
@@ -33,6 +34,7 @@ export class LiveStream {
   private reconnectHandle: ReturnType<typeof setTimeout> | null = null
   private session: Awaited<ReturnType<typeof openSession>> | null = null
   private subscribers: Subscriber[] = []
+  private connectionGeneration = 0
 
   constructor(
     private readonly routerUrl: string,
@@ -43,11 +45,13 @@ export class LiveStream {
 
   async start(): Promise<void> {
     this.closed = false
-    await this.connect()
+    const generation = ++this.connectionGeneration
+    await this.connect(generation)
   }
 
   async stop(): Promise<void> {
     this.closed = true
+    this.connectionGeneration += 1
     this.clearReconnect()
     await this.disconnect()
   }
@@ -60,15 +64,20 @@ export class LiveStream {
     this.paused = false
   }
 
-  private async connect(): Promise<void> {
+  private async connect(generation: number): Promise<void> {
     this.emitStatus('connecting', `Connecting to ${this.routerUrl}`)
     try {
       trace(`openSession ${this.routerUrl}`)
-      this.session = await openSession(this.routerUrl)
+      const session = await openSession(this.routerUrl)
+      if (this.closed || generation !== this.connectionGeneration) {
+        await session.close().catch((error) => traceError('stale session.close() failed', error))
+        return
+      }
+      this.session = session
       installSessionTrace(this.session)
       this.liveSeen = false
-      await this.subscribeWildcard()
-      await this.subscribeParameterEvents()
+      if (!(await this.subscribeWildcard(generation))) return
+      if (!(await this.subscribeParameterEvents(generation))) return
       if (!this.liveSeen) {
         this.emitStatus('connected', 'Connected. Waiting for topic data...')
       }
@@ -87,7 +96,7 @@ export class LiveStream {
     this.emitStatus('error', `Connection failed: ${message}. Retrying...`)
     this.clearReconnect()
     this.reconnectHandle = setTimeout(() => {
-      void this.connect()
+      void this.connect(this.connectionGeneration)
     }, this.reconnectDelayMs)
   }
 
@@ -117,7 +126,7 @@ export class LiveStream {
     }
   }
 
-  private async subscribeWildcard(): Promise<void> {
+  private async subscribeWildcard(generation: number): Promise<boolean> {
     if (!this.session) {
       throw new Error('session is not initialized')
     }
@@ -131,12 +140,19 @@ export class LiveStream {
         }
       },
     })
+    if (this.closed || generation !== this.connectionGeneration) {
+      await subscriber
+        .undeclare()
+        .catch((error) => traceError('stale subscriber.undeclare() failed', error))
+      return false
+    }
     this.subscribers.push(subscriber)
+    return true
   }
 
-  private async subscribeParameterEvents(): Promise<void> {
+  private async subscribeParameterEvents(generation: number): Promise<boolean> {
     if (!this.session) {
-      return
+      return false
     }
     const rosDomainId = this.contract.rosDomainId
     const paramWildcard = `${rosDomainId}/parameter_events/**`
@@ -163,7 +179,9 @@ export class LiveStream {
           const changed = event.changed_parameters
           if (!changed || changed.length === 0) return
 
-          const ts = event.stamp ? event.stamp.sec + event.stamp.nanosec / 1e9 : Date.now() / 1000
+          const ts = event.stamp
+            ? event.stamp.sec + event.stamp.nanosec / NANOSECONDS_PER_SECOND
+            : Date.now() / 1000
 
           const params: ParamState[] = []
           for (const p of changed) {
@@ -187,7 +205,14 @@ export class LiveStream {
         }
       },
     })
+    if (this.closed || generation !== this.connectionGeneration) {
+      await subscriber
+        .undeclare()
+        .catch((error) => traceError('stale subscriber.undeclare() failed', error))
+      return false
+    }
     this.subscribers.push(subscriber)
+    return true
   }
 
   private handleSample(sample: Sample): void {
@@ -248,9 +273,10 @@ export class LiveStream {
         case '/clock': {
           const stamp = message.clock as { sec: number; nanosec: number } | undefined
           if (stamp && typeof stamp.sec === 'number' && typeof stamp.nanosec === 'number') {
-            const simTimeSec = stamp.sec + stamp.nanosec / 1e9
+            const simTimeSec = stamp.sec + stamp.nanosec / NANOSECONDS_PER_SECOND
             const stampNs =
-              BigInt(Math.trunc(stamp.sec)) * 1_000_000_000n + BigInt(Math.trunc(stamp.nanosec))
+              BigInt(Math.trunc(stamp.sec)) * BigInt(NANOSECONDS_PER_SECOND) +
+              BigInt(Math.trunc(stamp.nanosec))
             this.listeners.onEvent({ type: 'simClock', simTimeSec, stampNs })
           }
           break

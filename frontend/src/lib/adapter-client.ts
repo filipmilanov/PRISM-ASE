@@ -6,8 +6,8 @@ import {
   ZenohQueryTransport,
   type ZenohQueryTransportOptions,
 } from './zenoh-client'
+import { PARAM_TYPE } from '../constants'
 
-const PARAMETER_DOUBLE = 3
 const VELOCITY_PARAMETER = 'velocity_desired'
 
 export type ServiceKeyExpressions = {
@@ -116,7 +116,7 @@ export class AdapterClient {
           {
             name: VELOCITY_PARAMETER,
             value: {
-              type: PARAMETER_DOUBLE,
+              type: PARAM_TYPE.DOUBLE,
               bool_value: false,
               integer_value: 0,
               double_value: value,
@@ -152,7 +152,7 @@ export class AdapterClient {
       throw new Error(error)
     }
     const parameter = response.parameters[0]
-    if (!parameter || parameter.value.type !== PARAMETER_DOUBLE) {
+    if (!parameter || parameter.value.type !== PARAM_TYPE.DOUBLE) {
       return null
     }
     return parameter.value.double_value ?? null

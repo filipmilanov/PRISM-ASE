@@ -12,7 +12,8 @@ services:
       context: .
       dockerfile: docker/zenoh-remote-api.Dockerfile
     image: dv-stack/zenoh-remote-api:local
-    network_mode: host
+    ports: 
+     - "10000:10000"
     volumes:
       - ./config/zenoh-remote-api.json5:/etc/zenoh/zenoh-remote-api.json5:ro
     healthcheck:

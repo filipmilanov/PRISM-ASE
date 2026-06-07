@@ -1,5 +1,6 @@
 services:
   fsds-simulator:
+    platform: linux/amd64
     runtime: ""
     deploy:
       resources:

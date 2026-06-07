@@ -22,7 +22,7 @@ import EditIcon from '@mui/icons-material/Edit'
 import RefreshIcon from '@mui/icons-material/Refresh'
 
 import { useZenohConnection } from '../hooks/useZenohConnection'
-import { zenohUrlFromLocation } from '../lib/zenohUrl'
+import { zenohUrlFromLocation } from '../zenoh/config'
 import {
   apply,
   initialHistory,

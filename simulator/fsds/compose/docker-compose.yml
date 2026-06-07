@@ -42,8 +42,7 @@ services:
     image: fsds/simulator-runtime:local
     network_mode: host
     shm_size: "2gb"
-    runtime: nvidia
-    gpus: all
+    
     environment:
       FSDS_MODE: ${FSDS_MODE:-headless}
       FSDS_SETTINGS_PATH: ${FSDS_SETTINGS_PATH:-/config/fsds/settings.default.json}

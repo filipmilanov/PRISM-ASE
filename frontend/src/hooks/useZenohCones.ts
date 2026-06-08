@@ -1,137 +1,89 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Session, Sample } from '@eclipse-zenoh/zenoh-ts'
 import type { ConeColor, ConeData, TrackPoint } from '../components/cone-map/types'
-import { getReader } from '../lib/cdr'
+import { getReader } from '../zenoh/cdr'
+import { useZenohSession } from '../context/useZenohSession'
 
-type ConeArrayMsg = {
-  header?: { frame_id?: string }
-  cones?: Array<{
-    pose?: { position?: { x?: number; y?: number; z?: number } }
+const TRACK_TOPIC = '/fsds/prism/testing_only/track'
+
+type TrackMessage = {
+  track?: Array<{
+    pose?: {
+      position?: { x?: number; y?: number; z?: number }
+      orientation?: { x?: number; y?: number; z?: number; w?: number }
+    }
     color?: number
-    source?: number
-    confidence?: number
   }>
+  centerline?: Array<{ x?: number; y?: number; z?: number }>
 }
 
-type PathMsg = {
-  header?: { frame_id?: string }
-  poses?: Array<{
-    pose?: { position?: { x?: number; y?: number; z?: number } }
-  }>
-}
+const trackReader = getReader('fs_msgs/Track')
 
 export function useZenohCones(session: Session | null) {
+  const { contract } = useZenohSession()
   const [cones, setCones] = useState<ConeData[]>([])
   const [track, setTrack] = useState<TrackPoint[]>([])
-  const coneReader = useMemo(() => getReader('prism_msgs/ConeArray'), [])
-  const pathReader = useMemo(() => getReader('nav_msgs/Path'), [])
+  const trackSubRef = useRef<Awaited<ReturnType<Session['declareSubscriber']>> | undefined>(undefined)
 
   useEffect(() => {
-    if (!session) return
+    if (!session || !contract) return
 
-    const conesKeyExpr =
-      '42/cones/prism_msgs::msg::dds_::ConeArray_/RIHS01_25959da822d74a91a7d4c8ad8178b599e2d0da93935893e14b184b1d26478537'
+    const trackMeta = contract.interfaces.topics[TRACK_TOPIC]
 
-    const pathKeyExpr =
-      '42/paths/global_path/nav_msgs::msg::dds_::Path_/RIHS01_1957a5bb3cee5da65c4e52e52b65a93df227efce4c20f8458b36e73066ca334b'
-
-    let conesSub: Awaited<ReturnType<typeof session.declareSubscriber>> | undefined
-    let pathSub: Awaited<ReturnType<typeof session.declareSubscriber>> | undefined
+    if (!trackMeta) {
+      console.warn('[useZenohCones] track topic not in contract:', TRACK_TOPIC)
+      return
+    }
 
     session
-      .declareSubscriber(conesKeyExpr, {
-        handler: (sample: Sample) => {
-          const raw = sample.payload().toBytes()
+        .declareSubscriber(trackMeta.zenohKeyExpr, {
+          handler: (sample: Sample) => {
+            try {
+              const msg = trackReader.readMessage(sample.payload().toBytes()) as TrackMessage
 
-          try {
-            const msg = coneReader.readMessage(raw) as ConeArrayMsg
-            const decoded = decodeConeArrayMessage(msg)
+              // Cones
+              setCones(normalizeTrackCones(msg))
 
-            setCones(
-              decoded.map((c) => ({
-                ...c,
-                x: c.x,
-                y: c.y,
-                z: c.z ?? 0,
-              })),
-            )
-          } catch (err) {
-            console.error('[useZenohCones] Failed to decode ConeArray', err)
-          }
-        },
-      })
-      .then((s) => {
-        conesSub = s
-      })
-
-    session
-      .declareSubscriber(pathKeyExpr, {
-        handler: (sample: Sample) => {
-          const raw = sample.payload().toBytes()
-
-          try {
-            const msg = pathReader.readMessage(raw) as PathMsg
-            setTrack(decodePathMessage(msg))
-          } catch (err) {
-            console.error('[useZenohCones] Failed to decode Path', err)
-          }
-        },
-      })
-      .then((s) => {
-        pathSub = s
-      })
+              // Centerline from the same message
+              const centerline = msg.centerline ?? []
+              const points: TrackPoint[] = centerline.flatMap((p) => {
+                if (typeof p?.x !== 'number' || typeof p?.y !== 'number') return []
+                return [{ x: p.x, y: p.y, z: p.z ?? 0 }]
+              })
+              if (points.length > 0) setTrack(points)
+            } catch (err) {
+              console.error('[useZenohCones] Failed to decode Track', err)
+            }
+          },
+        })
+        .then((s) => {
+          trackSubRef.current = s
+        })
+        .catch((err) => console.error('[useZenohCones] Failed to subscribe to track', err))
 
     return () => {
-      conesSub?.undeclare()
-      pathSub?.undeclare()
+      trackSubRef.current?.undeclare()
+      trackSubRef.current = undefined
     }
-  }, [session, coneReader, pathReader])
+  }, [session, contract])
 
   return { cones, track }
 }
 
-function decodeConeArrayMessage(msg: ConeArrayMsg): ConeData[] {
-  const cones = Array.isArray(msg.cones) ? msg.cones : []
+function normalizeTrackCones(msg: TrackMessage): ConeData[] {
+  const track = Array.isArray(msg.track) ? msg.track : []
 
-  return cones.flatMap((cone, i) => {
-    const position = cone.pose?.position
-    const x = position?.x
-    const y = position?.y
-    const z = position?.z
+  return track.flatMap((cone, i) => {
+    const pos = cone.pose?.position
+    if (typeof pos?.x !== 'number' || typeof pos?.y !== 'number') return []
 
-    if (typeof x !== 'number' || typeof y !== 'number') {
-      return []
-    }
-
-    const color = (typeof cone.color === 'number' ? cone.color : 0) as ConeColor
-    const source = cone.source === 1 ? 'manual' : 'live'
-
-    return [
-      {
-        id: `sensor:${i}`,
-        x,
-        y,
-        z: typeof z === 'number' ? z : 0,
-        color,
-        source,
-      },
-    ]
-  })
-}
-
-function decodePathMessage(msg: PathMsg): TrackPoint[] {
-  const poses = Array.isArray(msg.poses) ? msg.poses : []
-
-  return poses.flatMap((pose) => {
-    const position = pose.pose?.position
-    const x = position?.x
-    const y = position?.y
-    const z = position?.z
-
-    if (typeof x !== 'number' || typeof y !== 'number') {
-      return []
-    }
-
-    return [{ x, y, z: typeof z === 'number' ? z : 0 }]
+    return [{
+      id: `sensor:${i}`,
+      x: pos.x,
+      y: pos.y,
+      z: pos.z ?? 0,
+      color: (typeof cone.color === 'number' ? cone.color : 0) as ConeColor,
+      source: 'live',
+    }]
   })
 }

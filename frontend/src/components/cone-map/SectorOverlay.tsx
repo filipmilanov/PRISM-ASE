@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { detectSectors } from './detectSectors'
 import type { TrackPoint, DetectSectorsOptions, Sector } from './detectSectors'
+import { arcLengthM } from './trackUtils'
 
 const SECTOR_COLORS: Record<string, string> = {
   straight: '#22c55e',
@@ -21,17 +22,6 @@ const RIBBON_Y     = 0.01
 
 function toV3(p: TrackPoint): THREE.Vector3 {
   return new THREE.Vector3(p.x, RIBBON_Y, p.y)
-}
-
-export function arcLengthM(track: TrackPoint[], from: number, to: number): number {
-  let len = 0
-  const end = Math.min(to, track.length - 1)
-  for (let i = from; i < end; i++) {
-    const dx = track[i + 1].x - track[i].x
-    const dy = track[i + 1].y - track[i].y
-    len += Math.sqrt(dx * dx + dy * dy)
-  }
-  return len
 }
 
 function buildRibbonGeometry(points: THREE.Vector3[]): THREE.BufferGeometry {

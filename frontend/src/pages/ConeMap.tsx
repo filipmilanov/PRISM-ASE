@@ -223,8 +223,19 @@ export default function ConeMap() {
     setTrackOverride(null)
     liveConesInitializedRef.current = false
   }
+
   const handleExport = () => {
-    const payload = { cones: present.cones, track: renderedTrack }
+    const payload = {
+      cones: present.cones,
+      track: renderedTrack,
+      sectors: showSectors ? detectedSectors.map(s => ({
+        id: s.id,
+        type: s.type,
+        startIndex: s.startIndex,
+        endIndex: s.endIndex,
+        avgCurvature: s.avgCurvature,
+      })) : undefined,
+    }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')

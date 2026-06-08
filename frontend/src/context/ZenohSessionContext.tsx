@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useZenohConnection } from '../hooks/useZenohConnection'
 import { loadBrowserContract } from '../zenoh/browserContract'
 import type { ProtocolContract } from '../zenoh/protocol'
@@ -8,11 +8,12 @@ import { SimStatusContext, ZenohSessionContext, type ZenohSessionState } from '.
 
 export function ZenohSessionProvider({
   children,
-  routerUrl,
+  routerUrl: initialRouterUrl,
 }: {
   children: ReactNode
   routerUrl: string
 }) {
+  const [routerUrl, setRouterUrl] = useState(initialRouterUrl)
   const connection = useZenohConnection(routerUrl)
   const [contract, setContract] = useState<ProtocolContract | null>(null)
   const [simStatus, setSimStatus] = useState<SimStatus | null>(null)
@@ -56,15 +57,29 @@ export function ZenohSessionProvider({
     }
   }, [connection.session, contract])
 
+  const handleSetRouterUrl = useCallback((url: string) => {
+    if (url && url.length > 0) {
+      setRouterUrl(url)
+    }
+  }, [])
+
   const value: ZenohSessionState = useMemo(
     () => ({
       status: connection.status,
       error: connection.error,
       routerUrl: connection.routerUrl,
+      setRouterUrl: handleSetRouterUrl,
       session: connection.session,
       contract,
     }),
-    [connection.status, connection.error, connection.routerUrl, connection.session, contract],
+    [
+      connection.status,
+      connection.error,
+      connection.routerUrl,
+      handleSetRouterUrl,
+      connection.session,
+      contract,
+    ],
   )
 
   return (

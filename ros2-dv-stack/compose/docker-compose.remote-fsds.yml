@@ -1,0 +1,12 @@
+# Apply with: docker compose -f docker-compose.yml -f compose/docker-compose.remote-fsds.yml
+# Requires PRISM_REMOTE_FSDS_HOST and PRISM_REMOTE_ZENOH_API_CONFIG
+# to be set in the environment.
+services:
+  zenoh-remote-api:
+    volumes:
+      - ${PRISM_REMOTE_ZENOH_API_CONFIG}:/etc/zenoh/zenoh-remote-api.json5:ro
+  dv-path-follower:
+    environment:
+      ZENOH_ROUTER_HOST: ${PRISM_REMOTE_FSDS_HOST}
+      FSDS_BRIDGE_RPC_HOST: ${PRISM_REMOTE_FSDS_HOST}
+      ZENOH_SESSION_CONFIG_URI: /config/zenoh/session.remote.json5

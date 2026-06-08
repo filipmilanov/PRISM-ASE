@@ -90,8 +90,9 @@
   "connection": {
     "heading": "Connection & Simulation Control",
     "subtitle": "Zenoh router connection and simulation control.",
-    "connectionStatus": "Connection Status",
+    "connection": "Connection",
     "routerUrl": "Router URL",
+    "clickToEdit": "Click to edit",
     "noteLabel": "Note:",
     "noteText": "Simulation starts paused. Use the controls above to resume, pause, or reset. Authentication is handled by SROS2 at the transport layer (keystore + enclaves + access lists)."
   },

@@ -77,12 +77,29 @@ export function ConeMapScene(props: {
       const dx = point.x - x
       const dy = point.y - z
       const dist = dx * dx + dy * dy
-      if (dist < bestDist) {
-        bestDist = dist
-        bestIndex = index
-      }
+      if (dist < bestDist) { bestDist = dist; bestIndex = index }
     })
     return bestIndex
+  }
+
+  const pickClosestTrackIndexWrapped = (x: number, z: number, preferHigh: boolean) => {
+    const normal = pickClosestTrackIndex(x, z)
+    let bestIdx = normal
+    let bestDist = (track[normal].x - x) ** 2 + (track[normal].y - z) ** 2
+
+    if (preferHigh) {
+      track.slice(Math.floor(track.length * 0.9)).forEach((pt, i) => {
+        const idx = Math.floor(track.length * 0.9) + i
+        const d = (pt.x - x) ** 2 + (pt.y - z) ** 2
+        if (d < bestDist) { bestDist = d; bestIdx = idx }
+      })
+    } else {
+      track.slice(0, Math.floor(track.length * 0.1)).forEach((pt, i) => {
+        const d = (pt.x - x) ** 2 + (pt.y - z) ** 2
+        if (d < bestDist) { bestDist = d; bestIdx = i }
+      })
+    }
+    return bestIdx
   }
 
   const getSectorIndices = (start: number, end: number, length: number) => {
@@ -154,16 +171,23 @@ export function ConeMapScene(props: {
     if (handle && editingSectorId != null) {
       const boundaries = sectorBoundaries?.[editingSectorId]
       if (boundaries) {
-        const closest = pickClosestTrackIndex(x, z)
+        const allSectors = detectedSectors ?? []
+        const isFirstSector = allSectors[0]?.id === editingSectorId
+        const isLastSector = allSectors[allSectors.length - 1]?.id === editingSectorId
+
         if (handle === 'start') {
-          onSectorBoundaryChange?.(editingSectorId, closest, boundaries.endIndex)
+          const idx = isFirstSector
+            ? pickClosestTrackIndexWrapped(x, z, true)
+            : pickClosestTrackIndex(x, z)
+          onSectorBoundaryChange?.(editingSectorId, idx, boundaries.endIndex)
         } else {
-          onSectorBoundaryChange?.(editingSectorId, boundaries.startIndex, closest)
+          const idx = isLastSector
+            ? pickClosestTrackIndexWrapped(x, z, false)
+            : pickClosestTrackIndex(x, z)
+          onSectorBoundaryChange?.(editingSectorId, boundaries.startIndex, idx)
         }
       }
-      return
     }
-    // existing bend logic handled in ground plane onPointerMove
   }
 
   return (

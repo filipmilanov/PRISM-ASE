@@ -56,8 +56,16 @@ function buildRibbonGeometry(points: THREE.Vector3[]): THREE.BufferGeometry {
 }
 
 function midPoint(sector: Sector, track: TrackPoint[]): THREE.Vector3 {
-  const mid = Math.min(Math.floor((sector.startIndex + sector.endIndex) / 2), track.length - 1)
-  return toV3(track[mid])
+  let mid: number
+  if (sector.startIndex <= sector.endIndex) {
+    mid = Math.floor((sector.startIndex + sector.endIndex) / 2)
+  } else {
+    // Wrap-around
+    const len = (track.length - sector.startIndex) + sector.endIndex
+    const halfLen = Math.floor(len / 2)
+    mid = (sector.startIndex + halfLen) % track.length
+  }
+  return toV3(track[Math.min(mid, track.length - 1)])
 }
 
 // ─── Label ────────────────────────────────────────────────────────────────────
@@ -121,12 +129,18 @@ interface RibbonProps {
 
 function SectorRibbon({ sector, track, isSelected, isHovered, onClick, onHover }: RibbonProps) {
   const geo = useMemo(() => {
-    const start = Math.max(0, sector.startIndex)
-    const end = Math.min(sector.endIndex + 1, track.length)
-    const rawPts = track.slice(start, end).map(toV3)
-    // Close the loop for the last sector
-    if (sector.endIndex >= track.length - 1 && track.length > 0) {
-      rawPts.push(toV3(track[0]))
+    let rawPts: THREE.Vector3[]
+    if (sector.startIndex <= sector.endIndex) {
+      // Normal case
+      const start = Math.max(0, sector.startIndex)
+      const end = Math.min(sector.endIndex + 1, track.length)
+      rawPts = track.slice(start, end).map(toV3)
+    } else {
+      // Wrap-around: startIndex > endIndex
+      rawPts = [
+        ...track.slice(sector.startIndex).map(toV3),
+        ...track.slice(0, sector.endIndex + 1).map(toV3),
+      ]
     }
     if (rawPts.length < 2) return new THREE.BufferGeometry()
     const curve = new THREE.CatmullRomCurve3(rawPts, false, 'catmullrom', 0.5)
@@ -318,7 +332,7 @@ export function SectorInfoPanel({
           fontSize: 13,
         }}
       >
-        {isEditing ? '✓ Done' : '✎ Edit boundaries'}
+        {isEditing ? 'Done' : 'Edit Sector'}
       </button>
     </div>
   )

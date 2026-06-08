@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import type { ChangeEvent, MouseEvent } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
@@ -21,8 +21,6 @@ import Alert from '@mui/material/Alert'
 import EditIcon from '@mui/icons-material/Edit'
 import RefreshIcon from '@mui/icons-material/Refresh'
 
-import { useZenohConnection } from '../hooks/useZenohConnection'
-import { zenohUrlFromLocation } from '../lib/zenohUrl'
 import {
   apply,
   initialHistory,
@@ -34,6 +32,7 @@ import type { EditorCommand, HistoryState } from '../components/cone-map/editorR
 import type { ConeColor, ConeData, TrackPoint } from '../components/cone-map/types'
 import { ConeMapScene } from '../components/cone-map/ConeMapScene'
 import { useZenohCones } from '../hooks/useZenohCones.ts'
+import {useZenohSession} from "../context/useZenohSession.ts";
 
 type HistoryAction =
   | EditorCommand
@@ -42,11 +41,10 @@ type HistoryAction =
   | { type: 'reset'; cones: ConeData[] }
 
 export default function ConeMap() {
-  const routerUrl = useMemo(() => zenohUrlFromLocation(window.location), [])
-  const connection = useZenohConnection(routerUrl)
+  const { status, session } = useZenohSession()
   const [importedMode, setImportedMode] = useState(false)
   const { cones: liveCones, track } = useZenohCones(
-    importedMode ? null : (connection.session ?? null),
+    importedMode ? null : (session ?? null),
   )
 
   const initialConesRef = useRef<ConeData[] | null>(null)
@@ -89,7 +87,7 @@ export default function ConeMap() {
   const hasConeData = present.cones.length > 0
   const hasStreamedCones = !importedMode && liveCones.length > 0
   const hasStreamedTrack = !importedMode && track.length > 0
-  const statusLabel = importedMode ? 'IMPORTED DATA' : connection.status.toUpperCase()
+  const statusLabel = importedMode ? 'IMPORTED DATA' : status.toUpperCase()
   const isImportedEmpty = importedMode && present.cones.length === 0 && renderedTrack.length === 0
   const hasInputData =
     present.cones.length > 0 || renderedTrack.length > 0 || hasStreamedCones || hasStreamedTrack
@@ -277,7 +275,7 @@ export default function ConeMap() {
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)', p: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
         <Box>
           <Typography variant="h4" sx={{ color: 'text.primary', fontWeight: 600 }}>
@@ -438,7 +436,7 @@ export default function ConeMap() {
                 <Button
                   variant="outlined"
                   onClick={() => dispatch({ type: 'undo' })}
-                  disabled={history.past.length === 0}
+                  disabled={history.past.length === 0 || !showCones}
                   fullWidth
                 >
                   Undo
@@ -446,7 +444,7 @@ export default function ConeMap() {
                 <Button
                   variant="outlined"
                   onClick={() => dispatch({ type: 'redo' })}
-                  disabled={history.future.length === 0}
+                  disabled={history.future.length === 0 || !showCones}
                   fullWidth
                 >
                   Redo
@@ -460,7 +458,7 @@ export default function ConeMap() {
                   color="error"
                   variant="outlined"
                   onClick={handleDeleteRequest}
-                  disabled={!present.selectedId}
+                  disabled={!present.selectedId || !showCones}
                   fullWidth
                 >
                   Delete
@@ -508,7 +506,7 @@ export default function ConeMap() {
                 <Button
                   variant={moveSelectedEnabled ? 'contained' : 'outlined'}
                   onClick={() => setMoveSelectedEnabled()}
-                  disabled={!present.selectedId}
+                  disabled={!present.selectedId || !showCones}
                 >
                   Move
                 </Button>

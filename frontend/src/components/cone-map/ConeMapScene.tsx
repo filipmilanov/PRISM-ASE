@@ -19,8 +19,18 @@ export function ConeMapScene(props: {
   showSectors?: boolean
   curvatureThreshold?: number
   showGrid?: boolean
+  selectedSectorId?: number | null
+  onSelectSector?: (id: number | null) => void
+  editingSectorId?: number | null
+  sectorBoundaries?: Record<number, { startIndex: number; endIndex: number }>
+  onSectorBoundaryChange?: (sectorId: number, startIndex: number, endIndex: number) => void
+  detectedSectors?: import("./detectSectors").Sector[]
 }) {
-  const { cones, track, showCones, showTrack, selectedId, onSelect, onMove, onUpdateTrack, showSectors, showGrid = true } = props
+  const {
+    cones, track, showCones, showTrack, selectedId, onSelect, onMove, onUpdateTrack,
+    showSectors, showGrid = true, selectedSectorId, onSelectSector,
+    editingSectorId, sectorBoundaries, onSectorBoundaryChange, detectedSectors,
+  } = props
 
   const [trackSelected, setTrackSelected] = useState(false)
   const [sectorStartIndex, setSectorStartIndex] = useState<number | null>(null)
@@ -30,10 +40,12 @@ export function ConeMapScene(props: {
   const sectorIndicesRef = useRef<number[] | null>(null)
   const sectorOriginalRef = useRef<TrackPoint[] | null>(null)
   const ignoreGroundClickRef = useRef(false)
+  // Use a ref for dragging handle so it's always current in event callbacks
+  const draggingHandleRef = useRef<'start' | 'end' | null>(null)
+  const [draggingHandle, setDraggingHandle] = useState<'start' | 'end' | null>(null)
 
   const canEditTrack = showTrack && track.length >= 2
   const isTrackEditing = trackSelected && canEditTrack
-
   const isSectorReady = sectorStartIndex !== null && sectorEndIndex !== null
   const isSectorEditing = canEditTrack && (isSectorReady || sectorStartIndex !== null)
 
@@ -45,12 +57,12 @@ export function ConeMapScene(props: {
     return curve.getPoints(resolution)
   }, [track, canEditTrack])
 
-  const pickClosestTrackIndex = (x: number, y: number) => {
+  const pickClosestTrackIndex = (x: number, z: number) => {
     let bestIndex = 0
     let bestDist = Number.POSITIVE_INFINITY
     track.forEach((point, index) => {
       const dx = point.x - x
-      const dy = point.y - y
+      const dy = point.y - z
       const dist = dx * dx + dy * dy
       if (dist < bestDist) {
         bestDist = dist
@@ -92,7 +104,6 @@ export function ConeMapScene(props: {
       next[index].x = original[index].x + dx * weight
       next[index].y = original[index].y + dy * weight
     })
-
     const smoothed = next.map((point) => ({ ...point }))
     for (let localIndex = 1; localIndex < count - 1; localIndex += 1) {
       const prevIndex = indices[localIndex - 1]
@@ -103,7 +114,6 @@ export function ConeMapScene(props: {
       smoothed[currIndex].x = (next[currIndex].x + avgX) / 2
       smoothed[currIndex].y = (next[currIndex].y + avgY) / 2
     }
-
     onUpdateTrack(smoothed)
   }
 
@@ -118,10 +128,29 @@ export function ConeMapScene(props: {
   }
 
   const endDrag = () => {
+    draggingHandleRef.current = null
+    setDraggingHandle(null)
     draggingRef.current = false
     dragAnchorRef.current = null
     sectorIndicesRef.current = null
     sectorOriginalRef.current = null
+  }
+
+  const handleGroundPointerMove = (x: number, z: number) => {
+    const handle = draggingHandleRef.current
+    if (handle && editingSectorId != null) {
+      const boundaries = sectorBoundaries?.[editingSectorId]
+      if (boundaries) {
+        const closest = pickClosestTrackIndex(x, z)
+        if (handle === 'start') {
+          onSectorBoundaryChange?.(editingSectorId, closest, boundaries.endIndex)
+        } else {
+          onSectorBoundaryChange?.(editingSectorId, boundaries.startIndex, closest)
+        }
+      }
+      return
+    }
+    // existing bend logic handled in ground plane onPointerMove
   }
 
   return (
@@ -140,20 +169,19 @@ export function ConeMapScene(props: {
       <ambientLight intensity={0.7} />
       <directionalLight intensity={0.8} position={[5, 10, 5]} />
 
-        {showGrid && (
-          <Grid
-                  args={[300, 300]}
-                  sectionSize={5}
-                  sectionThickness={1}
-                  cellSize={0.5}
-                  cellThickness={1.5}
-                  fadeDistance={200}
-                  fadeStrength={1}
-                  cellColor={'#1d3a2a'}
-                  sectionColor={'#2f7a4f'}
-                />
-        )}
-
+      {showGrid && (
+        <Grid
+          args={[300, 300]}
+          sectionSize={5}
+          sectionThickness={1}
+          cellSize={0.5}
+          cellThickness={1.5}
+          fadeDistance={200}
+          fadeStrength={1}
+          cellColor={'#1d3a2a'}
+          sectionColor={'#2f7a4f'}
+        />
+      )}
 
       {trackCurvePoints && (
         <Line
@@ -162,17 +190,12 @@ export function ConeMapScene(props: {
           lineWidth={isTrackEditing ? 6 : 4}
           transparent={true}
           opacity={isTrackEditing ? 1 : 0.95}
-          onPointerEnter={() => {
-            document.body.style.cursor = 'pointer'
-          }}
-          onPointerLeave={() => {
-            document.body.style.cursor = 'default'
-          }}
+          onPointerEnter={() => { document.body.style.cursor = 'pointer' }}
+          onPointerLeave={() => { document.body.style.cursor = 'default' }}
           onPointerDown={(ev) => {
             ev.stopPropagation()
             if (!canEditTrack) return
             ignoreGroundClickRef.current = true
-
             onSelect(null)
             const idx = pickClosestTrackIndex(ev.point.x, ev.point.z)
             if (sectorStartIndex === null) {
@@ -209,7 +232,7 @@ export function ConeMapScene(props: {
         </mesh>
       )}
 
-      {/* Invisible ground plane for adding/moving cones */}
+      {/* Invisible ground plane — handles all pointer move events */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(ev) => {
@@ -232,6 +255,10 @@ export function ConeMapScene(props: {
           }
         }}
         onPointerMove={(ev) => {
+          // Handle boundary dragging — always checked first
+          handleGroundPointerMove(ev.point.x, ev.point.z)
+
+          // Existing sector bend logic
           if (!isSectorReady || !draggingRef.current) return
           ev.stopPropagation()
           const p = ev.point
@@ -255,12 +282,8 @@ export function ConeMapScene(props: {
           <group
             key={cone.id}
             position={[cone.x, 0, cone.y]}
-            onPointerEnter={() => {
-              document.body.style.cursor = 'pointer'
-            }}
-            onPointerLeave={() => {
-              document.body.style.cursor = 'default'
-            }}
+            onPointerEnter={() => { document.body.style.cursor = 'pointer' }}
+            onPointerLeave={() => { document.body.style.cursor = 'default' }}
             onClick={(ev) => {
               ev.stopPropagation()
               clearSectorSelection()
@@ -273,8 +296,8 @@ export function ConeMapScene(props: {
 
       <OrbitControls
         makeDefault
-        enableRotate={!isSectorEditing}
-        enablePan={!isSectorEditing}
+        enableRotate={!isSectorEditing && !draggingHandle}
+        enablePan={!isSectorEditing && !draggingHandle}
         enableZoom={true}
         enableDamping
         dampingFactor={0.1}
@@ -283,7 +306,59 @@ export function ConeMapScene(props: {
         panSpeed={0.8}
         touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.ROTATE }}
       />
-      <SectorOverlay track={track} visible={showSectors} />
+
+      <SectorOverlay sectors={detectedSectors}
+        track={track}
+        visible={showSectors}
+        selectedSectorId={selectedSectorId}
+        onSelectSector={(id) => {
+          ignoreGroundClickRef.current = true
+          onSelectSector?.(id)
+        }}
+      />
+
+      {editingSectorId != null && (() => {
+        const boundaries = sectorBoundaries?.[editingSectorId]
+        if (!boundaries || track.length === 0) return null
+        const startPt = track[boundaries.startIndex]
+        const endPt   = track[boundaries.endIndex]
+        return (
+          <group>
+            {/* Start handle — cyan */}
+            <mesh
+              position={[startPt.x, 0.3, startPt.y]}
+              onPointerDown={(e) => {
+                e.stopPropagation()
+                ignoreGroundClickRef.current = true
+                draggingHandleRef.current = 'start'
+                setDraggingHandle('start')
+              }}
+              onPointerUp={endDrag}
+              onPointerEnter={() => { document.body.style.cursor = 'grab' }}
+              onPointerLeave={() => { document.body.style.cursor = 'default' }}
+            >
+              <sphereGeometry args={[0.4, 24, 24]} />
+              <meshStandardMaterial color="#00ffcc" emissive="#00ffcc" emissiveIntensity={0.5} />
+            </mesh>
+            {/* End handle — magenta */}
+            <mesh
+              position={[endPt.x, 0.3, endPt.y]}
+              onPointerDown={(e) => {
+                e.stopPropagation()
+                ignoreGroundClickRef.current = true
+                draggingHandleRef.current = 'end'
+                setDraggingHandle('end')
+              }}
+              onPointerUp={endDrag}
+              onPointerEnter={() => { document.body.style.cursor = 'grab' }}
+              onPointerLeave={() => { document.body.style.cursor = 'default' }}
+            >
+              <sphereGeometry args={[0.4, 24, 24]} />
+              <meshStandardMaterial color="#ff00cc" emissive="#ff00cc" emissiveIntensity={0.5} />
+            </mesh>
+          </group>
+        )
+      })()}
     </Canvas>
   )
 }

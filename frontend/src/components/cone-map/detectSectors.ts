@@ -145,5 +145,12 @@ export function detectSectors(track: TrackPoint[], options: DetectSectorsOptions
     sectors = next
   }
 
-  return sectors.map((s, i) => ({ ...s, id: i + 1 }))
+  const stitched = sectors.map((s, i) => ({ ...s, id: i + 1 }))
+  // Ensure no gaps between sectors
+  stitched[0].startIndex = 0
+  stitched[stitched.length - 1].endIndex = track.length - 1
+  for (let i = 1; i < stitched.length; i++) {
+    stitched[i].startIndex = stitched[i - 1].endIndex
+  }
+  return stitched
 }

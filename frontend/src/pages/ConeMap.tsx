@@ -37,6 +37,12 @@ import { useZenohCones } from '../hooks/useZenohCones.ts'
 import { SectorInfoPanel } from '../components/cone-map/SectorOverlay'
 import { detectSectors } from '../components/cone-map/detectSectors'
 import type { Sector } from '../components/cone-map/detectSectors'
+import { PARAMETER_CATALOG } from '../lib/parameterService'
+import {
+  SectorParameterPanel,
+  type SectorParamOverrides,
+} from '../components/cone-map/SectorParameterPanel'
+import { useParameterState } from '../context/ParameterStateContext'
 
 type HistoryAction =
   | EditorCommand
@@ -106,6 +112,16 @@ export default function ConeMap() {
   >({})
   const [frozenSectors, setFrozenSectors] = useState<Sector[] | null>(null)
   const [showGrid, setShowGrid] = useState(true)
+
+  const { paramStates } = useParameterState()
+  const globalParamValues = useMemo(() => {
+    const m = new Map<string, number | boolean>()
+    for (const spec of PARAMETER_CATALOG) {
+      const state = paramStates.get(spec.name)
+      m.set(spec.name, state?.value ?? spec.default)
+    }
+    return m
+  }, [paramStates])
 
   // Compute sectors with overrides applied
   const detectedSectors = useMemo(() => {
@@ -239,6 +255,7 @@ export default function ConeMap() {
             startIndex: s.startIndex,
             endIndex: s.endIndex,
             avgCurvature: s.avgCurvature,
+            parameters: sectorParamOverrides[s.id] ?? {},
           }))
         : undefined,
     }
@@ -321,6 +338,37 @@ export default function ConeMap() {
         setImportSuccess(`Imported ${trackPoints.length} track points.`)
       }
       setTrackOverride(trackPoints)
+
+      // Parse sectors if present
+      const parsedAny = parsed as { cones?: unknown; track?: unknown; sectors?: unknown }
+      if (Array.isArray(parsedAny.sectors) && parsedAny.sectors.length > 0) {
+        const importedSectors = parsedAny.sectors as Array<{
+          id: number
+          type: string
+          startIndex: number
+          endIndex: number
+          avgCurvature: number
+          parameters?: Record<string, number | boolean>
+        }>
+        const boundaryOverrides: Record<number, { startIndex: number; endIndex: number }> = {}
+        const paramOverrides: SectorParamOverrides = {}
+        for (const s of importedSectors) {
+          boundaryOverrides[s.id] = { startIndex: s.startIndex, endIndex: s.endIndex }
+          if (s.parameters && Object.keys(s.parameters).length > 0) {
+            paramOverrides[s.id] = s.parameters
+          }
+        }
+        const base = detectSectors(trackPoints)
+        setFrozenSectors(base.map((s, i) => ({ ...s, id: importedSectors[i]?.id ?? s.id })))
+        setSectorBoundaryOverrides(boundaryOverrides)
+        setSectorParamOverrides(paramOverrides)
+        setShowSectors(true)
+      } else {
+        setSectorBoundaryOverrides({})
+        setSectorParamOverrides({})
+        setFrozenSectors(null)
+      }
+
       setResetToken((value) => value + 1)
       setImportedMode(true)
     } catch (error) {
@@ -353,6 +401,8 @@ export default function ConeMap() {
     setEditingSectorId(null)
     setFrozenSectors(null)
   }
+
+  const [sectorParamOverrides, setSectorParamOverrides] = useState<SectorParamOverrides>({})
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)' }}>
@@ -422,16 +472,34 @@ export default function ConeMap() {
               </Box>
             )}
 
-            {showSectors && selectedSectorId && (
-              <SectorInfoPanel
-                sectors={detectedSectors}
-                track={renderedTrack}
-                selectedSectorId={selectedSectorId}
-                onClose={handleClosePanel}
-                onEdit={handleEditSector}
-                isEditing={editingSectorId === selectedSectorId}
-              />
-            )}
+            {showSectors &&
+              selectedSectorId &&
+              (() => {
+                const sector = detectedSectors.find((s) => s.id === selectedSectorId)
+                if (!sector) return null
+                return (
+                  <SectorParameterPanel
+                    sector={sector}
+                    track={renderedTrack}
+                    globalValues={globalParamValues}
+                    overrides={sectorParamOverrides[selectedSectorId] ?? {}}
+                    onOverrideChange={(paramName, value) => {
+                      setSectorParamOverrides((prev) => {
+                        const sectorOverrides = { ...(prev[selectedSectorId] ?? {}) }
+                        if (value === null) {
+                          delete sectorOverrides[paramName]
+                        } else {
+                          sectorOverrides[paramName] = value
+                        }
+                        return { ...prev, [selectedSectorId]: sectorOverrides }
+                      })
+                    }}
+                    onClose={handleClosePanel}
+                    onEdit={handleEditSector}
+                    isEditing={editingSectorId === selectedSectorId}
+                  />
+                )
+              })()}
 
             {isImportedEmpty && (
               <Box

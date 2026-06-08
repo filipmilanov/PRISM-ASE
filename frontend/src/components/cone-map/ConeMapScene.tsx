@@ -24,12 +24,25 @@ export function ConeMapScene(props: {
   editingSectorId?: number | null
   sectorBoundaries?: Record<number, { startIndex: number; endIndex: number }>
   onSectorBoundaryChange?: (sectorId: number, startIndex: number, endIndex: number) => void
-  detectedSectors?: import("./detectSectors").Sector[]
+  detectedSectors?: import('./detectSectors').Sector[]
 }) {
   const {
-    cones, track, showCones, showTrack, selectedId, onSelect, onMove, onUpdateTrack,
-    showSectors, showGrid = true, selectedSectorId, onSelectSector,
-    editingSectorId, sectorBoundaries, onSectorBoundaryChange, detectedSectors,
+    cones,
+    track,
+    showCones,
+    showTrack,
+    selectedId,
+    onSelect,
+    onMove,
+    onUpdateTrack,
+    showSectors,
+    showGrid = true,
+    selectedSectorId,
+    onSelectSector,
+    editingSectorId,
+    sectorBoundaries,
+    onSectorBoundaryChange,
+    detectedSectors,
   } = props
 
   const [trackSelected, setTrackSelected] = useState(false)
@@ -190,8 +203,12 @@ export function ConeMapScene(props: {
           lineWidth={isTrackEditing ? 6 : 4}
           transparent={true}
           opacity={isTrackEditing ? 1 : 0.95}
-          onPointerEnter={() => { document.body.style.cursor = 'pointer' }}
-          onPointerLeave={() => { document.body.style.cursor = 'default' }}
+          onPointerEnter={() => {
+            document.body.style.cursor = 'pointer'
+          }}
+          onPointerLeave={() => {
+            document.body.style.cursor = 'default'
+          }}
           onPointerDown={(ev) => {
             ev.stopPropagation()
             if (!canEditTrack) return
@@ -282,8 +299,12 @@ export function ConeMapScene(props: {
           <group
             key={cone.id}
             position={[cone.x, 0, cone.y]}
-            onPointerEnter={() => { document.body.style.cursor = 'pointer' }}
-            onPointerLeave={() => { document.body.style.cursor = 'default' }}
+            onPointerEnter={() => {
+              document.body.style.cursor = 'pointer'
+            }}
+            onPointerLeave={() => {
+              document.body.style.cursor = 'default'
+            }}
             onClick={(ev) => {
               ev.stopPropagation()
               clearSectorSelection()
@@ -307,7 +328,8 @@ export function ConeMapScene(props: {
         touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.ROTATE }}
       />
 
-      <SectorOverlay sectors={detectedSectors}
+      <SectorOverlay
+        sectors={detectedSectors}
         track={track}
         visible={showSectors}
         selectedSectorId={selectedSectorId}
@@ -317,48 +339,57 @@ export function ConeMapScene(props: {
         }}
       />
 
-      {editingSectorId != null && (() => {
-        const boundaries = sectorBoundaries?.[editingSectorId]
-        if (!boundaries || track.length === 0) return null
-        const startPt = track[boundaries.startIndex]
-        const endPt   = track[boundaries.endIndex]
-        return (
-          <group>
-            {/* Start handle — cyan */}
-            <mesh
-              position={[startPt.x, 0.3, startPt.y]}
-              onPointerDown={(e) => {
-                e.stopPropagation()
-                ignoreGroundClickRef.current = true
-                draggingHandleRef.current = 'start'
-                setDraggingHandle('start')
-              }}
-              onPointerUp={endDrag}
-              onPointerEnter={() => { document.body.style.cursor = 'grab' }}
-              onPointerLeave={() => { document.body.style.cursor = 'default' }}
-            >
-              <sphereGeometry args={[0.4, 24, 24]} />
-              <meshStandardMaterial color="#00ffcc" emissive="#00ffcc" emissiveIntensity={0.5} />
-            </mesh>
-            {/* End handle — magenta */}
-            <mesh
-              position={[endPt.x, 0.3, endPt.y]}
-              onPointerDown={(e) => {
-                e.stopPropagation()
-                ignoreGroundClickRef.current = true
-                draggingHandleRef.current = 'end'
-                setDraggingHandle('end')
-              }}
-              onPointerUp={endDrag}
-              onPointerEnter={() => { document.body.style.cursor = 'grab' }}
-              onPointerLeave={() => { document.body.style.cursor = 'default' }}
-            >
-              <sphereGeometry args={[0.4, 24, 24]} />
-              <meshStandardMaterial color="#ff00cc" emissive="#ff00cc" emissiveIntensity={0.5} />
-            </mesh>
-          </group>
-        )
-      })()}
+      {editingSectorId != null &&
+        (() => {
+          const boundaries = sectorBoundaries?.[editingSectorId]
+          if (!boundaries || track.length === 0) return null
+          const startPt = track[boundaries.startIndex]
+          const endPt = track[boundaries.endIndex]
+          return (
+            <group>
+              {/* Start handle — cyan */}
+              <mesh
+                position={[startPt.x, 0.3, startPt.y]}
+                onPointerDown={(e) => {
+                  e.stopPropagation()
+                  ignoreGroundClickRef.current = true
+                  draggingHandleRef.current = 'start'
+                  setDraggingHandle('start')
+                }}
+                onPointerUp={endDrag}
+                onPointerEnter={() => {
+                  document.body.style.cursor = 'grab'
+                }}
+                onPointerLeave={() => {
+                  document.body.style.cursor = 'default'
+                }}
+              >
+                <sphereGeometry args={[0.4, 24, 24]} />
+                <meshStandardMaterial color="#00ffcc" emissive="#00ffcc" emissiveIntensity={0.5} />
+              </mesh>
+              {/* End handle — magenta */}
+              <mesh
+                position={[endPt.x, 0.3, endPt.y]}
+                onPointerDown={(e) => {
+                  e.stopPropagation()
+                  ignoreGroundClickRef.current = true
+                  draggingHandleRef.current = 'end'
+                  setDraggingHandle('end')
+                }}
+                onPointerUp={endDrag}
+                onPointerEnter={() => {
+                  document.body.style.cursor = 'grab'
+                }}
+                onPointerLeave={() => {
+                  document.body.style.cursor = 'default'
+                }}
+              >
+                <sphereGeometry args={[0.4, 24, 24]} />
+                <meshStandardMaterial color="#ff00cc" emissive="#ff00cc" emissiveIntensity={0.5} />
+              </mesh>
+            </group>
+          )
+        })()}
     </Canvas>
   )
 }

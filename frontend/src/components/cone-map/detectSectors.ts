@@ -40,9 +40,13 @@ function computeCurvatures(points: TrackPoint[]): number[] {
   const n = points.length
   const curvatures = new Array<number>(n).fill(0)
   for (let i = 1; i < n - 1; i++) {
-    const a = points[i - 1], b = points[i], c = points[i + 1]
-    const bax = b.x - a.x, bay = b.y - a.y
-    const cbx = c.x - b.x, cby = c.y - b.y
+    const a = points[i - 1],
+      b = points[i],
+      c = points[i + 1]
+    const bax = b.x - a.x,
+      bay = b.y - a.y
+    const cbx = c.x - b.x,
+      cby = c.y - b.y
     const cross = bax * cby - bay * cbx
     const dab = Math.sqrt(bax * bax + bay * bay)
     const dbc = Math.sqrt(cbx * cbx + cby * cby)
@@ -127,14 +131,16 @@ export function detectSectors(track: TrackPoint[], options: DetectSectorsOptions
           const prev = next[next.length - 1]
           prev.endIndex = s.endIndex
           const span = prev.endIndex - prev.startIndex + 1
-          const avg = smoothed.slice(prev.startIndex, prev.endIndex + 1).reduce((a, b) => a + b, 0) / span
+          const avg =
+            smoothed.slice(prev.startIndex, prev.endIndex + 1).reduce((a, b) => a + b, 0) / span
           prev.avgCurvature = avg
           prev.type = classify(avg, straightThreshold, hairpinThreshold)
         } else if (i + 1 < sectors.length) {
           const nxt = sectors[i + 1]
           nxt.startIndex = s.startIndex
           const span = nxt.endIndex - nxt.startIndex + 1
-          const avg = smoothed.slice(nxt.startIndex, nxt.endIndex + 1).reduce((a, b) => a + b, 0) / span
+          const avg =
+            smoothed.slice(nxt.startIndex, nxt.endIndex + 1).reduce((a, b) => a + b, 0) / span
           nxt.avgCurvature = avg
           nxt.type = classify(avg, straightThreshold, hairpinThreshold)
         }

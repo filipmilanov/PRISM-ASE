@@ -23,7 +23,9 @@ export function useZenohCones(session: Session | null) {
   const { contract } = useZenohSession()
   const [cones, setCones] = useState<ConeData[]>([])
   const [track, setTrack] = useState<TrackPoint[]>([])
-  const trackSubRef = useRef<Awaited<ReturnType<Session['declareSubscriber']>> | undefined>(undefined)
+  const trackSubRef = useRef<Awaited<ReturnType<Session['declareSubscriber']>> | undefined>(
+    undefined,
+  )
 
   useEffect(() => {
     if (!session || !contract) return
@@ -36,30 +38,30 @@ export function useZenohCones(session: Session | null) {
     }
 
     session
-        .declareSubscriber(trackMeta.zenohKeyExpr, {
-          handler: (sample: Sample) => {
-            try {
-              const msg = trackReader.readMessage(sample.payload().toBytes()) as TrackMessage
+      .declareSubscriber(trackMeta.zenohKeyExpr, {
+        handler: (sample: Sample) => {
+          try {
+            const msg = trackReader.readMessage(sample.payload().toBytes()) as TrackMessage
 
-              // Cones
-              setCones(normalizeTrackCones(msg))
+            // Cones
+            setCones(normalizeTrackCones(msg))
 
-              // Centerline from the same message
-              const centerline = msg.centerline ?? []
-              const points: TrackPoint[] = centerline.flatMap((p) => {
-                if (typeof p?.x !== 'number' || typeof p?.y !== 'number') return []
-                return [{ x: p.x, y: p.y, z: p.z ?? 0 }]
-              })
-              if (points.length > 0) setTrack(points)
-            } catch (err) {
-              console.error('[useZenohCones] Failed to decode Track', err)
-            }
-          },
-        })
-        .then((s) => {
-          trackSubRef.current = s
-        })
-        .catch((err) => console.error('[useZenohCones] Failed to subscribe to track', err))
+            // Centerline from the same message
+            const centerline = msg.centerline ?? []
+            const points: TrackPoint[] = centerline.flatMap((p) => {
+              if (typeof p?.x !== 'number' || typeof p?.y !== 'number') return []
+              return [{ x: p.x, y: p.y, z: p.z ?? 0 }]
+            })
+            if (points.length > 0) setTrack(points)
+          } catch (err) {
+            console.error('[useZenohCones] Failed to decode Track', err)
+          }
+        },
+      })
+      .then((s) => {
+        trackSubRef.current = s
+      })
+      .catch((err) => console.error('[useZenohCones] Failed to subscribe to track', err))
 
     return () => {
       trackSubRef.current?.undeclare()
@@ -77,13 +79,15 @@ function normalizeTrackCones(msg: TrackMessage): ConeData[] {
     const pos = cone.pose?.position
     if (typeof pos?.x !== 'number' || typeof pos?.y !== 'number') return []
 
-    return [{
-      id: `sensor:${i}`,
-      x: pos.x,
-      y: pos.y,
-      z: pos.z ?? 0,
-      color: (typeof cone.color === 'number' ? cone.color : 0) as ConeColor,
-      source: 'live',
-    }]
+    return [
+      {
+        id: `sensor:${i}`,
+        x: pos.x,
+        y: pos.y,
+        z: pos.z ?? 0,
+        color: (typeof cone.color === 'number' ? cone.color : 0) as ConeColor,
+        source: 'live',
+      },
+    ]
   })
 }

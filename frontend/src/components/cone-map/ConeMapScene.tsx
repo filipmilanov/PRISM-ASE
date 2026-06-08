@@ -123,7 +123,7 @@ export function ConeMapScene(props: {
   return (
     <Canvas
       style={{ width: '100%', height: '100%', touchAction: 'none' }}
-      camera={{ position: [0, 8, 8], fov: 45, near: 0.01, far: 1000 }}
+      camera={{ position: [0, 50, 50], fov: 45, near: 0.01, far: 1000 }}
       onPointerMissed={() => {
         clearSectorSelection()
         onSelect(null)

@@ -32,7 +32,7 @@ import type { EditorCommand, HistoryState } from '../components/cone-map/editorR
 import type { ConeColor, ConeData, TrackPoint } from '../components/cone-map/types'
 import { ConeMapScene } from '../components/cone-map/ConeMapScene'
 import { useZenohCones } from '../hooks/useZenohCones.ts'
-import {useZenohSession} from "../context/useZenohSession.ts";
+import { useZenohSession } from '../context/useZenohSession.ts'
 
 type HistoryAction =
   | EditorCommand
@@ -43,9 +43,7 @@ type HistoryAction =
 export default function ConeMap() {
   const { status, session } = useZenohSession()
   const [importedMode, setImportedMode] = useState(false)
-  const { cones: liveCones, track } = useZenohCones(
-    importedMode ? null : (session ?? null),
-  )
+  const { cones: liveCones, track } = useZenohCones(importedMode ? null : (session ?? null))
 
   const initialConesRef = useRef<ConeData[] | null>(null)
   const initialTrackRef = useRef<TrackPoint[] | null>(null)
@@ -107,12 +105,6 @@ export default function ConeMap() {
   const [exportSuccess, setExportSuccess] = useState<string | null>(null)
   const editOpen = Boolean(editAnchorEl)
   const resetOpen = Boolean(resetAnchorEl)
-
-  useEffect(() => {
-    if (!hasConeData && showCones) {
-      setShowCones(false)
-    }
-  }, [hasConeData, showCones])
 
   useEffect(() => {
     setResetOptions((prev) => ({
@@ -278,7 +270,9 @@ export default function ConeMap() {
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)', p: 2 }}>
+    <Box
+      sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)', p: 2 }}
+    >
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
         <Box>
           <Typography variant="h4" sx={{ color: 'text.primary', fontWeight: 600 }}>
@@ -410,18 +404,16 @@ export default function ConeMap() {
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                 Visibility
               </Typography>
-              {hasConeData && (
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={showCones}
-                      onChange={(_e, value) => setShowCones(value)}
-                      size="small"
-                    />
-                  }
-                  label="Cones"
-                />
-              )}
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={showCones}
+                    onChange={(_e, value) => setShowCones(value)}
+                    size="small"
+                  />
+                }
+                label="Cones"
+              />
               <FormControlLabel
                 control={
                   <Switch
@@ -439,7 +431,12 @@ export default function ConeMap() {
                 <Button
                   variant="outlined"
                   onClick={() => dispatch({ type: 'undo' })}
-                  disabled={history.past.length === 0 || !showCones}
+                  disabled={
+                    history.past.length === 0 ||
+                    !showCones ||
+                    (history.past.length > 0 &&
+                      history.past[history.past.length - 1].cones.length === 0)
+                  }
                   fullWidth
                 >
                   Undo

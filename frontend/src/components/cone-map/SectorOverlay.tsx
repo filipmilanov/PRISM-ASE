@@ -61,7 +61,7 @@ function midPoint(sector: Sector, track: TrackPoint[]): THREE.Vector3 {
     mid = Math.floor((sector.startIndex + sector.endIndex) / 2)
   } else {
     // Wrap-around
-    const len = (track.length - sector.startIndex) + sector.endIndex
+    const len = track.length - sector.startIndex + sector.endIndex
     const halfLen = Math.floor(len / 2)
     mid = (sector.startIndex + halfLen) % track.length
   }

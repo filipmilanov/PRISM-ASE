@@ -109,10 +109,14 @@ export default function ConeMap() {
 
   // Compute sectors with overrides applied
   const detectedSectors = useMemo(() => {
-    const base = renderedTrack.length < 3 ? [] :
-      (frozenSectors && editingSectorId != null ? frozenSectors : detectSectors(renderedTrack))
-    return base.map(s =>
-      sectorBoundaryOverrides[s.id] ? { ...s, ...sectorBoundaryOverrides[s.id] } : s
+    const base =
+      renderedTrack.length < 3
+        ? []
+        : frozenSectors && editingSectorId != null
+          ? frozenSectors
+          : detectSectors(renderedTrack)
+    return base.map((s) =>
+      sectorBoundaryOverrides[s.id] ? { ...s, ...sectorBoundaryOverrides[s.id] } : s,
     )
   }, [renderedTrack, sectorBoundaryOverrides, frozenSectors, editingSectorId])
 
@@ -228,13 +232,15 @@ export default function ConeMap() {
     const payload = {
       cones: present.cones,
       track: renderedTrack,
-      sectors: showSectors ? detectedSectors.map(s => ({
-        id: s.id,
-        type: s.type,
-        startIndex: s.startIndex,
-        endIndex: s.endIndex,
-        avgCurvature: s.avgCurvature,
-      })) : undefined,
+      sectors: showSectors
+        ? detectedSectors.map((s) => ({
+            id: s.id,
+            type: s.type,
+            startIndex: s.startIndex,
+            endIndex: s.endIndex,
+            avgCurvature: s.avgCurvature,
+          }))
+        : undefined,
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -331,22 +337,22 @@ export default function ConeMap() {
       setFrozenSectors(null)
       return
     }
-    const sector = detectedSectors.find(s => s.id === selectedSectorId)
+    const sector = detectedSectors.find((s) => s.id === selectedSectorId)
     if (sector) {
       setFrozenSectors(detectedSectors)
-      setSectorBoundaryOverrides(prev => ({
+      setSectorBoundaryOverrides((prev) => ({
         ...prev,
-        [sector.id]: { startIndex: sector.startIndex, endIndex: sector.endIndex }
+        [sector.id]: { startIndex: sector.startIndex, endIndex: sector.endIndex },
       }))
       setEditingSectorId(selectedSectorId)
     }
   }
 
- const handleClosePanel = () => {
-   setSelectedSectorId(null)
-   setEditingSectorId(null)
-   setFrozenSectors(null)
- }
+  const handleClosePanel = () => {
+    setSelectedSectorId(null)
+    setEditingSectorId(null)
+    setFrozenSectors(null)
+  }
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)' }}>
@@ -503,19 +509,27 @@ export default function ConeMap() {
                     const next = { ...prev, [sectorId]: { startIndex, endIndex } }
 
                     if (startIndex !== oldBoundary.startIndex) {
-                      const prevSector = allSectors.find(s => s.id === sectorId - 1)
-                        ?? (sectorId === allSectors[0]?.id ? allSectors[allSectors.length - 1] : null)
+                      const prevSector =
+                        allSectors.find((s) => s.id === sectorId - 1) ??
+                        (sectorId === allSectors[0]?.id ? allSectors[allSectors.length - 1] : null)
                       if (prevSector && prevSector.id !== sectorId) {
-                        const pb = prev[prevSector.id] ?? { startIndex: prevSector.startIndex, endIndex: prevSector.endIndex }
+                        const pb = prev[prevSector.id] ?? {
+                          startIndex: prevSector.startIndex,
+                          endIndex: prevSector.endIndex,
+                        }
                         next[prevSector.id] = { ...pb, endIndex: startIndex }
                       }
                     }
 
                     if (endIndex !== oldBoundary.endIndex) {
-                      const nextSector = allSectors.find(s => s.id === sectorId + 1)
-                        ?? (sectorId === allSectors[allSectors.length - 1]?.id ? allSectors[0] : null)
+                      const nextSector =
+                        allSectors.find((s) => s.id === sectorId + 1) ??
+                        (sectorId === allSectors[allSectors.length - 1]?.id ? allSectors[0] : null)
                       if (nextSector && nextSector.id !== sectorId) {
-                        const nb = prev[nextSector.id] ?? { startIndex: nextSector.startIndex, endIndex: nextSector.endIndex }
+                        const nb = prev[nextSector.id] ?? {
+                          startIndex: nextSector.startIndex,
+                          endIndex: nextSector.endIndex,
+                        }
                         next[nextSector.id] = { ...nb, startIndex: endIndex }
                       }
                     }

@@ -77,7 +77,10 @@ export function ConeMapScene(props: {
       const dx = point.x - x
       const dy = point.y - z
       const dist = dx * dx + dy * dy
-      if (dist < bestDist) { bestDist = dist; bestIndex = index }
+      if (dist < bestDist) {
+        bestDist = dist
+        bestIndex = index
+      }
     })
     return bestIndex
   }
@@ -91,12 +94,18 @@ export function ConeMapScene(props: {
       track.slice(Math.floor(track.length * 0.9)).forEach((pt, i) => {
         const idx = Math.floor(track.length * 0.9) + i
         const d = (pt.x - x) ** 2 + (pt.y - z) ** 2
-        if (d < bestDist) { bestDist = d; bestIdx = idx }
+        if (d < bestDist) {
+          bestDist = d
+          bestIdx = idx
+        }
       })
     } else {
       track.slice(0, Math.floor(track.length * 0.1)).forEach((pt, i) => {
         const d = (pt.x - x) ** 2 + (pt.y - z) ** 2
-        if (d < bestDist) { bestDist = d; bestIdx = i }
+        if (d < bestDist) {
+          bestDist = d
+          bestIdx = i
+        }
       })
     }
     return bestIdx

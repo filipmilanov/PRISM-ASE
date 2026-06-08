@@ -176,6 +176,9 @@ export default function ConeMap() {
     setImportedMode(false)
     setTrackOverride(null)
     liveConesInitializedRef.current = false
+    initialConesRef.current = null
+    initialTrackRef.current = null
+    dispatch({ type: 'reset', cones: [] })
   }
 
   const handleExport = () => {

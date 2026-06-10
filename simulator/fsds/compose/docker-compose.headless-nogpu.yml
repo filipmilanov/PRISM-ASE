@@ -14,3 +14,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 36
+  fsds-bridge:
+    environment:
+      FSDS_BRIDGE_RPC_HOST: "192.168.65.3"
+
+  fsds-control:
+    environment:
+      FSDS_BRIDGE_RPC_HOST: "192.168.65.3"

@@ -1,0 +1,62 @@
+# Vehicle parameters for the FSDS Technion car (the default FSOnline DV vehicle).
+#
+# Values marked [FSDS] are taken from the simulator's own source/documentation
+# (simulator/fsds/.../docs/vehicle_model.md, import-car-3d-model.md, and the
+# UE4 CarWheelFront/Rear.cpp tire assets) and should match the simulated car.
+# Values marked [EST] are engineering estimates for planning/UI tuning that are
+# NOT directly exposed by the PhysXVehicle model and cannot be read off the
+# simulator; treat them as tunables, not measured constants.
+vehicle:
+  wheel_base_m: 1.55          # [EST] not exposed by PhysXVehicle
+  track_width_m: 1.20         # [EST]
+  vehicle_width_m: 1.00       # [FSDS] collision bounding-box width (100 cm)
+  vehicle_length_m: 1.80      # [FSDS] collision bounding-box length (180 cm)
+  mass_kg: 255.0              # [FSDS] VehicleMovement Mass = 255 kg
+  max_steer_rad: 0.698        # [FSDS] front CarWheel SteerAngle = 40 deg
+  v_max_mps: 25.0             # [FSDS] documented top speed ~27 m/s (small margin)
+  ax_max_mps2: 4.0            # [EST] drive-limited longitudinal accel
+  brake_max_mps2: 8.0         # [EST] braking decel (~ grip limit)
+  ay_max_mps2: 7.85           # [EST] lateral grip cap; kept == tire_friction_mu * g
+  tire_friction_mu: 0.80      # [EST] reconciled with ay_max (0.80 * 9.81 ~ 7.85)
+  drag_coefficient: 0.30      # [FSDS] documented drag coefficient = 0.3
+  frontal_area_m2: 0.85       # [EST] reference frontal area for the drag model
+  drive_force_max_n: 1400.0   # [EST]
+  brake_force_max_n: 2600.0   # [EST]
+
+optimizer:
+  sample_ds_m: 0.75
+  safety_margin_m: 0.45
+  min_width_m: 1.5
+  min_speed_mps: 1.0
+  mincurv_inside_gain: 1.15
+  mintime_inside_gain: 1.55
+  width_smoothing_window: 5
+  # Lateral-grip utilization for the planned velocity profile.  Derates corner
+  # speed at high v so Pure Pursuit can track fast curves without drifting wide
+  # into the outer cones.  Gated on speed -> only fast corners are affected
+  # (high-speed straights demand ~0 lateral grip, so they are untouched).
+  lateral_grip_factor: 0.80            # usable fraction of ay_max above v1 (1.0 = disabled)
+  lateral_derate_speed_mps: 8.0        # v0: derate starts ramping in
+  lateral_derate_full_speed_mps: 16.0  # v1: derate fully applied
+  tum:
+    stepsize_reg: 3.0
+    stepsize_interp_after_opt: 2.0
+    k_reg: 3
+    s_reg: 10
+    dyn_model_exp: 1.0
+    vel_profile_conv_filt_window: 3
+
+segments:
+  min_segment_length_m: 8.0
+  max_speed_error_mps: 2.0
+  tuning:
+    max_curvature_error_radpm: 0.03
+    # curvature_fraction * curvlim reproduces the legacy kappa_norm default (~0.12);
+    # with curvlim = tan(0.698)/1.55 this needs ~0.267 (cf. brake/exit fractions below).
+    curvature_fraction: 0.267
+    brake_accel_fraction: 0.10
+    exit_accel_fraction: 0.15
+    steer_straight: 0.85
+    steer_corner: 0.95
+    steer_brake: 0.92
+    steer_exit: 0.90

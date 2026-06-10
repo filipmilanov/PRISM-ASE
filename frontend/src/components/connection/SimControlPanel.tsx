@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import {
@@ -32,7 +32,11 @@ interface SimControlPanelProps {
   keyExprs: SimControlKeyExpressions
 }
 
-export function SimControlPanel({ connected, session, keyExprs }: SimControlPanelProps) {
+export const SimControlPanel = memo(function SimControlPanel({
+  connected,
+  session,
+  keyExprs,
+}: SimControlPanelProps) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -85,9 +89,22 @@ export function SimControlPanel({ connected, session, keyExprs }: SimControlPane
     const doRandomTrack = enableRandomTrack
     setShowResetConfirm(false)
     setEnableRandomTrack(false)
-    call(async () => {
-      const r = await resetSimulation(session!, keyExprs.resetSimulation)
-      if (r.success && doRandomTrack) {
+    setBusy(true)
+    setResult(null)
+
+    void (async () => {
+      try {
+        const r = await resetSimulation(session!, keyExprs.resetSimulation)
+        if (!r.success) {
+          setResult({ type: 'error', text: r.message })
+          return
+        }
+
+        if (!doRandomTrack) {
+          setResult({ type: 'success', text: r.message })
+          return
+        }
+
         const rt = await loadRandomTrack(
           session!,
           keyExprs.loadRandomTrack,
@@ -95,10 +112,16 @@ export function SimControlPanel({ connected, session, keyExprs }: SimControlPane
           Number(randWidth),
           Number(randSeed),
         )
-        return rt
+        setResult({ type: rt.success ? 'success' : 'error', text: rt.message })
+      } catch (err) {
+        setResult({
+          type: 'error',
+          text: err instanceof Error ? err.message : t('simControl.serviceCallFailed'),
+        })
+      } finally {
+        setBusy(false)
       }
-      return r
-    })
+    })()
   }
 
   return (
@@ -237,4 +260,4 @@ export function SimControlPanel({ connected, session, keyExprs }: SimControlPane
       </CardContent>
     </Card>
   )
-}
+})

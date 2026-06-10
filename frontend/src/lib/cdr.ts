@@ -80,6 +80,74 @@ uint64 step`,
 
   'std_msgs/String': `string data`,
 
+  'std_msgs/Header': `builtin_interfaces/Time stamp
+string frame_id
+${'='.repeat(80)}
+MSG: builtin_interfaces/Time
+int32 sec
+uint32 nanosec`,
+
+  'geometry_msgs/Point': `float64 x
+float64 y
+float64 z`,
+
+  'fs_msgs/GetRaceline_Request': ``,
+
+  'fs_msgs/GetRaceline_Response': `bool successful
+string reason
+std_msgs/Header header
+geometry_msgs/Point[] raceline
+string metadata_json
+${'='.repeat(80)}
+MSG: builtin_interfaces/Time
+int32 sec
+uint32 nanosec
+${'='.repeat(80)}
+MSG: std_msgs/Header
+builtin_interfaces/Time stamp
+string frame_id
+${'='.repeat(80)}
+MSG: geometry_msgs/Point
+float64 x
+float64 y
+float64 z`,
+
+  'fs_msgs/SetRaceline_Request': `std_msgs/Header header
+geometry_msgs/Point[] raceline
+string metadata_json
+${'='.repeat(80)}
+MSG: builtin_interfaces/Time
+int32 sec
+uint32 nanosec
+${'='.repeat(80)}
+MSG: std_msgs/Header
+builtin_interfaces/Time stamp
+string frame_id
+${'='.repeat(80)}
+MSG: geometry_msgs/Point
+float64 x
+float64 y
+float64 z`,
+
+  'fs_msgs/SetRaceline_Response': `bool successful
+string reason`,
+
+  'fs_msgs/OptimizeRaceline_Request': `string track_json
+string objective`,
+
+  'fs_msgs/OptimizeRaceline_Response': `bool successful
+string reason
+string raceline_json
+string segment_overrides_json`,
+
+  'fs_msgs/GetRacelineOptimizerStatus_Request': ``,
+
+  'fs_msgs/GetRacelineOptimizerStatus_Response': `bool available
+string reason
+string[] supported_objectives
+string default_objective
+string vehicle_config_hash`,
+
   'sim_control/PauseSimulation_Request': `bool pause`,
 
   'sim_control/PauseSimulation_Response': `bool success

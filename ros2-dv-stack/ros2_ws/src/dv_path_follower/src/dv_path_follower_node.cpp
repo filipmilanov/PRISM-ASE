@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <vector>
@@ -11,6 +12,52 @@ using namespace std::chrono_literals;
 
 namespace dv_path_follower
 {
+namespace
+{
+
+std::string validation_result_to_reason(
+  TrackValidationResult result, const std::string & name)
+{
+  switch (result) {
+    case TrackValidationResult::OK:
+      return "";
+    case TrackValidationResult::EMPTY_CENTERLINE:
+      return name + " is empty";
+    case TrackValidationResult::TOO_FEW_POINTS:
+      return name + " must contain at least 4 points";
+    case TrackValidationResult::NOT_CLOSED:
+      return name + " must be closed (last point equals first point)";
+    case TrackValidationResult::NON_FINITE_COORDINATES:
+      return name + " contains non-finite coordinates";
+    case TrackValidationResult::WRONG_FRAME_ID:
+      return name + " header.frame_id must be fsds/map";
+  }
+  return name + " validation failed";
+}
+
+bool is_valid_json(const std::string & value, std::string & reason)
+{
+  try {
+    const auto parsed = nlohmann::json::parse(value);
+    (void)parsed;
+    return true;
+  } catch (const nlohmann::json::parse_error & ex) {
+    reason = std::string("metadata_json is malformed: ") + ex.what();
+    return false;
+  }
+}
+
+bool point_equal(
+  const geometry_msgs::msg::Point & lhs,
+  const geometry_msgs::msg::Point & rhs)
+{
+  constexpr double kTolerance = 1e-9;
+  return std::abs(lhs.x - rhs.x) <= kTolerance &&
+         std::abs(lhs.y - rhs.y) <= kTolerance &&
+         std::abs(lhs.z - rhs.z) <= kTolerance;
+}
+
+}  // namespace
 
 DvPathFollowerNode::DvPathFollowerNode(const rclcpp::NodeOptions & options)
 : Node("dv_path_follower", options)
@@ -134,22 +181,37 @@ DvPathFollowerNode::DvPathFollowerNode(const rclcpp::NodeOptions & options)
     [this](nav_msgs::msg::Odometry::SharedPtr msg) { odom_callback(std::move(msg)); });
 
   auto track_qos = rclcpp::QoS(1).reliable().transient_local();
-  track_sub_ = this->create_subscription<fs_msgs::msg::Track>(
+  track_subs_.push_back(this->create_subscription<fs_msgs::msg::Track>(
     "/fsds/testing_only/track", track_qos,
-    [this](fs_msgs::msg::Track::SharedPtr msg) { track_callback(std::move(msg)); });
-  track_sub_ = this->create_subscription<fs_msgs::msg::Track>(
+    [this](fs_msgs::msg::Track::SharedPtr msg) { track_callback(std::move(msg)); }));
+  track_subs_.push_back(this->create_subscription<fs_msgs::msg::Track>(
     "/fsds/prism/testing_only/track", track_qos,
-    [this](fs_msgs::msg::Track::SharedPtr msg) { track_callback(std::move(msg)); });
+    [this](fs_msgs::msg::Track::SharedPtr msg) { track_callback(std::move(msg)); }));
+
+  set_raceline_srv_ = this->create_service<fs_msgs::srv::SetRaceline>(
+    "~/set_raceline",
+    [this](
+      const std::shared_ptr<fs_msgs::srv::SetRaceline::Request> request,
+      std::shared_ptr<fs_msgs::srv::SetRaceline::Response> response) {
+      set_raceline_callback(request, response);
+    });
+  get_raceline_srv_ = this->create_service<fs_msgs::srv::GetRaceline>(
+    "~/get_raceline",
+    [this](
+      const std::shared_ptr<fs_msgs::srv::GetRaceline::Request> request,
+      std::shared_ptr<fs_msgs::srv::GetRaceline::Response> response) {
+      get_raceline_callback(request, response);
+    });
 
   // --- Limited-laps mode (max_laps > 0) ---
   if (max_laps_ > 0) {
     auto extra_info_qos = rclcpp::QoS(10).reliable().durability_volatile();
-    extra_info_sub_ = this->create_subscription<fs_msgs::msg::ExtraInfo>(
+    extra_info_subs_.push_back(this->create_subscription<fs_msgs::msg::ExtraInfo>(
       "/fsds/testing_only/extra_info", extra_info_qos,
-      [this](fs_msgs::msg::ExtraInfo::SharedPtr msg) { extra_info_callback(std::move(msg)); });
-    extra_info_sub_ = this->create_subscription<fs_msgs::msg::ExtraInfo>(
+      [this](fs_msgs::msg::ExtraInfo::SharedPtr msg) { extra_info_callback(std::move(msg)); }));
+    extra_info_subs_.push_back(this->create_subscription<fs_msgs::msg::ExtraInfo>(
       "/fsds/prism/testing_only/extra_info", extra_info_qos,
-      [this](fs_msgs::msg::ExtraInfo::SharedPtr msg) { extra_info_callback(std::move(msg)); });
+      [this](fs_msgs::msg::ExtraInfo::SharedPtr msg) { extra_info_callback(std::move(msg)); }));
     RCLCPP_INFO_STREAM(this->get_logger(),
       "Limited-laps mode enabled (max_laps=" << max_laps_ << "): will safe-stop after lap threshold");
   }
@@ -183,46 +245,90 @@ void DvPathFollowerNode::track_callback(fs_msgs::msg::Track::SharedPtr msg)
   auto result = validate_track(*msg);
   if (result != TrackValidationResult::OK) {
     RCLCPP_WARN_STREAM(this->get_logger(),
-      "Track validation failed: " << static_cast<int>(result));
+      "Track validation failed: " << validation_result_to_reason(result, "centerline"));
     return;
   }
 
-  const bool is_new_track = (msg->centerline.size() != last_centerline_size_);
-
-  if (is_new_track) {
-    node_start_time_ = this->now();
-    max_laps_reached_.store(false);
-  }
-
-  Trajectory traj = centerline_to_trajectory(
-    msg->centerline, resampling_ds_, target_speed_mps_);
-  const double trajectory_total_length = msg->centerline.empty() ? 0.0 :
-    [&]() {
-      double total = 0.0;
-      for (size_t i = 1; i < msg->centerline.size(); ++i) {
-        const auto & prev = msg->centerline[i - 1];
-        const auto & curr = msg->centerline[i];
-        total += std::hypot(curr.x - prev.x, curr.y - prev.y);
-      }
-      return total;
-    }();
-
-  pure_pursuit_.setTrajectory(traj);
+  size_t trajectory_size = 0;
+  bool is_new_track = false;
 
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
-    trajectory_ = std::move(traj);
-    has_valid_trajectory_ = true;
-    trajectory_total_length_ = trajectory_total_length;
+    is_new_track = is_new_centerline_locked(msg->centerline);
+    if (is_new_track) {
+      node_start_time_ = this->now();
+      max_laps_reached_.store(false);
+      current_centerline_ = msg->centerline;
+      apply_raceline_locked(msg->header, current_centerline_, "{}");
+      trajectory_size = trajectory_.size();
+    } else {
+      trajectory_size = trajectory_.size();
+    }
   }
 
   if (is_new_track) {
-    last_centerline_size_ = msg->centerline.size();
+    RCLCPP_INFO_STREAM(this->get_logger(),
+      "Received new valid track with " << msg->centerline.size()
+      << " centerline points; raceline reset to centerline with "
+      << trajectory_size << " trajectory points");
+  } else {
+    RCLCPP_DEBUG_STREAM(this->get_logger(),
+      "Received unchanged track; preserving raceline override with "
+      << trajectory_size << " trajectory points");
+  }
+}
+
+void DvPathFollowerNode::set_raceline_callback(
+  const std::shared_ptr<fs_msgs::srv::SetRaceline::Request> request,
+  std::shared_ptr<fs_msgs::srv::SetRaceline::Response> response)
+{
+  const auto result = validate_closed_polyline(request->header.frame_id, request->raceline);
+  if (result != TrackValidationResult::OK) {
+    response->successful = false;
+    response->reason = validation_result_to_reason(result, "raceline");
+    return;
   }
 
+  std::string reason;
+  if (!is_valid_json(request->metadata_json, reason)) {
+    response->successful = false;
+    response->reason = reason;
+    return;
+  }
+
+  size_t trajectory_size = 0;
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    apply_raceline_locked(request->header, request->raceline, request->metadata_json);
+    trajectory_size = trajectory_.size();
+  }
+
+  response->successful = true;
+  response->reason = "";
   RCLCPP_INFO_STREAM(this->get_logger(),
-    "Received valid track with " << msg->centerline.size()
-    << " centerline points, " << trajectory_.size() << " trajectory points");
+    "Updated raceline with " << request->raceline.size()
+    << " points, " << trajectory_size << " trajectory points");
+}
+
+void DvPathFollowerNode::get_raceline_callback(
+  const std::shared_ptr<fs_msgs::srv::GetRaceline::Request> request,
+  std::shared_ptr<fs_msgs::srv::GetRaceline::Response> response)
+{
+  (void)request;
+
+  std::lock_guard<std::mutex> lock(state_mutex_);
+  if (raceline_.empty()) {
+    response->successful = false;
+    response->reason = "raceline is not available; no track or raceline has been loaded";
+    response->metadata_json = "{}";
+    return;
+  }
+
+  response->successful = true;
+  response->reason = "";
+  response->header = raceline_header_;
+  response->raceline = raceline_;
+  response->metadata_json = raceline_metadata_json_;
 }
 
 void DvPathFollowerNode::extra_info_callback(fs_msgs::msg::ExtraInfo::SharedPtr msg)
@@ -585,6 +691,37 @@ DvPathFollowerNode::on_set_parameters(const std::vector<rclcpp::Parameter> & par
   }
 
   return result;
+}
+
+void DvPathFollowerNode::apply_raceline_locked(
+  const std_msgs::msg::Header & header,
+  const std::vector<geometry_msgs::msg::Point> & raceline,
+  const std::string & metadata_json)
+{
+  Trajectory traj = closed_polyline_to_trajectory(
+    raceline, resampling_ds_, target_speed_mps_);
+
+  pure_pursuit_.setTrajectory(traj);
+  trajectory_ = std::move(traj);
+  has_valid_trajectory_ = true;
+  raceline_header_ = header;
+  raceline_ = raceline;
+  raceline_metadata_json_ = metadata_json;
+  trajectory_total_length_ = closed_polyline_length(raceline_);
+}
+
+bool DvPathFollowerNode::is_new_centerline_locked(
+  const std::vector<geometry_msgs::msg::Point> & centerline) const
+{
+  if (centerline.size() != current_centerline_.size()) {
+    return true;
+  }
+  for (size_t i = 0; i < centerline.size(); ++i) {
+    if (!point_equal(centerline[i], current_centerline_[i])) {
+      return true;
+    }
+  }
+  return false;
 }
 
 EffectiveControlParams DvPathFollowerNode::current_global_control_params() const

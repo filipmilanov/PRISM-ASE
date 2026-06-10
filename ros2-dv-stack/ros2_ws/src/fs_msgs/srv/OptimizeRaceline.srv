@@ -1,0 +1,7 @@
+string track_json
+string objective
+---
+bool successful
+string reason
+string raceline_json
+string segment_overrides_json

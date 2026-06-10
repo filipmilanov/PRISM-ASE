@@ -3,6 +3,7 @@ import type { CarDatum } from '../../../zenoh/types'
 import { yawFromQuat } from '../../../zenoh/types'
 import { EntityPath } from './entityPaths'
 import initWasm, { RerunWasmEncoder } from './wasm/prism_rerun_wasm_encoder'
+import { NANOSECONDS_PER_SECOND, NANOSECONDS_PER_MILLISECOND } from '../../../constants'
 
 export type EncodedRerunChunk = {
   kind: 'rrd' | 'table'
@@ -397,7 +398,7 @@ export class WasmBrowserRerunEncoder implements BrowserRerunEncoder {
     const commands: WasmCommand[] = []
     for (const p of params) {
       if (typeof p.value === 'number') {
-        const timelineNs = Math.round(p.updatedAt * 1e9)
+        const timelineNs = Math.round(p.updatedAt * NANOSECONDS_PER_SECOND)
         commands.push({
           type: 'scalar',
           entity_path: `${EntityPath.params}/${p.name}`,
@@ -448,6 +449,15 @@ export async function createBrowserRerunEncoder(
   )
 }
 
+const BIGINT_SAFE = BigInt(Number.MAX_SAFE_INTEGER)
+
 function stampNsAsNumber(stampNs: bigint | null): number {
-  return stampNs === null ? Date.now() * 1_000_000 : Number(stampNs)
+  if (stampNs === null) return Date.now() * NANOSECONDS_PER_MILLISECOND
+  if (stampNs > BIGINT_SAFE || stampNs < -BIGINT_SAFE) {
+    console.warn(
+      `Timestamp precision loss: nanosecond timestamp ${stampNs} exceeds ` +
+        `Number.MAX_SAFE_INTEGER (${Number.MAX_SAFE_INTEGER}). Sub-nanosecond precision will be lost.`,
+    )
+  }
+  return Number(stampNs)
 }

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FSDS Cone Track",
+  "description": "Cone-layout track definition for the FSDS simulator load_track service. Coordinates are ROS REP 103 ENU map-frame meters.",
+  "type": "object",
+  "required": ["name", "x", "y", "color", "centerline", "start_position", "start_orientation", "start_finish_line"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "x": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "number" }
+    },
+    "y": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "number" }
+    },
+    "color": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer", "enum": [1, 2, 3] }
+    },
+    "centerline": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": { "type": "number" }
+      }
+    },
+    "start_position": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "number" }
+    },
+    "start_orientation": {
+      "type": "number"
+    },
+    "start_finish_line": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": { "type": "number" }
+      }
+    }
+  },
+  "additionalProperties": false
+}

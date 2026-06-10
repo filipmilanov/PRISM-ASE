@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://prism-qse-07.local/schemas/segment-overrides.schema.json",
+  "title": "PRISM Segment Overrides",
+  "description": "Track segment override document stored in the ROS 2 string parameter segment_overrides_json. s0 and s1 are normalized lap positions in [0, 1]. Wrap-around segments are represented by s0 > s1.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["s0", "s1", "name", "parameters"],
+    "additionalProperties": false,
+    "properties": {
+      "s0": {
+        "type": "number",
+        "minimum": 0,
+        "exclusiveMaximum": 1,
+        "description": "Normalized inclusive segment start position."
+      },
+      "s1": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "Normalized exclusive segment end position. The value 1 is allowed for the final non-wrapped segment."
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Human-readable segment name. Names must be unique in the document."
+      },
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Safe controller parameters that override global values while the vehicle is inside this segment.",
+        "properties": {
+          "target_speed_mps": { "type": "number", "minimum": 0 },
+          "ld_velocity_ratio": { "type": "number", "minimum": 0 },
+          "ld_lateral_error_ratio": { "type": "number", "minimum": 0 },
+          "ld_curvature_ratio": { "type": "number", "minimum": 0 },
+          "throttle_kp": { "type": "number", "minimum": 0 },
+          "throttle_ki": { "type": "number", "minimum": 0 },
+          "brake_kp": { "type": "number", "minimum": 0 },
+          "brake_ki": { "type": "number", "minimum": 0 },
+          "max_throttle": { "type": "number", "minimum": 0, "maximum": 1 },
+          "max_brake": { "type": "number", "minimum": 0, "maximum": 1 },
+          "max_steer_rad": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      }
+    }
+  }
+}

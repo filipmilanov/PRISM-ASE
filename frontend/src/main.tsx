@@ -5,7 +5,7 @@ import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, memo, lazy, Suspense } from 'react'
 
 import MapIcon from '@mui/icons-material/Map'
 import HubIcon from '@mui/icons-material/Hub'
@@ -26,16 +26,21 @@ import Tooltip from '@mui/material/Tooltip'
 
 import HomePage from './pages/HomePage.tsx'
 import { ParameterTuningPage } from './pages/ParameterTuningPage.tsx'
-import TelemetryView from './components/telemetry-view/TelemetryView.tsx'
-import RosTopicsView from './components/ros-topics/RosTopicsView.tsx'
-import { ThreeDVisualizationPage } from './components/three-d-visualization'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
+
+const TelemetryView = lazy(() => import('./components/telemetry-view/TelemetryView.tsx'))
+const RosTopicsView = lazy(() => import('./components/ros-topics/RosTopicsView.tsx'))
+const ThreeDVisualizationPage = lazy(() =>
+  import('./components/three-d-visualization/index.ts').then((m) => ({
+    default: m.ThreeDVisualizationPage,
+  })),
+)
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
 import { ZenohSessionProvider } from './context/ZenohSessionContext'
 import { ParameterStateProvider } from './context/ParameterStateContext'
 import { SimControlStateProvider } from './context/SimControlStateContext'
-import { SegmentStateProvider } from './context/SegmentStateContext'
 import { RecordingGuardProvider, useRecordingGuard } from './context/RecordingGuardContext'
+import { Loader } from './components/loader/Loader'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { resolveZenohRouterUrl } from './zenoh/config'
@@ -47,7 +52,7 @@ const ZENOH_ROUTER_URL = resolveZenohRouterUrl(
   import.meta.env.VITE_ZENOH_ROUTER_URL,
 )
 
-export function Shell() {
+export const Shell = memo(function Shell() {
   const { t } = useTranslation()
   const location = useLocation()
   const [drawerHovered, setDrawerHovered] = useState(false)
@@ -294,19 +299,27 @@ export function Shell() {
           sx={{ display: location.pathname === '/telemetry' ? 'block' : 'none', height: '100%' }}
         >
           <ErrorBoundary>
-            <TelemetryView isVisible={location.pathname === '/telemetry'} />
+            <Suspense fallback={<Loader />}>
+              <TelemetryView isVisible={location.pathname === '/telemetry'} />
+            </Suspense>
           </ErrorBoundary>
         </Box>
         <Box sx={{ display: location.pathname === '/topics' ? 'block' : 'none', height: '100%' }}>
           <ErrorBoundary>
-            <RosTopicsView />
+            <Suspense fallback={<Loader />}>
+              <RosTopicsView isVisible={location.pathname === '/topics'} />
+            </Suspense>
           </ErrorBoundary>
         </Box>
-        {location.pathname !== '/telemetry' && location.pathname !== '/topics' && <Outlet />}
+        {location.pathname !== '/telemetry' && location.pathname !== '/topics' && (
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
+        )}
       </Box>
     </Box>
   )
-}
+})
 
 const rootElement = document.getElementById('root')
 if (!rootElement) {
@@ -320,7 +333,6 @@ createRoot(rootElement).render(
       <ZenohSessionProvider routerUrl={ZENOH_ROUTER_URL}>
         <ParameterStateProvider>
           <SimControlStateProvider>
-            <SegmentStateProvider>
               <BrowserRouter unstable_useTransitions={false}>
                 <RecordingGuardProvider>
                   <Routes>
@@ -338,7 +350,6 @@ createRoot(rootElement).render(
                   </Routes>
                 </RecordingGuardProvider>
               </BrowserRouter>
-            </SegmentStateProvider>
           </SimControlStateProvider>
         </ParameterStateProvider>
       </ZenohSessionProvider>

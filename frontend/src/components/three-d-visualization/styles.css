@@ -17,6 +17,15 @@
   user-select: none;
 }
 
+/* ── Optimizer trigger wrapper ── */
+
+.optimizer-trigger-wrap {
+  position: absolute;
+  top: 188px;
+  right: var(--prism-overlay-panel-gap);
+  z-index: var(--prism-overlay-panel-z-index);
+}
+
 /* ── Merge-animation "✕" indicator ── */
 
 .merge-overlay-html {

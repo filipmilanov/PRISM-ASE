@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, memo } from 'react'
 import * as THREE from 'three'
 
 /**
@@ -66,7 +66,7 @@ const fragmentShader = /* glsl */ `
   }
 `
 
-export function InfiniteGrid({
+export const InfiniteGrid = memo(function InfiniteGrid({
   size1 = 1,
   size2 = 5,
   color = '#6a6a6a',
@@ -100,4 +100,4 @@ export function InfiniteGrid({
       />
     </mesh>
   )
-}
+})

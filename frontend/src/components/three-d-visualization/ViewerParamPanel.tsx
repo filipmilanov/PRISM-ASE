@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
@@ -6,7 +6,8 @@ import Box from '@mui/material/Box'
 import CircularProgress from '@mui/material/CircularProgress'
 import { useParameterState } from '../../context/ParameterStateContext'
 import { catalogByName, PARAMETER_GROUPS, type ParamSpec } from '../../lib/parameterCatalog'
-import { SAFE_SEGMENT_PARAM_SET } from '../../lib/segmentOverrideService'
+import { SEGMENT_OVERRIDE_SAFE_PARAM_SET } from '../../constants'
+import { overlayPanelSx } from './hudStyles'
 import type { SegmentOverrides } from './SegmentParamPanel'
 
 interface ViewerParamPanelProps {
@@ -14,7 +15,10 @@ interface ViewerParamPanelProps {
   overrides: SegmentOverrides | undefined
 }
 
-export function ViewerParamPanel({ segmentName, overrides }: ViewerParamPanelProps) {
+export const ViewerParamPanel = memo(function ViewerParamPanel({
+  segmentName,
+  overrides,
+}: ViewerParamPanelProps) {
   const { t } = useTranslation()
   const { paramStates, busy } = useParameterState()
   const specByName = useMemo(() => catalogByName(), [])
@@ -23,17 +27,11 @@ export function ViewerParamPanel({ segmentName, overrides }: ViewerParamPanelPro
     <Paper
       elevation={0}
       sx={{
+        ...overlayPanelSx,
         position: 'absolute',
-        left: 12,
-        top: 12,
-        width: 220,
-        maxHeight: 'calc(100% - 24px)',
-        overflowY: 'auto',
-        zIndex: 10,
-        bgcolor: 'rgba(30, 30, 30, 0.85)',
-        backdropFilter: 'blur(6px)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        borderRadius: 1,
+        left: 'var(--prism-overlay-panel-gap)',
+        width: 'var(--prism-segment-list-panel-width)',
+        maxHeight: 'calc(100% - var(--prism-overlay-panel-top) - var(--prism-overlay-panel-gap))',
       }}
     >
       <Box
@@ -78,7 +76,9 @@ export function ViewerParamPanel({ segmentName, overrides }: ViewerParamPanelPro
       ) : (
         <Box sx={{ pb: 1 }}>
           {PARAMETER_GROUPS.map((group) => {
-            const filtered = group.params.filter((name) => SAFE_SEGMENT_PARAM_SET.has(name))
+            const filtered = group.params.filter((name) =>
+              SEGMENT_OVERRIDE_SAFE_PARAM_SET.has(name),
+            )
             if (filtered.length === 0) return null
             return (
               <Box key={group.label} sx={{ mb: 0.5 }}>
@@ -115,7 +115,7 @@ export function ViewerParamPanel({ segmentName, overrides }: ViewerParamPanelPro
       )}
     </Paper>
   )
-}
+})
 
 function ParamRow({
   spec,
@@ -127,7 +127,7 @@ function ParamRow({
   override: { enabled: boolean; value: number | boolean } | undefined
 }) {
   const isOverride = override?.enabled ?? false
-  const displayValue = isOverride ? override!.value : (liveValue ?? spec.default)
+  const displayValue = isOverride ? (override?.value ?? spec.default) : (liveValue ?? spec.default)
   const formatted =
     spec.rosType === 'bool' ? (displayValue ? 'true' : 'false') : String(displayValue)
 

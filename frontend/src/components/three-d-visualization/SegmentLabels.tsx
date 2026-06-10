@@ -1,6 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, memo } from 'react'
 import * as THREE from 'three'
 import { Html } from '@react-three/drei'
+import {
+  GEOMETRY_ARC_LENGTH_EPSILON,
+  SEGMENT_LABEL_LIFT,
+  SEGMENT_LABEL_OFFSET_FACTOR,
+} from '../../constants'
 import { enuPositionToThree } from './coords'
 import {
   computeCumulativeLengths,
@@ -28,7 +33,7 @@ interface LabelData {
  * positioned at each segment's midpoint. Labels are pointer-transparent so they
  * never block segment hover detection or click handling in the underlying canvas.
  */
-export function SegmentLabels({
+export const SegmentLabels = memo(function SegmentLabels({
   centerlinePoints,
   halfWidth,
   segments,
@@ -40,7 +45,7 @@ export function SegmentLabels({
     const threeCL = createClosedLoopPoints(centerlinePoints.map((p) => enuPositionToThree(p)))
     const cumulativeLengths = computeCumulativeLengths(threeCL)
     const totalLength = cumulativeLengths[cumulativeLengths.length - 1]
-    if (totalLength < 1e-6) return []
+    if (totalLength < GEOMETRY_ARC_LENGTH_EPSILON) return []
 
     const result: LabelData[] = []
     for (let i = 0; i < segments.length && i < segmentNames.length; i++) {
@@ -52,12 +57,12 @@ export function SegmentLabels({
       if (!pds) continue
 
       // Offset slightly toward the inside of the track.
-      const halfOffset = halfWidth * 0.35
+      const halfOffset = halfWidth * SEGMENT_LABEL_OFFSET_FACTOR
       const perpX = -pds.direction.z
       const perpZ = pds.direction.x
       const pos = new THREE.Vector3(
         pds.point.x + perpX * halfOffset,
-        pds.point.y + 0.2,
+        pds.point.y + SEGMENT_LABEL_LIFT,
         pds.point.z + perpZ * halfOffset,
       )
 
@@ -90,4 +95,4 @@ export function SegmentLabels({
       ))}
     </group>
   )
-}
+})

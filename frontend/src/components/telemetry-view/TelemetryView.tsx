@@ -138,6 +138,12 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
   }, [rerunEpochMs, rerunEpochStartedAtMs, rotateRerunEpoch])
 
   useEffect(() => {
+    if (!isVisible) {
+      void streamRef.current?.stop()
+      streamRef.current = null
+      return
+    }
+
     let stream: LiveStream | null = null
     let cancelled = false
 
@@ -154,8 +160,13 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
           },
         })
         await stream.start()
-        streamRef.current = stream
+        if (cancelled) {
+          await stream.stop()
+        } else {
+          streamRef.current = stream
+        }
       } catch (error) {
+        if (cancelled) return
         const message = error instanceof Error ? error.message : String(error)
         handleSceneEvent({ type: 'status', state: 'error', message, receivedAtMs: Date.now() })
       }
@@ -169,15 +180,7 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
       recordingSinkRef.current = null
       streamRef.current = null
     }
-  }, [handleSceneEvent, zenohUrl])
-
-  useEffect(() => {
-    if (isVisible) {
-      streamRef.current?.resume()
-    } else {
-      streamRef.current?.pause()
-    }
-  }, [isVisible])
+  }, [handleSceneEvent, isVisible, zenohUrl])
 
   return (
     <Box sx={{ height: 'calc(100vh - var(--prism-app-bar-height))', p: 3 }}>

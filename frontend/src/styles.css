@@ -28,6 +28,18 @@
   --prism-viewer-mobile-min-height: 480px;
   --prism-state-radius: 999px;
   --prism-transition-fast: 120ms ease;
+  --prism-topbar-title-font-size: 18px;
+  --prism-topbar-title-font-weight: 650;
+  --prism-topbar-padding-x: 0 20px;
+  --prism-topbar-actions-gap: 10px;
+  --prism-state-pill-min-width: 88px;
+  --prism-state-pill-padding: 6px 12px;
+  --prism-state-pill-font-size: 12px;
+  --prism-state-pill-font-weight: 700;
+  --prism-topbar-button-padding: 7px 14px;
+  --prism-text-size-small: 12px;
+  --prism-body-min-width: 320px;
+  --prism-scrollbar-size: 6px;
   font-family:
     Inter,
     ui-sans-serif,
@@ -48,7 +60,7 @@
 
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: var(--prism-body-min-width);
   min-height: 100vh;
 }
 
@@ -69,30 +81,30 @@ input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
+  padding: var(--prism-topbar-padding-x);
   border-bottom: 1px solid var(--prism-border-subtle);
   background: var(--prism-bg-panel);
 }
 
 .topbar h1 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 650;
+  font-size: var(--prism-topbar-title-font-size);
+  font-weight: var(--prism-topbar-title-font-weight);
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--prism-topbar-actions-gap);
 }
 
 .state-pill {
-  min-width: 88px;
+  min-width: var(--prism-state-pill-min-width);
   text-align: center;
   border-radius: var(--prism-state-radius);
-  padding: 6px 12px;
-  font-size: 12px;
-  font-weight: 700;
+  padding: var(--prism-state-pill-padding);
+  font-size: var(--prism-state-pill-font-size);
+  font-weight: var(--prism-state-pill-font-weight);
   text-transform: uppercase;
 }
 
@@ -114,10 +126,10 @@ input {
 .topbar-button {
   border: 1px solid #3a4049;
   border-radius: var(--prism-state-radius);
-  padding: 7px 14px;
+  padding: var(--prism-topbar-button-padding);
   color: #e8eaed;
   background: linear-gradient(180deg, #262b32, #1c2026);
-  font-size: 12px;
+  font-size: var(--prism-text-size-small);
   font-weight: 700;
   cursor: pointer;
   transition:
@@ -190,13 +202,13 @@ input {
 .status-message {
   margin: 10px 0 0;
   color: var(--prism-text-muted);
-  font-size: 12px;
+  font-size: var(--prism-text-size-small);
   line-height: 1.45;
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: var(--prism-scrollbar-size);
+  height: var(--prism-scrollbar-size);
 }
 
 ::-webkit-scrollbar-track {
@@ -215,6 +227,13 @@ input {
 
 ::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* ── Topic value display ── */
+
+.value-monospace {
+  font-family: monospace;
+  font-size: 0.75rem;
 }
 
 @media (max-width: 980px) {

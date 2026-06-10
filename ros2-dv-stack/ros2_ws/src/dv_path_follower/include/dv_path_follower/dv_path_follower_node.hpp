@@ -12,9 +12,14 @@
 #include <fs_msgs/msg/controller_probe.hpp>
 #include <fs_msgs/msg/extra_info.hpp>
 #include <fs_msgs/msg/track.hpp>
+#include <fs_msgs/srv/get_raceline.hpp>
+#include <fs_msgs/srv/set_raceline.hpp>
+#include <geometry_msgs/msg/point.hpp>
+#include <std_msgs/msg/header.hpp>
 
 #include <atomic>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -32,6 +37,12 @@ private:
   void track_callback(fs_msgs::msg::Track::SharedPtr msg);
   void extra_info_callback(fs_msgs::msg::ExtraInfo::SharedPtr msg);
   void control_timer_callback();
+  void set_raceline_callback(
+    const std::shared_ptr<fs_msgs::srv::SetRaceline::Request> request,
+    std::shared_ptr<fs_msgs::srv::SetRaceline::Response> response);
+  void get_raceline_callback(
+    const std::shared_ptr<fs_msgs::srv::GetRaceline::Request> request,
+    std::shared_ptr<fs_msgs::srv::GetRaceline::Response> response);
 
   rcl_interfaces::msg::SetParametersResult
   on_set_parameters(const std::vector<rclcpp::Parameter> & params);
@@ -41,14 +52,22 @@ private:
   void publish_safe_stop(uint8_t controller_mode);
   void recreate_control_timer();
   EffectiveControlParams current_global_control_params() const;
+  void apply_raceline_locked(
+    const std_msgs::msg::Header & header,
+    const std::vector<geometry_msgs::msg::Point> & raceline,
+    const std::string & metadata_json);
+  bool is_new_centerline_locked(
+    const std::vector<geometry_msgs::msg::Point> & centerline) const;
 
   OnSetParametersCallbackHandle::SharedPtr param_callback_handle_;
 
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
-  rclcpp::Subscription<fs_msgs::msg::Track>::SharedPtr track_sub_;
-  rclcpp::Subscription<fs_msgs::msg::ExtraInfo>::SharedPtr extra_info_sub_;
+  std::vector<rclcpp::Subscription<fs_msgs::msg::Track>::SharedPtr> track_subs_;
+  std::vector<rclcpp::Subscription<fs_msgs::msg::ExtraInfo>::SharedPtr> extra_info_subs_;
   rclcpp::Publisher<fs_msgs::msg::ControlCommand>::SharedPtr control_pub_;
   rclcpp::Publisher<fs_msgs::msg::ControllerProbe>::SharedPtr controller_probe_pub_;
+  rclcpp::Service<fs_msgs::srv::SetRaceline>::SharedPtr set_raceline_srv_;
+  rclcpp::Service<fs_msgs::srv::GetRaceline>::SharedPtr get_raceline_srv_;
   rclcpp::TimerBase::SharedPtr control_timer_;
 
   mutable std::mutex state_mutex_;
@@ -67,7 +86,10 @@ private:
   VehicleInfo vehicle_info_;
   Trajectory trajectory_;
   bool has_valid_trajectory_{false};
-  size_t last_centerline_size_{0};
+  std_msgs::msg::Header raceline_header_;
+  std::vector<geometry_msgs::msg::Point> current_centerline_;
+  std::vector<geometry_msgs::msg::Point> raceline_;
+  std::string raceline_metadata_json_{"{}"};
   double trajectory_total_length_{0.0};
   std::vector<SegmentOverrideSet> segment_overrides_;
 

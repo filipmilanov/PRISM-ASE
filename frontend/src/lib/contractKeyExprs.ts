@@ -12,8 +12,18 @@ export type AllKeyExpressions = {
   getParameters: string
   /** Parameter service: set a single tunable parameter */
   setParameters: string
+  /** Path follower service: fetch the active raceline */
+  getRaceline?: string
+  /** Path follower service: replace the active raceline */
+  setRaceline?: string
   /** Topic: ROS 2 parameter events for live parameter-change notifications */
   parameterEvents: string
+  /** Topic: current simulator track definition JSON */
+  loadedTrack?: string
+  /** Raceline optimizer service: availability and capabilities */
+  getRacelineOptimizerStatus?: string
+  /** Raceline optimizer service: compute an optimized raceline */
+  optimizeRaceline?: string
   /** Simulation control: pause or resume the simulation */
   pauseSimulation: string
   /** Simulation control: reset the simulation to initial state */
@@ -33,13 +43,28 @@ export function contractKeyExprs(contract: ProtocolContract | null): AllKeyExpre
 
   const { services, topics } = contract.zenoh
 
+  function req<T>(value: T | undefined, name: string): T {
+    if (value === undefined) {
+      throw new Error(
+        `Required key expression not found in protocol contract: ${name}. ` +
+          `The connected backend may not support this feature.`,
+      )
+    }
+    return value
+  }
+
   return {
-    getParameters: services['/dv_path_follower/get_parameters'],
-    setParameters: services['/dv_path_follower/set_parameters'],
-    parameterEvents: topics['/parameter_events'],
-    pauseSimulation: services['/fsds/prism/pause_simulation'],
-    resetSimulation: services['/fsds/prism/reset_simulation'],
-    loadRandomTrack: services['/fsds/prism/load_random_track'],
-    simStatus: topics['/fsds/prism/status'],
+    getParameters: req(services['/dv_path_follower/get_parameters'], 'getParameters'),
+    setParameters: req(services['/dv_path_follower/set_parameters'], 'setParameters'),
+    getRaceline: services['/dv_path_follower/get_raceline'],
+    setRaceline: services['/dv_path_follower/set_raceline'],
+    parameterEvents: req(topics['/parameter_events'], 'parameterEvents'),
+    loadedTrack: topics['/fsds/prism/loaded_track'],
+    getRacelineOptimizerStatus: services['/dv_raceline_optimizer/get_status'],
+    optimizeRaceline: services['/dv_raceline_optimizer/optimize_raceline'],
+    pauseSimulation: req(services['/fsds/prism/pause_simulation'], 'pauseSimulation'),
+    resetSimulation: req(services['/fsds/prism/reset_simulation'], 'resetSimulation'),
+    loadRandomTrack: req(services['/fsds/prism/load_random_track'], 'loadRandomTrack'),
+    simStatus: req(topics['/fsds/prism/status'], 'simStatus'),
   }
 }

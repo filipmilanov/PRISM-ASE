@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo, memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Box,
@@ -28,8 +28,27 @@ import {
   type ParamSpec,
 } from '../../lib/parameterService'
 import { useParameterState } from '../../context/ParameterStateContext'
+import { RELATIVE_TIME_REFRESH_MS } from '../../constants'
 
-export function ParameterPanel() {
+const AgeLabel = memo(function AgeLabel({ updatedAt }: { updatedAt: number | null }) {
+  const { t } = useTranslation()
+  const [nowSec, setNowSec] = useState(() => Date.now() / 1000)
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNowSec(Date.now() / 1000)
+    }, RELATIVE_TIME_REFRESH_MS)
+    return () => clearInterval(interval)
+  }, [])
+
+  if (updatedAt === null) return <>{t('parameterPanel.nullAge')}</>
+  const age = Math.max(0, nowSec - updatedAt)
+  if (age < 60) return <>{t('parameterPanel.secondsAgo', { age: age.toFixed(0) })}</>
+  if (age < 3600) return <>{t('parameterPanel.minutesAgo', { age: (age / 60).toFixed(0) })}</>
+  return <>{t('parameterPanel.hoursAgo', { age: (age / 3600).toFixed(1) })}</>
+})
+
+export const ParameterPanel = memo(function ParameterPanel() {
   const { t } = useTranslation()
   const cat = useMemo(() => catalogByName(), [])
   const {
@@ -42,17 +61,6 @@ export function ParameterPanel() {
     refreshParams,
     clearStatus,
   } = useParameterState()
-
-  const formatAge = useCallback(
-    (updatedAt: number | null): string => {
-      if (updatedAt === null) return t('parameterPanel.nullAge')
-      const age = Math.max(0, Date.now() / 1000 - updatedAt)
-      if (age < 60) return t('parameterPanel.secondsAgo', { age: age.toFixed(0) })
-      if (age < 3600) return t('parameterPanel.minutesAgo', { age: (age / 60).toFixed(0) })
-      return t('parameterPanel.hoursAgo', { age: (age / 3600).toFixed(1) })
-    },
-    [t],
-  )
 
   const [editing, setEditing] = useState<string | null>(null)
   const [editValue, setEditValue] = useState('')
@@ -366,9 +374,11 @@ export function ParameterPanel() {
                               fontFamily: 'monospace',
                             }}
                           >
-                            {isDefault
-                              ? t('parameterPanel.default')
-                              : formatAge(state?.updatedAt ?? null)}
+                            {isDefault ? (
+                              t('parameterPanel.default')
+                            ) : (
+                              <AgeLabel updatedAt={state?.updatedAt ?? null} />
+                            )}
                           </Typography>
                         </TableCell>
                       </TableRow>
@@ -382,4 +392,4 @@ export function ParameterPanel() {
       </CardContent>
     </Card>
   )
-}
+})

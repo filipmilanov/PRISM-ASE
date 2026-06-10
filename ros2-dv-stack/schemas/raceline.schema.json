@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prism-qse-07.local/schemas/raceline.schema.json",
+  "title": "PRISM Raceline",
+  "description": "Optimized closed raceline and sampled trajectory metadata in ROS REP 103 ENU map-frame meters.",
+  "type": "object",
+  "required": ["version", "frame_id", "track_name", "objective", "closed_path", "samples", "metadata"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "frame_id": {
+      "type": "string",
+      "const": "fsds/map"
+    },
+    "track_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "objective": {
+      "type": "string",
+      "enum": ["shortest_path", "mincurv", "mintime"]
+    },
+    "closed_path": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "$ref": "#/$defs/point2"
+      }
+    },
+    "samples": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["s_m", "x_m", "y_m", "psi_rad", "kappa_radpm", "vx_mps", "ax_mps2"],
+        "additionalProperties": false,
+        "properties": {
+          "s_m": { "type": "number", "minimum": 0 },
+          "x_m": { "type": "number" },
+          "y_m": { "type": "number" },
+          "psi_rad": { "type": "number" },
+          "kappa_radpm": { "type": "number" },
+          "vx_mps": { "type": "number", "minimum": 0 },
+          "ax_mps2": { "type": "number" }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "point2": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "number" }
+    }
+  }
+}

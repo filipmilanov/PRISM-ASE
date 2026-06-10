@@ -5,10 +5,15 @@ import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
+import Menu from '@mui/material/Menu'
+import MenuItem from '@mui/material/MenuItem'
+import CircularProgress from '@mui/material/CircularProgress'
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong'
+import AltRouteIcon from '@mui/icons-material/AltRoute'
 import { ContactShadows, Html } from '@react-three/drei'
+import { Toast } from '../alert/Toast'
 import { enuPositionToThree } from './coords'
-import { useSegmentState } from '../../context/SegmentStateContext'
+import { useTrackData } from '../../context/TrackDataContext'
 import Box from '@mui/material/Box'
 import { InfiniteGrid } from './InfiniteGrid'
 import { CarModel } from './CarModel'
@@ -23,37 +28,42 @@ import { EditorCrossSection } from './EditorCrossSection'
 import { SeamLines } from './SeamLines'
 import { SegmentShading } from './SegmentShading'
 import { SegmentLabels } from './SegmentLabels'
+import { hudIconButtonSx } from './hudStyles'
 import { SegmentListPanel } from './SegmentListPanel'
 import { SegmentParamPanel, type SegmentParamOverride } from './SegmentParamPanel'
 import { ViewerParamPanel } from './ViewerParamPanel'
-import { useZenohSession } from '../../context/useZenohSession'
-import { contractKeyExprs } from '../../lib/contractKeyExprs'
-import {
-  fetchSegmentOverridesJson,
-  parseSegmentOverridesJson,
-  serializeSegmentOverrides,
-  setSegmentOverridesJson,
-  subscribeSegmentOverrideEvents,
-} from '../../lib/segmentOverrideService'
 import {
   computeCumulativeLengths,
   createClosedLoopPoints,
   estimateTrackHalfWidth,
   getPointAndDirectionAtS,
 } from './trackBorders'
-import {
-  addSplitBoundary,
-  deriveSegments,
-  findSegmentContaining,
-  formatSegmentName,
-  removeSingleBoundary,
-} from './trackSegments'
+import { addSplitBoundary, findSegmentContaining, removeSingleBoundary } from './trackSegments'
 import type { Pose3D, Vec3 } from '../../zenoh/types'
 import {
+  AMBIENT_LIGHT_INTENSITY,
+  CAMERA_FAR,
+  CAMERA_NEAR,
   CENTERLINE_CLOSING_DISTANCE_EPSILON,
+  DEFAULT_CAMERA_FOV,
+  DEFAULT_CAMERA_POSITION,
+  DIR_LIGHT_INTENSITY,
+  DIR_LIGHT_POSITION,
+  FOG_FAR,
+  FOG_NEAR,
+  GRID_DEFAULT_COLOR,
+  GROUND_OFFSET_Y,
+  HEMI_GROUND_COLOR,
+  HEMI_INTENSITY,
+  HEMI_SKY_COLOR,
   MERGE_ANIMATION_DURATION_MS,
   SCENE_BG,
-  SEGMENT_OVERRIDES_SAVE_DEBOUNCE_MS,
+  SHADOW_BLUR,
+  SHADOW_FAR,
+  SHADOW_OPACITY,
+  SHADOW_RESOLUTION,
+  SHADOW_SCALE,
+  TONE_MAPPING_EXPOSURE,
 } from '../../constants'
 import './styles.css'
 
@@ -64,20 +74,23 @@ interface ThreeDSceneProps {
   cones: ConeDatum[]
   centerline: Vec3[]
   laps: number
+  trackFingerprint: string | null
+  loadedTrackJson: string | null
 }
 
-export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDSceneProps) {
+export function ThreeDScene({
+  carPoseRef,
+  cones,
+  centerline,
+  laps,
+  trackFingerprint: _trackFingerprint,
+  loadedTrackJson: _loadedTrackJson,
+}: ThreeDSceneProps) {
+  void _trackFingerprint
+  void _loadedTrackJson
   const { t } = useTranslation()
-  const { session, contract, status } = useZenohSession()
-  const parameterKeyExprs = useMemo(() => {
-    const all = contractKeyExprs(contract)
-    if (!all) return null
-    return {
-      getParameters: all.getParameters,
-      setParameters: all.setParameters,
-      parameterEvents: all.parameterEvents,
-    }
-  }, [contract])
+  const ctx = useTrackData()
+
   const cameraRef = useRef<CameraControllerHandle>(null)
   const currentSRef = useRef<number | null>(null)
   const hoveredSegmentIndexRef = useRef<number | null>(null)
@@ -85,51 +98,66 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
   const closestBoundaryIndexRef = useRef<number | null>(null)
   const [mode, setMode] = useState<'viewer' | 'editor'>('viewer')
   const [editorSubMode, setEditorSubMode] = useState<'split-merge' | 'select-edit'>('split-merge')
-  const {
-    splitBoundaries,
-    setSplitBoundaries,
-    nameMapRef,
-    nameCounterRef,
-    nameVersion,
-    bumpNameVersion,
-    segmentOverrides,
-    setSegmentOverrides,
-    selectedSegmentIndex,
-    setSelectedSegmentIndex,
-  } = useSegmentState()
+  const { setMode: setTrackDataMode, refreshOptimizerStatus } = ctx
+  useEffect(() => {
+    setTrackDataMode(mode)
+  }, [mode, setTrackDataMode])
+
+  useEffect(() => {
+    if (mode === 'editor') {
+      void refreshOptimizerStatus()
+    }
+  }, [mode, refreshOptimizerStatus])
 
   const [hoveredSegmentIndex, setHoveredSegmentIndex] = useState<number | null>(null)
   const [listHoveredSegmentIndex, setListHoveredSegmentIndex] = useState<number | null>(null)
   const [hiddenSeamS, setHiddenSeamS] = useState<number | null>(null)
   const [editingSegmentIndex, setEditingSegmentIndex] = useState<number | null>(null)
-  const [segmentOverridesHydrated, setSegmentOverridesHydrated] = useState(false)
-  const [segmentOverrideWritesEnabled, setSegmentOverrideWritesEnabled] = useState(false)
-  const [segmentNames, setSegmentNames] = useState<string[]>([])
+  const [optimizerMenuAnchor, setOptimizerMenuAnchor] = useState<HTMLElement | null>(null)
   const [mergeAnimation, setMergeAnimation] = useState<{
     position: THREE.Vector3
     id: number
   } | null>(null)
   const mergeAnimIdRef = useRef(0)
   const mergeAnimActiveRef = useRef(false)
-  const lastSentSegmentOverridesJsonRef = useRef<string | null>(null)
-  const lastAppliedSegmentOverridesJsonRef = useRef<string | null>(null)
+  const mergeAnimTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const handleModeToggle = useCallback(() => {
-    setMode((prev) => {
-      const next = prev === 'viewer' ? 'editor' : 'viewer'
-      if (next === 'editor') {
-        setEditingSegmentIndex(null)
-        hoveredSegmentIndexRef.current = null
-        isCurrentSplitValidRef.current = false
-        closestBoundaryIndexRef.current = null
-        setHoveredSegmentIndex(null)
-        currentSRef.current = null
+  useEffect(() => {
+    return () => {
+      if (mergeAnimTimeoutRef.current !== null) {
+        clearTimeout(mergeAnimTimeoutRef.current)
+        mergeAnimTimeoutRef.current = null
       }
-      return next
-    })
+    }
   }, [])
 
-  const segments = useMemo(() => deriveSegments(splitBoundaries), [splitBoundaries])
+  const segments = ctx.segments
+  const selectedSegmentIndex = ctx.selectedSegmentIndex
+
+  const handleSegmentOverrideChange = useCallback(
+    (paramName: string, override: SegmentParamOverride) => {
+      if (selectedSegmentIndex === null) return
+      ctx.handleOverrideChange(ctx.segmentNames[selectedSegmentIndex], paramName, override)
+    },
+    [ctx, selectedSegmentIndex],
+  )
+
+  const isViewer = mode === 'viewer'
+  const isSplitMerge = editorSubMode === 'split-merge'
+  // Reset-to-centerline only needs a live connection (optimizerStatus is non-null
+  // once connected), not a healthy optimizer backend.
+  const racelineResetAvailable =
+    centerline.length >= 2 && ctx.optimizerStatusRef.current !== null && !ctx.optimizerBusy
+  const optimizerAvailable =
+    !ctx.optimizerBusy &&
+    ctx.optimizerStatusRef.current?.available === true &&
+    ctx.getOptimizerTrackJson() !== null
+  // Open the menu when either optimizing or resetting is possible, so reset stays
+  // reachable while the optimizer backend is unavailable.
+  const optimizerMenuAvailable = optimizerAvailable || racelineResetAvailable
+  const optimizerDisabledReason = ctx.optimizerBusy
+    ? t('threeDVisualization.racelineOptimizationInProgress')
+    : t('threeDVisualization.racelineOptimizerUnavailable')
 
   const lapProgress = laps >= 0 ? laps - Math.floor(laps) : -1
 
@@ -139,188 +167,19 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     return found?.index ?? null
   }, [lapProgress, segments])
 
-  // Derive segment names from a stable map keyed by segment s0 (start boundary).
-  // When a segment is split, the half with the original s0 keeps its name;
-  // the new half gets a fresh auto-generated name.
-  // When segments are merged, the surviving segment keeps whichever name was
-  // mapped to its s0.
-  useEffect(() => {
-    const map = nameMapRef.current
-    const names = segments.map((seg) => {
-      const key = seg.s0.toFixed(9)
-      let name = map.get(key)
-      if (!name) {
-        name = formatSegmentName(++nameCounterRef.current)
-        map.set(key, name)
-      }
-      return name
-    })
-    setSegmentNames(names)
-  }, [segments, nameVersion, nameMapRef, nameCounterRef])
+  const totalLength = useMemo(() => computeCenterlineLength(centerline), [centerline])
 
-  const hydrateSegmentOverrides = useCallback(
-    (json: string) => {
-      const parsed = parseSegmentOverridesJson(json)
-
-      if (parsed.segments.length >= 2) {
-        setSplitBoundaries(parsed.segments.map((segment) => segment.s0).sort((a, b) => a - b))
-      } else {
-        setSplitBoundaries([])
-      }
-      setSelectedSegmentIndex(null)
-
-      const nextNameMap = new Map<string, string>()
-      let maxCounter = nameCounterRef.current
-      for (const segment of parsed.segments) {
-        nextNameMap.set(segment.s0.toFixed(9), segment.name)
-        const match = /^segment_(\d+)$/.exec(segment.name)
-        if (match) {
-          maxCounter = Math.max(maxCounter, Number(match[1]))
-        }
-      }
-      if (parsed.segments.length > 0) {
-        nameMapRef.current = nextNameMap
-        nameCounterRef.current = maxCounter
-        bumpNameVersion()
-      }
-
-      setSegmentOverrides(parsed.overrides)
-      lastAppliedSegmentOverridesJsonRef.current = json
-    },
-    [
-      bumpNameVersion,
-      nameCounterRef,
-      nameMapRef,
-      setSegmentOverrides,
-      setSelectedSegmentIndex,
-      setSplitBoundaries,
-    ],
-  )
-
-  useEffect(() => {
-    if (!session || status !== 'connected' || !parameterKeyExprs) {
-      queueMicrotask(() => {
-        setSegmentOverridesHydrated(false)
-        setSegmentOverrideWritesEnabled(false)
-      })
-      return
-    }
-
-    let cancelled = false
-    queueMicrotask(() => {
-      if (!cancelled) setSegmentOverridesHydrated(false)
-    })
-    fetchSegmentOverridesJson(session, parameterKeyExprs.getParameters)
-      .then((json) => {
-        if (cancelled) return
-        hydrateSegmentOverrides(json)
-        setSegmentOverrideWritesEnabled(true)
-        setSegmentOverridesHydrated(true)
-      })
-      .catch(() => {
-        if (!cancelled) setSegmentOverridesHydrated(true)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [session, status, parameterKeyExprs, hydrateSegmentOverrides])
-
-  useEffect(() => {
-    if (!session || status !== 'connected' || !parameterKeyExprs) return
-
-    let cancelled = false
-    let unsubscribe: (() => void) | null = null
-    subscribeSegmentOverrideEvents(session, parameterKeyExprs.parameterEvents, (json) => {
-      if (lastSentSegmentOverridesJsonRef.current === json) {
-        lastSentSegmentOverridesJsonRef.current = null
-        lastAppliedSegmentOverridesJsonRef.current = json
-        return
-      }
-      try {
-        hydrateSegmentOverrides(json)
-        setSegmentOverrideWritesEnabled(true)
-      } catch {
-        // Ignore invalid remote state; the stack validates accepted values.
-      }
-    })
-      .then((fn) => {
-        if (cancelled) {
-          fn()
-        } else {
-          unsubscribe = fn
-        }
-      })
-      .catch(() => {})
-
-    return () => {
-      cancelled = true
-      unsubscribe?.()
-    }
-  }, [session, status, parameterKeyExprs, hydrateSegmentOverrides])
-
-  useEffect(() => {
-    if (
-      !session ||
-      status !== 'connected' ||
-      !parameterKeyExprs ||
-      !segmentOverridesHydrated ||
-      !segmentOverrideWritesEnabled
-    )
-      return
-
-    if (segmentNames.length !== segments.length) return
-
-    const json = serializeSegmentOverrides(segments, segmentNames, segmentOverrides)
-    if (json === lastAppliedSegmentOverridesJsonRef.current) return
-
-    const timeout = setTimeout(() => {
-      lastSentSegmentOverridesJsonRef.current = json
-      setSegmentOverridesJson(session, parameterKeyExprs.setParameters, json)
-        .then((result) => {
-          if (!result.successful && lastSentSegmentOverridesJsonRef.current === json) {
-            lastSentSegmentOverridesJsonRef.current = null
-          }
-        })
-        .catch(() => {
-          if (lastSentSegmentOverridesJsonRef.current === json) {
-            lastSentSegmentOverridesJsonRef.current = null
-          }
-        })
-    }, SEGMENT_OVERRIDES_SAVE_DEBOUNCE_MS)
-
-    return () => {
-      clearTimeout(timeout)
-    }
-  }, [
-    session,
-    status,
-    parameterKeyExprs,
-    segmentOverridesHydrated,
-    segmentOverrideWritesEnabled,
-    segments,
-    segmentNames,
-    segmentOverrides,
-  ])
-
-  // Half-width is a static track property. estimateTrackHalfWidth is
-  // O(cones × centerline); compute once per centerline and freeze when
-  // a usable estimate exists so cone jitter does not trigger recompute.
   const halfWidth = useMemo(() => {
     const cached = halfWidthCache.get(centerline)
     if (cached !== undefined) return cached
     const value = estimateTrackHalfWidth(centerline, cones)
-    // Only freeze once enough cones are present for a non-fallback estimate;
-    // the centerline can arrive before the (throttled) cones.
     if (centerline.length >= 2 && cones.length >= 3) {
       halfWidthCache.set(centerline, value)
     }
     return value
   }, [centerline, cones])
 
-  const totalLength = useMemo(() => computeCenterlineLength(centerline), [centerline])
-
-  const [isFreeCamera, setIsFreeCamera] = useState(true) // default is 'free'
+  const [isFreeCamera, setIsFreeCamera] = useState(true)
 
   const handleCameraModeChange = useCallback((mode: 'free' | 'chase') => {
     setIsFreeCamera(mode === 'free')
@@ -334,18 +193,18 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
 
   const handleSplit = useCallback(
     (s: number) => {
-      setSegmentOverrideWritesEnabled(true)
-      setSelectedSegmentIndex(null)
-      setSplitBoundaries((prev) => addSplitBoundary(prev, s, totalLength))
+      ctx.markDirty()
+      ctx.setSelectedSegmentIndex(null)
+      ctx.setSplitBoundaries((prev) => addSplitBoundary(prev, s, totalLength))
     },
-    [setSelectedSegmentIndex, setSplitBoundaries, totalLength],
+    [ctx, totalLength],
   )
 
   const handleRemoveBoundary = useCallback(
     (boundaryIndex: number) => {
-      setSegmentOverrideWritesEnabled(true)
-      setSelectedSegmentIndex(null)
-      setSplitBoundaries((prev) => {
+      ctx.markDirty()
+      ctx.setSelectedSegmentIndex(null)
+      ctx.setSplitBoundaries((prev) => {
         // Compute the 3D position of the removed boundary for the merge animation.
         const sorted = [...prev].sort((a, b) => a - b)
         const boundaryS = sorted[boundaryIndex]
@@ -358,7 +217,11 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
             const id = ++mergeAnimIdRef.current
             mergeAnimActiveRef.current = true
             setMergeAnimation({ position: pds.point.clone(), id })
-            setTimeout(() => {
+            if (mergeAnimTimeoutRef.current !== null) {
+              clearTimeout(mergeAnimTimeoutRef.current)
+            }
+            mergeAnimTimeoutRef.current = setTimeout(() => {
+              mergeAnimTimeoutRef.current = null
               mergeAnimActiveRef.current = false
               setMergeAnimation((cur) => (cur?.id === id ? null : cur))
             }, MERGE_ANIMATION_DURATION_MS)
@@ -367,7 +230,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         return removeSingleBoundary(prev, boundaryIndex)
       })
     },
-    [centerline, setSelectedSegmentIndex, setSplitBoundaries],
+    [centerline, ctx],
   )
 
   const handleHoveredSegmentChange = useCallback((index: number | null) => {
@@ -393,63 +256,40 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
   // Select a segment (no edit). Used by 3D left-click / right-click.
   const handleSelectSegment = useCallback(
     (index: number) => {
-      if (selectedSegmentIndex === index) return // already selected
-      setSelectedSegmentIndex(index)
+      if (ctx.selectedSegmentIndex === index) return // already selected
+      ctx.setSelectedSegmentIndex(index)
       setEditingSegmentIndex(null)
     },
-    [selectedSegmentIndex, setSelectedSegmentIndex],
+    [ctx],
   )
 
   // List-only: first click selects, second click on the same entry edits.
   const handleListSelect = useCallback(
     (index: number) => {
-      if (selectedSegmentIndex === index) {
+      if (ctx.selectedSegmentIndex === index) {
         setEditingSegmentIndex(index)
       } else {
-        setSelectedSegmentIndex(index)
+        ctx.setSelectedSegmentIndex(index)
         setEditingSegmentIndex(null)
       }
     },
-    [selectedSegmentIndex, setSelectedSegmentIndex],
-  )
-
-  const handleRenameSegment = useCallback(
-    (index: number, name: string) => {
-      const seg = segments[index]
-      if (!seg) return
-      setSegmentOverrideWritesEnabled(true)
-      nameMapRef.current.set(seg.s0.toFixed(9), name)
-      bumpNameVersion()
-    },
-    [bumpNameVersion, nameMapRef, segments],
+    [ctx],
   )
 
   const handleStopEditing = useCallback(() => {
     setEditingSegmentIndex(null)
   }, [])
 
-  const handleOverrideChange = useCallback(
-    (segmentName: string, paramName: string, override: SegmentParamOverride) => {
-      setSegmentOverrideWritesEnabled(true)
-      setSegmentOverrides((prev) => ({
-        ...prev,
-        [segmentName]: {
-          ...(prev[segmentName] || {}),
-          [paramName]: override,
-        },
-      }))
-    },
-    [setSegmentOverrides],
-  )
-
   const wasDraggingAtDownRef = useRef(false)
+
+  const handleModeToggle = useCallback(async () => {
+    await ctx.onBeforeModeToggle()
+    setMode((prev) => (prev === 'viewer' ? 'editor' : 'viewer'))
+  }, [ctx])
 
   const handleEditorModeToggle = useCallback(() => {
     setEditorSubMode((prev) => (prev === 'split-merge' ? 'select-edit' : 'split-merge'))
   }, [])
-
-  const isViewer = mode === 'viewer'
-  const isSplitMerge = editorSubMode === 'split-merge'
 
   return (
     <Box
@@ -496,8 +336,8 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
               const segIdx = hoveredSegmentIndexRef.current
               if (segIdx !== null) {
                 handleSelectSegment(segIdx)
-              } else if (selectedSegmentIndex !== null) {
-                setSelectedSegmentIndex(null)
+              } else if (ctx.selectedSegmentIndex !== null) {
+                ctx.setSelectedSegmentIndex(null)
               }
             }
           }
@@ -510,32 +350,37 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
       <Canvas
         gl={{
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.1,
+          toneMappingExposure: TONE_MAPPING_EXPOSURE,
           outputColorSpace: THREE.SRGBColorSpace,
         }}
-        camera={{ position: [50, 30, 50], fov: 60, near: 0.1, far: 1000 }}
-        style={{ background: SCENE_BG, display: 'block', height: '100%', width: '100%' }}
+        camera={{
+          position: DEFAULT_CAMERA_POSITION,
+          fov: DEFAULT_CAMERA_FOV,
+          near: CAMERA_NEAR,
+          far: CAMERA_FAR,
+        }}
+        style={{ display: 'block', height: '100%', width: '100%' }}
       >
         {/* Defer all rendering until GLB assets are loaded. */}
         <Suspense fallback={<LoadingSpinner />}>
-          <fog attach="fog" args={[SCENE_BG, 90, 220]} />
+          <fog attach="fog" args={[SCENE_BG, FOG_NEAR, FOG_FAR]} />
 
-          <hemisphereLight args={['#cdd6e6', '#4a4a52', 1.0]} />
-          <directionalLight position={[60, 100, 40]} intensity={1.6} />
-          <ambientLight intensity={0.35} />
+          <hemisphereLight args={[HEMI_SKY_COLOR, HEMI_GROUND_COLOR, HEMI_INTENSITY]} />
+          <directionalLight position={DIR_LIGHT_POSITION} intensity={DIR_LIGHT_INTENSITY} />
+          <ambientLight intensity={AMBIENT_LIGHT_INTENSITY} />
 
-          <group position={[0, -0.02, 0]}>
-            <InfiniteGrid size1={1} size2={5} color="#9aa3b2" distance={200} />
+          <group position={[0, GROUND_OFFSET_Y, 0]}>
+            <InfiniteGrid size1={1} size2={5} color={GRID_DEFAULT_COLOR} distance={200} />
           </group>
 
           <ContactShadows
             position={[0, 0, 0]}
-            scale={200}
-            far={20}
-            blur={2.5}
-            opacity={0.45}
+            scale={SHADOW_SCALE}
+            far={SHADOW_FAR}
+            blur={SHADOW_BLUR}
+            opacity={SHADOW_OPACITY}
             color="#000000"
-            resolution={1024}
+            resolution={SHADOW_RESOLUTION}
           />
 
           {/* Viewer mode: racecar + track cones + seam lines + active segment */}
@@ -545,10 +390,16 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
               <CarModel carPoseRef={carPoseRef} />
               {centerline.length >= 2 && (
                 <>
+                  <TrackLines
+                    centerlinePoints={centerline}
+                    racelinePoints={ctx.visibleRaceline}
+                    halfWidth={halfWidth}
+                    showBorders={false}
+                  />
                   <SeamLines
                     centerlinePoints={centerline}
                     halfWidth={halfWidth}
-                    splitBoundaries={splitBoundaries}
+                    splitBoundaries={ctx.splitBoundaries}
                     color="#666666"
                   />
                   <SegmentShading
@@ -567,12 +418,16 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
           {/* Editor mode: track centerline + borders + cross-section + seams + shading */}
           {!isViewer && centerline.length >= 2 && (
             <>
-              <TrackLines centerlinePoints={centerline} halfWidth={halfWidth} />
+              <TrackLines
+                centerlinePoints={centerline}
+                racelinePoints={ctx.visibleRaceline}
+                halfWidth={halfWidth}
+              />
               <EditorCrossSection
                 centerlinePoints={centerline}
                 halfWidth={halfWidth}
                 segments={segments}
-                splitBoundaries={splitBoundaries}
+                splitBoundaries={ctx.splitBoundaries}
                 onHoveredSegment={handleHoveredSegmentChange}
                 onSplitValidityChange={handleSplitValidityChange}
                 currentSRef={currentSRef}
@@ -583,7 +438,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
               <SeamLines
                 centerlinePoints={centerline}
                 halfWidth={halfWidth}
-                splitBoundaries={splitBoundaries}
+                splitBoundaries={ctx.splitBoundaries}
                 hiddenBoundaryS={hiddenSeamS}
               />
               <SegmentShading
@@ -591,14 +446,14 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
                 halfWidth={halfWidth}
                 segments={segments}
                 hoveredSegmentIndex={isSplitMerge ? null : effectiveHoveredIndex}
-                selectedSegmentIndex={isSplitMerge ? null : selectedSegmentIndex}
+                selectedSegmentIndex={isSplitMerge ? null : ctx.selectedSegmentIndex}
                 activeSegmentIndex={null}
               />
               <SegmentLabels
                 centerlinePoints={centerline}
                 halfWidth={halfWidth}
                 segments={segments}
-                segmentNames={segmentNames}
+                segmentNames={ctx.segmentNames}
               />
               {mergeAnimation && (
                 <Html position={mergeAnimation.position} center className="merge-overlay-html">
@@ -621,31 +476,35 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         </Suspense>
       </Canvas>
 
-      <ModeToggleHUD mode={mode} onToggle={handleModeToggle} />
+      <ModeToggleHUD
+        mode={mode}
+        onToggle={() => {
+          void handleModeToggle()
+        }}
+        disabled={ctx.segmentOverridesSaving}
+      />
       {isViewer && activeSegmentIndex !== null && (
         <ViewerParamPanel
-          segmentName={segmentNames[activeSegmentIndex]}
-          overrides={segmentOverrides[segmentNames[activeSegmentIndex]]}
+          segmentName={ctx.segmentNames[activeSegmentIndex]}
+          overrides={ctx.segmentOverrides[ctx.segmentNames[activeSegmentIndex]]}
         />
       )}
       {!isViewer && !isSplitMerge && selectedSegmentIndex !== null && (
         <SegmentParamPanel
-          segmentName={segmentNames[selectedSegmentIndex] ?? `segment_${selectedSegmentIndex}`}
-          overrides={segmentOverrides[segmentNames[selectedSegmentIndex]]}
-          onOverrideChange={(paramName, override) =>
-            handleOverrideChange(segmentNames[selectedSegmentIndex], paramName, override)
-          }
+          segmentName={ctx.segmentNames[selectedSegmentIndex] ?? `segment_${selectedSegmentIndex}`}
+          overrides={ctx.segmentOverrides[ctx.segmentNames[selectedSegmentIndex]]}
+          onOverrideChange={handleSegmentOverrideChange}
         />
       )}
       {!isViewer && !isSplitMerge && (
         <SegmentListPanel
-          segmentNames={segmentNames}
+          segmentNames={ctx.segmentNames}
           hoveredSegmentIndex={effectiveHoveredIndex}
-          selectedSegmentIndex={selectedSegmentIndex}
+          selectedSegmentIndex={ctx.selectedSegmentIndex}
           editingSegmentIndex={editingSegmentIndex}
           onHoverEntry={handleListHover}
           onSelectSegment={handleListSelect}
-          onRenameSegment={handleRenameSegment}
+          onRenameSegment={ctx.handleRenameSegment}
           onStopEditing={handleStopEditing}
         />
       )}
@@ -655,6 +514,61 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         sxTop="var(--prism-camera-toggle-hud-top)"
       />
       {!isViewer && <EditorModeToggleHUD mode={editorSubMode} onToggle={handleEditorModeToggle} />}
+      {!isViewer && (
+        <>
+          <Tooltip
+            title={
+              optimizerMenuAvailable
+                ? t('threeDVisualization.racelineOptimizer')
+                : optimizerDisabledReason
+            }
+            placement="left"
+          >
+            <span className="optimizer-trigger-wrap">
+              <IconButton
+                onClick={(event) => setOptimizerMenuAnchor(event.currentTarget)}
+                size="small"
+                disabled={!optimizerMenuAvailable}
+                sx={hudIconButtonSx}
+              >
+                {ctx.optimizerBusy ? <CircularProgress size={20} /> : <AltRouteIcon />}
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Menu
+            anchorEl={optimizerMenuAnchor}
+            open={Boolean(optimizerMenuAnchor)}
+            onClose={() => setOptimizerMenuAnchor(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          >
+            <MenuItem
+              disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mincurv')}
+              onClick={() => {
+                void ctx.optimizeRaceline('mincurv')
+              }}
+            >
+              {t('threeDVisualization.racelineOptimizeMinCurv')}
+            </MenuItem>
+            <MenuItem
+              disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mintime')}
+              onClick={() => {
+                void ctx.optimizeRaceline('mintime')
+              }}
+            >
+              {t('threeDVisualization.racelineOptimizeMinTime')}
+            </MenuItem>
+            <MenuItem
+              disabled={!racelineResetAvailable}
+              onClick={() => {
+                void ctx.resetRacelineToCenterline()
+              }}
+            >
+              {t('threeDVisualization.racelineResetToCenterline')}
+            </MenuItem>
+          </Menu>
+        </>
+      )}
       {isFreeCamera && (
         <Tooltip title={t('threeDVisualization.recenterCamera')} placement="left">
           <IconButton
@@ -665,19 +579,25 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
               top: 'var(--prism-recenter-camera-hud-top)',
               right: 'var(--prism-overlay-panel-gap)',
               zIndex: 'var(--prism-overlay-panel-z-index)',
-              bgcolor: 'rgba(30, 30, 30, 0.75)',
-              color: 'grey.400',
-              '&:hover': {
-                bgcolor: 'rgba(50, 50, 50, 0.85)',
-                color: 'primary.main',
-              },
-              transition: 'color 0.2s, background-color 0.2s',
+              ...hudIconButtonSx,
             }}
           >
             <CenterFocusStrongIcon />
           </IconButton>
         </Tooltip>
       )}
+      <Toast
+        open={ctx.segmentSaveError !== null}
+        severity="error"
+        message={ctx.segmentSaveError ?? ''}
+        onClose={() => ctx.clearSegmentSaveError()}
+      />
+      <Toast
+        open={ctx.optimizerToast !== null}
+        severity={ctx.optimizerToast?.severity ?? 'info'}
+        message={ctx.optimizerToast?.message ?? ''}
+        onClose={() => ctx.setOptimizerToast(null)}
+      />
     </Box>
   )
 }

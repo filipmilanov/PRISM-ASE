@@ -1,7 +1,8 @@
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, memo } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
+import { CROSS_SECTION_MERGE_COLOR, CROSS_SECTION_VALID_COLOR } from '../../constants'
 import { enuPositionToThree } from './coords'
 import {
   computeCumulativeLengths,
@@ -51,7 +52,7 @@ interface EditorCrossSectionProps {
  * a merge indicator means clicking removes the closest seam, joining adjacent
  * segments. Reports the hovered segment index so the parent can shade it.
  */
-export function EditorCrossSection({
+export const EditorCrossSection = memo(function EditorCrossSection({
   centerlinePoints,
   halfWidth,
   segments,
@@ -267,10 +268,12 @@ export function EditorCrossSection({
       {crossPoints && crossPoints.length >= 2 && crossSectionMode !== 'none' && (
         <Line
           points={crossPoints}
-          color={crossSectionMode === 'valid' ? '#44dd44' : '#ff4444'}
+          color={
+            crossSectionMode === 'valid' ? CROSS_SECTION_VALID_COLOR : CROSS_SECTION_MERGE_COLOR
+          }
           lineWidth={CROSS_SECTION_LINE_WIDTH}
         />
       )}
     </>
   )
-}
+})

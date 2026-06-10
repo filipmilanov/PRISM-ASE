@@ -1,0 +1,6 @@
+---
+bool available
+string reason
+string[] supported_objectives
+string default_objective
+string vehicle_config_hash

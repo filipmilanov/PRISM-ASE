@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react'
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import { useZenohSession } from './useZenohSession'
 import {
@@ -9,7 +9,6 @@ import {
   type ParamSpec,
 } from '../lib/parameterService'
 import { contractKeyExprs } from '../lib/contractKeyExprs'
-import { RELATIVE_TIME_REFRESH_MS } from '../constants'
 
 // ---------------------------------------------------------------------------
 // Context shape
@@ -86,7 +85,8 @@ export function ParameterStateProvider({ children }: { children: React.ReactNode
       })
       .catch((err) => {
         if (!cancelled) {
-          setStatusMsg({ type: 'error', text: `Failed to fetch parameters: ${err.message}` })
+          const message = err instanceof Error ? err.message : 'Unknown error'
+          setStatusMsg({ type: 'error', text: `Failed to fetch parameters: ${message}` })
         }
       })
       .finally(() => {
@@ -126,22 +126,6 @@ export function ParameterStateProvider({ children }: { children: React.ReactNode
       unsubscribe?.()
     }
   }, [session, connected, keyExprs])
-
-  // ------------------------------------------------------------------
-  // Periodic re-render for "Xs ago" timestamps
-  // ------------------------------------------------------------------
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  useEffect(() => {
-    intervalRef.current = setInterval(() => {
-      setParamStates((prev) => new Map(prev))
-    }, RELATIVE_TIME_REFRESH_MS)
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current)
-        intervalRef.current = null
-      }
-    }
-  }, [])
 
   // ------------------------------------------------------------------
   // Actions

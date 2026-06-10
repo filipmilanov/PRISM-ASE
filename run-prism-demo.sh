@@ -401,6 +401,7 @@ DV_STARTED=1
 
 echo "Waiting for DV services..."
 wait_for_service_container "${DV_PROJECT}" "zenoh-remote-api" || exit 1
+wait_for_service_container "${DV_PROJECT}" "dv-raceline-optimizer" || exit 1
 
 # --- Network info ---
 echo ""

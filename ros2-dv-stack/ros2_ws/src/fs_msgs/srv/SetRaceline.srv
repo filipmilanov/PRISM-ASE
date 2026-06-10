@@ -1,0 +1,6 @@
+std_msgs/Header header
+geometry_msgs/Point[] raceline
+string metadata_json
+---
+bool successful
+string reason

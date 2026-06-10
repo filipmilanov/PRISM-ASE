@@ -1,5 +1,7 @@
+import { memo } from 'react'
 import { Snackbar, Alert as MuiAlert, AlertTitle } from '@mui/material'
 import { useTranslation } from 'react-i18next'
+import { TOAST_DEFAULT_DURATION_MS } from '../../constants'
 
 type Severity = 'error' | 'warning' | 'info' | 'success'
 
@@ -12,13 +14,13 @@ interface ToastProps {
   autoHideDuration?: number
 }
 
-export function Toast({
+export const Toast = memo(function Toast({
   open,
   severity,
   message,
   title,
   onClose,
-  autoHideDuration = 4000,
+  autoHideDuration = TOAST_DEFAULT_DURATION_MS,
 }: ToastProps) {
   const { t } = useTranslation()
   return (
@@ -34,4 +36,4 @@ export function Toast({
       </MuiAlert>
     </Snackbar>
   )
-}
+})

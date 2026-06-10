@@ -1,13 +1,14 @@
 // Track segmentation data model
 
-export const MIN_SEGMENT_LENGTH = 6.0 // meters
-export const MAX_SEGMENT_LABEL_DISPLAY_LENGTH = 18
+import { MIN_SEGMENT_LENGTH_M, SEGMENT_NAME_ZERO_PAD_WIDTH } from '../../constants'
+
+export { MAX_SEGMENT_LABEL_DISPLAY_LENGTH } from '../../constants'
 
 /**
  * Format a segment counter into a zero-padded name: segment_001, segment_002, etc.
  */
 export function formatSegmentName(counter: number): string {
-  return `segment_${String(counter).padStart(3, '0')}`
+  return `segment_${String(counter).padStart(SEGMENT_NAME_ZERO_PAD_WIDTH, '0')}`
 }
 
 /** A track segment defined by normalized centerline positions [s0, s1]. */
@@ -71,7 +72,7 @@ export function findSegmentContaining(
 
 /**
  * Check whether splitting the segment at s would produce two segments each
- * at least MIN_SEGMENT_LENGTH meters long. Handles wrap-around segments.
+ * at least MIN_SEGMENT_LENGTH_M meters long. Handles wrap-around segments.
  */
 export function isSplitValid(segment: TrackSegment, s: number, totalLength: number): boolean {
   const segLen = segmentLengthMeters(segment, totalLength)
@@ -81,7 +82,7 @@ export function isSplitValid(segment: TrackSegment, s: number, totalLength: numb
     s >= segment.s0 ? (s - segment.s0) * totalLength : (s + 1 - segment.s0) * totalLength
 
   const distToS1 = segLen - distFromS0
-  return distFromS0 >= MIN_SEGMENT_LENGTH && distToS1 >= MIN_SEGMENT_LENGTH
+  return distFromS0 >= MIN_SEGMENT_LENGTH_M && distToS1 >= MIN_SEGMENT_LENGTH_M
 }
 
 /**
@@ -93,13 +94,13 @@ export function canAddSplitBoundary(
   s: number,
   totalLength: number,
 ): boolean {
-  if (totalLength < MIN_SEGMENT_LENGTH * 2) return false
+  if (totalLength < MIN_SEGMENT_LENGTH_M * 2) return false
 
   const normalizedS = normalizeBoundary(s)
   const sorted = normalizeBoundaries(boundaries)
   if (sorted.length === 0) return true
 
-  const minNormalizedDistance = MIN_SEGMENT_LENGTH / totalLength
+  const minNormalizedDistance = MIN_SEGMENT_LENGTH_M / totalLength
 
   if (sorted.some((boundary) => circularDistance(boundary, normalizedS) < minNormalizedDistance)) {
     return false
@@ -109,7 +110,8 @@ export function canAddSplitBoundary(
     const forward = forwardDistance(sorted[0], normalizedS)
     const backward = 1 - forward
     return (
-      forward * totalLength >= MIN_SEGMENT_LENGTH && backward * totalLength >= MIN_SEGMENT_LENGTH
+      forward * totalLength >= MIN_SEGMENT_LENGTH_M &&
+      backward * totalLength >= MIN_SEGMENT_LENGTH_M
     )
   }
 
@@ -120,8 +122,8 @@ export function canAddSplitBoundary(
   const next = sorted[nextIndex]
 
   return (
-    forwardDistance(prev, normalizedS) * totalLength >= MIN_SEGMENT_LENGTH &&
-    forwardDistance(normalizedS, next) * totalLength >= MIN_SEGMENT_LENGTH
+    forwardDistance(prev, normalizedS) * totalLength >= MIN_SEGMENT_LENGTH_M &&
+    forwardDistance(normalizedS, next) * totalLength >= MIN_SEGMENT_LENGTH_M
   )
 }
 

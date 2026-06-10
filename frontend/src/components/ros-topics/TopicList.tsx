@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import Box from '@mui/material/Box'
 import Checkbox from '@mui/material/Checkbox'
@@ -23,7 +24,12 @@ type TopicListProps = {
   onToggle: (rosPath: string) => void
 }
 
-export function TopicList({ topics, selected, disabled, onToggle }: TopicListProps) {
+export const TopicList = memo(function TopicList({
+  topics,
+  selected,
+  disabled,
+  onToggle,
+}: TopicListProps) {
   const { t } = useTranslation()
   const selectedCount = selected.size
 
@@ -97,4 +103,4 @@ export function TopicList({ topics, selected, disabled, onToggle }: TopicListPro
       </Typography>
     </Paper>
   )
-}
+})

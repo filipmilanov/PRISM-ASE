@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, memo } from 'react'
 import { Button, ButtonGroup } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 
@@ -7,7 +7,7 @@ const LANGUAGES = [
   { code: 'de', label: 'DE' },
 ]
 
-export function LanguageSelector() {
+export const LanguageSelector = memo(function LanguageSelector() {
   const { i18n } = useTranslation()
   const [lang, setLang] = useState(() => i18n.language.split('-')[0])
 
@@ -29,4 +29,4 @@ export function LanguageSelector() {
       ))}
     </ButtonGroup>
   )
-}
+})

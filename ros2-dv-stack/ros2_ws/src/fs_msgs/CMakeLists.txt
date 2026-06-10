@@ -19,7 +19,11 @@ set(msg_files
 )
 
 set(srv_files
+  srv/GetRaceline.srv
+  srv/GetRacelineOptimizerStatus.srv
+  srv/OptimizeRaceline.srv
   srv/Reset.srv
+  srv/SetRaceline.srv
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

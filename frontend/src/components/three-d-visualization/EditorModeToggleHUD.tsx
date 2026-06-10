@@ -3,6 +3,7 @@ import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import ContentCutIcon from '@mui/icons-material/ContentCut'
 import TuneIcon from '@mui/icons-material/Tune'
+import { hudIconButtonSx } from './hudStyles'
 
 interface EditorModeToggleHUDProps {
   mode: 'split-merge' | 'select-edit'
@@ -25,15 +26,9 @@ export function EditorModeToggleHUD({ mode, onToggle }: EditorModeToggleHUDProps
         sx={{
           position: 'absolute',
           top: 100,
-          right: 12,
-          zIndex: 10,
-          bgcolor: 'rgba(30, 30, 30, 0.75)',
-          color: 'grey.400',
-          '&:hover': {
-            bgcolor: 'rgba(50, 50, 50, 0.85)',
-            color: 'primary.main',
-          },
-          transition: 'color 0.2s, background-color 0.2s',
+          right: 'var(--prism-overlay-panel-gap)',
+          zIndex: 'var(--prism-overlay-panel-z-index)',
+          ...hudIconButtonSx,
         }}
       >
         {isSplitMerge ? <ContentCutIcon /> : <TuneIcon />}

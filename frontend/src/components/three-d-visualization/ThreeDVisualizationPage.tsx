@@ -6,16 +6,20 @@ import Typography from '@mui/material/Typography'
 import CircularProgress from '@mui/material/CircularProgress'
 
 import { useZenohSession } from '../../context/useZenohSession'
+import { TrackDataProvider } from '../../context/TrackDataContext'
+import { contractKeyExprs } from '../../lib/contractKeyExprs'
 import { getReader } from '../../zenoh/cdr'
 import { normalizeExtraInfo, normalizeOdometry } from '../../zenoh/normalize'
 import { ThreeDScene } from './ThreeDScene'
 import type { ConeDatum } from './ConeModels'
 import type { Pose3D, Quat, Vec3 } from '../../zenoh/types'
 import { FS_CONE_COLOR_UNKNOWN, THIRTY_FPS_FLUSH_INTERVAL_MS } from '../../constants'
+import { createTrackFingerprint, type TrackFingerprintCone } from '../../lib/trackFingerprint'
 
 const ODOM_TOPIC = '/fsds/testing_only/odom'
 const TRACK_TOPIC = '/fsds/prism/testing_only/track'
 const EXTRA_INFO_TOPIC = '/fsds/prism/testing_only/extra_info'
+const LOADED_TRACK_TOPIC = '/fsds/prism/loaded_track'
 type TrackSubscriber = Subscriber | null
 
 export function ThreeDVisualizationPage() {
@@ -29,10 +33,13 @@ export function ThreeDVisualizationPage() {
   const [cones, setCones] = useState<ConeDatum[]>([])
   const [centerline, setCenterline] = useState<Vec3[]>([])
   const [laps, setLaps] = useState<number>(-1)
+  const [trackFingerprint, setTrackFingerprint] = useState<string | null>(null)
+  const [loadedTrackJson, setLoadedTrackJson] = useState<string | null>(null)
 
   const subscribersRef = useRef<Map<string, TrackSubscriber>>(new Map())
   const pendingConesRef = useRef<ConeDatum[] | null>(null)
   const lastCenterlineRef = useRef<Vec3[] | null>(null)
+  const lastTrackFingerprintRef = useRef<string | null>(null)
   const lastFlushRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const mountedRef = useRef(true)
@@ -134,10 +141,29 @@ export function ThreeDVisualizationPage() {
               try {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
-                pendingConesRef.current = normalizeTrackCones(value)
+                const nextCones = normalizeTrackCones(value)
+                pendingConesRef.current = nextCones
                 // Centerline is static track geometry. Only push to state on change.
                 const nextCenterline = extractCenterlinePoints(value)
+                // Ignore transient empty/partial track frames: they carry no
+                // track identity, so never downgrade a known fingerprint back to
+                // null. Without this guard the fingerprint oscillates null↔real
+                // and the segment lifecycle treats every flip as a track change,
+                // wiping segments/overrides (and hammering the backend). Mirrors
+                // the centerline guard below.
+                const nextTrackFingerprint =
+                  nextCenterline.length > 0 && nextCones.length > 0
+                    ? createTrackFingerprint(nextCenterline, toTrackFingerprintCones(nextCones))
+                    : null
                 if (
+                  nextTrackFingerprint !== null &&
+                  nextTrackFingerprint !== lastTrackFingerprintRef.current
+                ) {
+                  lastTrackFingerprintRef.current = nextTrackFingerprint
+                  setTrackFingerprint(nextTrackFingerprint)
+                  lastCenterlineRef.current = nextCenterline
+                  setCenterline(nextCenterline)
+                } else if (
                   nextCenterline.length > 0 &&
                   !centerlinesEqual(lastCenterlineRef.current, nextCenterline)
                 ) {
@@ -192,22 +218,45 @@ export function ThreeDVisualizationPage() {
           subs.delete(EXTRA_INFO_TOPIC)
         }
       }
+
+      const loadedTrackKeyExpr = contractKeyExprs(contract!)?.loadedTrack
+      if (loadedTrackKeyExpr && !subs.has(LOADED_TRACK_TOPIC)) {
+        subs.set(LOADED_TRACK_TOPIC, null)
+        try {
+          const reader = getReader('std_msgs/String')
+          const subscriber = await session!.declareSubscriber(loadedTrackKeyExpr, {
+            handler: (sample: Sample) => {
+              if (cancelled || !mountedRef.current) return
+              try {
+                const payload = sample.payload().toBytes()
+                const value = reader.readMessage(payload) as { data?: string }
+                if (value.data) {
+                  setLoadedTrackJson(value.data)
+                }
+              } catch {
+                /* ignore */
+              }
+            },
+          })
+          if (cancelled) {
+            void subscriber.undeclare()
+          } else {
+            subs.set(LOADED_TRACK_TOPIC, subscriber)
+          }
+        } catch {
+          subs.delete(LOADED_TRACK_TOPIC)
+        }
+      }
     }
 
     void subscribeAll()
 
     return () => {
       cancelled = true
-      teardownAll()
-    }
-  }, [session, contract, hasSession, scheduleFlush, teardownAll])
-
-  useEffect(() => {
-    return () => {
       mountedRef.current = false
       teardownAll()
     }
-  }, [teardownAll])
+  }, [session, contract, hasSession, scheduleFlush, teardownAll])
 
   if (!hasSession) {
     return (
@@ -240,15 +289,38 @@ export function ThreeDVisualizationPage() {
         width: '100%',
       }}
     >
-      <ThreeDScene carPoseRef={carPoseRef} cones={cones} centerline={centerline} laps={laps} />
+      <TrackDataProvider
+        cones={cones}
+        centerline={centerline}
+        trackFingerprint={trackFingerprint}
+        loadedTrackJson={loadedTrackJson}
+      >
+        <ThreeDScene
+          carPoseRef={carPoseRef}
+          cones={cones}
+          centerline={centerline}
+          laps={laps}
+          trackFingerprint={trackFingerprint}
+          loadedTrackJson={loadedTrackJson}
+        />
+      </TrackDataProvider>
     </Box>
   )
+}
+
+function toTrackFingerprintCones(cones: ConeDatum[]): TrackFingerprintCone[] {
+  return cones.map((cone) => ({
+    x: cone.startingPosition.x,
+    y: cone.startingPosition.y,
+    color: cone.color,
+  }))
 }
 
 // ---- Track message deserialization ----------------------------------------
 
 interface TrackMessage {
   track?: Array<{
+    starting_location?: { x?: number; y?: number; z?: number }
     pose?: {
       position?: { x?: number; y?: number; z?: number }
       orientation?: { x?: number; y?: number; z?: number; w?: number }
@@ -299,11 +371,16 @@ function normalizeTrackCones(value: Record<string, unknown>): ConeDatum[] {
   const result: ConeDatum[] = []
   for (const cone of track) {
     const pos = cone?.pose?.position
+    const startingPos = cone?.starting_location
     if (
       !pos ||
       typeof pos.x !== 'number' ||
       typeof pos.y !== 'number' ||
-      typeof pos.z !== 'number'
+      typeof pos.z !== 'number' ||
+      !startingPos ||
+      typeof startingPos.x !== 'number' ||
+      typeof startingPos.y !== 'number' ||
+      typeof startingPos.z !== 'number'
     ) {
       continue
     }
@@ -320,6 +397,7 @@ function normalizeTrackCones(value: Record<string, unknown>): ConeDatum[] {
     const color = typeof cone.color === 'number' ? cone.color : FS_CONE_COLOR_UNKNOWN
     result.push({
       position: { x: pos.x, y: pos.y, z: pos.z } as Vec3,
+      startingPosition: { x: startingPos.x, y: startingPos.y, z: startingPos.z } as Vec3,
       orientation,
       color,
     })

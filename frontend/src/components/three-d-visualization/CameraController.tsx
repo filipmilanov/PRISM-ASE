@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { MutableRefObject } from 'react'
 import * as THREE from 'three'
+import { DEFAULT_CAMERA_POSITION } from '../../constants'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { enuPositionToThree, forwardDirectionInThree } from './coords'
@@ -131,7 +132,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       target: THREE.Vector3
       initialized: boolean
     }>({
-      cameraPos: new THREE.Vector3(50, 30, 50),
+      cameraPos: new THREE.Vector3(...DEFAULT_CAMERA_POSITION),
       target: new THREE.Vector3(0, 0, 0),
       initialized: false,
     })

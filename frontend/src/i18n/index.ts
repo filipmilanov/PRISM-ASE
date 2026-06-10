@@ -11,7 +11,7 @@ i18n.use(initReactI18next).init({
   lng: 'en',
   fallbackLng: 'en',
   interpolation: {
-    escapeValue: false,
+    escapeValue: true,
   },
 })
 

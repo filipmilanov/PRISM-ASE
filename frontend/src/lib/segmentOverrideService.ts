@@ -1,26 +1,13 @@
+import Ajv from 'ajv'
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import { getReader, getWriter } from './cdr'
 import { callService, ZenohQueryTransport } from './zenoh-client'
+import { PARAM_TYPE, SEGMENT_OVERRIDE_SAFE_PARAM_NAMES } from '../constants'
 import type { SegmentOverrides } from '../components/three-d-visualization/SegmentParamPanel'
 import type { TrackSegment } from '../components/three-d-visualization/trackSegments'
+import segmentOverrideSchema from '../../../ros2-dv-stack/schemas/segment-overrides.schema.json'
 
 const SEGMENT_OVERRIDES_PARAM = 'segment_overrides_json'
-
-export const SAFE_SEGMENT_PARAM_NAMES = [
-  'target_speed_mps',
-  'ld_velocity_ratio',
-  'ld_lateral_error_ratio',
-  'ld_curvature_ratio',
-  'throttle_kp',
-  'throttle_ki',
-  'brake_kp',
-  'brake_ki',
-  'max_throttle',
-  'max_brake',
-  'max_steer_rad',
-] as const
-
-export const SAFE_SEGMENT_PARAM_SET = new Set<string>(SAFE_SEGMENT_PARAM_NAMES)
 
 type ParameterValue = {
   type: number
@@ -57,9 +44,43 @@ export type ParsedSegmentOverrides = {
   overrides: Record<string, SegmentOverrides>
 }
 
+const ajv = new Ajv({ allErrors: true, jsonPointers: true })
+const validateSegmentOverrideSchema = ajv.compile(segmentOverrideSchema)
+
+function formatSchemaErrors(): string {
+  return (validateSegmentOverrideSchema.errors ?? [])
+    .map((error) => {
+      const path = error.dataPath || 'segment_overrides_json'
+      return `${path} ${error.message ?? 'is invalid'}`
+    })
+    .join('; ')
+}
+
+export function validateSegmentOverrideDocument(value: unknown): SegmentOverrideDocumentSegment[] {
+  if (!validateSegmentOverrideSchema(value)) {
+    throw new Error(`segment_overrides_json does not match schema: ${formatSchemaErrors()}`)
+  }
+
+  const valueAsSegments = value as SegmentOverrideDocumentSegment[]
+  const segments: SegmentOverrideDocumentSegment[] = []
+  const names = new Set<string>()
+
+  for (const segment of valueAsSegments) {
+    const { s0, s1, name, parameters } = segment
+    if (names.has(name)) {
+      throw new Error(`duplicate segment name: ${name}`)
+    }
+    names.add(name)
+
+    segments.push({ s0, s1, name, parameters })
+  }
+
+  return segments
+}
+
 function stringParamValue(value: string): ParameterValue {
   return {
-    type: 4,
+    type: PARAM_TYPE.STRING,
     bool_value: false,
     integer_value: 0,
     double_value: 0,
@@ -98,7 +119,7 @@ export function serializeSegmentOverrides(
 
     const parameters: Record<string, number> = {}
     if (overrides) {
-      for (const paramName of SAFE_SEGMENT_PARAM_NAMES) {
+      for (const paramName of SEGMENT_OVERRIDE_SAFE_PARAM_NAMES) {
         const override = overrides[paramName]
         if (!override?.enabled || typeof override.value !== 'number') continue
         if (!Number.isFinite(override.value)) continue
@@ -109,65 +130,24 @@ export function serializeSegmentOverrides(
     doc.push({ s0: segment.s0, s1: segment.s1, name, parameters })
   }
 
-  return hasEnabledOverride ? JSON.stringify(doc) : '[]'
+  if (!hasEnabledOverride && doc.length <= 1) return '[]'
+  validateSegmentOverrideDocument(doc)
+  return JSON.stringify(doc)
 }
 
 export function parseSegmentOverridesJson(json: string): ParsedSegmentOverrides {
   const value = JSON.parse(json) as unknown
-  if (!Array.isArray(value)) {
-    throw new Error('segment override JSON must be an array')
-  }
-
-  const segments: SegmentOverrideDocumentSegment[] = []
+  const segments = validateSegmentOverrideDocument(value)
   const overrides: Record<string, SegmentOverrides> = {}
-  const names = new Set<string>()
 
-  for (const raw of value) {
-    if (!raw || typeof raw !== 'object') {
-      throw new Error('segment override entries must be objects')
-    }
-    const entry = raw as Record<string, unknown>
-    const s0 = entry.s0
-    const s1 = entry.s1
-    const name = entry.name
-    const parameters = entry.parameters
-    if (
-      typeof s0 !== 'number' ||
-      typeof s1 !== 'number' ||
-      !Number.isFinite(s0) ||
-      !Number.isFinite(s1)
-    ) {
-      throw new Error('segment s0/s1 must be finite numbers')
-    }
-    if (s0 < 0 || s0 >= 1 || s1 < 0 || s1 > 1 || s0 === s1) {
-      throw new Error('segment s0/s1 are out of range')
-    }
-    if (typeof name !== 'string' || name.length === 0) {
-      throw new Error('segment name must be a non-empty string')
-    }
-    if (names.has(name)) {
-      throw new Error(`duplicate segment name: ${name}`)
-    }
-    names.add(name)
-    if (!parameters || typeof parameters !== 'object' || Array.isArray(parameters)) {
-      throw new Error('segment parameters must be an object')
-    }
-
+  for (const segment of segments) {
     const segmentOverrides: SegmentOverrides = {}
-    const rawParams = parameters as Record<string, unknown>
-    for (const paramName of Object.keys(rawParams).sort()) {
-      if (!SAFE_SEGMENT_PARAM_SET.has(paramName)) {
-        throw new Error(`unknown segment override parameter: ${paramName}`)
-      }
-      const paramValue = rawParams[paramName]
-      if (typeof paramValue !== 'number' || !Number.isFinite(paramValue)) {
-        throw new Error(`${paramName} must be a finite number`)
-      }
+    for (const paramName of Object.keys(segment.parameters).sort()) {
+      const paramValue = segment.parameters[paramName]
       segmentOverrides[paramName] = { enabled: true, value: paramValue }
     }
 
-    segments.push({ s0, s1, name, parameters: rawParams as Record<string, number> })
-    overrides[name] = segmentOverrides
+    overrides[segment.name] = segmentOverrides
   }
 
   return { segments, overrides }
@@ -192,6 +172,7 @@ export async function setSegmentOverridesJson(
   setParametersKeyExpr: string,
   json: string,
 ): Promise<{ successful: boolean; reason: string }> {
+  validateSegmentOverrideDocument(JSON.parse(json) as unknown)
   const response = await callParamService<SetParametersRequest, SetParametersResponse>(
     session,
     setParametersKeyExpr,

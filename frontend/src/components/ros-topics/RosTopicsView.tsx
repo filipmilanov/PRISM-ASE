@@ -27,17 +27,19 @@ function rosTypeToSchemaKey(rosType: string): string {
   return rosType.replace(/\/msg\//, '/').replace(/\/srv\//, '/')
 }
 
-export default function RosTopicsView() {
+export default function RosTopicsView({ isVisible }: { isVisible: boolean }) {
   const { t } = useTranslation()
   const { contract, session, status } = useZenohSession()
 
   const [selectedTopics, setSelectedTopics] = useState<Set<string>>(new Set())
   const [topicSamples, setTopicSamples] = useState<Map<string, TopicSampleData>>(new Map())
   const [topicErrors, setTopicErrors] = useState<Map<string, string>>(new Map())
+  const [now, setNow] = useState(0)
 
   // Non-reactive tracking of active subscribers and currently-selected set.
   const subscribersRef = useRef<Map<string, TopicSubscriber>>(new Map())
   const selectedRef = useRef<Set<string>>(new Set())
+  const subscriptionGenerationRef = useRef(0)
 
   // Pending topic-sample updates accumulated since the last flush.
   const pendingSamplesRef = useRef<Map<string, TopicSampleData>>(new Map())
@@ -73,8 +75,19 @@ export default function RosTopicsView() {
     selectedRef.current = selectedTopics
   }, [selectedTopics])
 
+  const clearFlushTimer = useCallback(() => {
+    if (timerRef.current !== undefined) {
+      clearTimeout(timerRef.current)
+      timerRef.current = undefined
+    }
+    pendingSamplesRef.current = new Map()
+    pendingErrorsRef.current = new Map()
+  }, [])
+
   // Tear down all active subscribers (stable ref-based callback).
   const teardownAll = useCallback(() => {
+    subscriptionGenerationRef.current += 1
+    clearFlushTimer()
     const subs = subscribersRef.current
     for (const [, subscriber] of subs) {
       if (subscriber) {
@@ -82,7 +95,7 @@ export default function RosTopicsView() {
       }
     }
     subs.clear()
-  }, [])
+  }, [clearFlushTimer])
 
   // Flush accumulated topic samples and errors to React state,
   // throttled to at most once per THIRTY_FPS_FLUSH_INTERVAL_MS.
@@ -131,7 +144,7 @@ export default function RosTopicsView() {
 
   // Sync subscribers with selected topics.
   useEffect(() => {
-    if (!session || !contract || !hasSession) {
+    if (!isVisible || !session || !contract || !hasSession) {
       teardownAll()
       return
     }
@@ -163,6 +176,7 @@ export default function RosTopicsView() {
 
       // Track that we're subscribing so rapid toggles don't create duplicates.
       subscribersRef.current.set(rosPath, null)
+      const subscriptionGeneration = subscriptionGenerationRef.current
 
       session
         .declareSubscriber(keyExpr, {
@@ -187,6 +201,10 @@ export default function RosTopicsView() {
         .then((subscriber) => {
           // Guard: if this topic was deselected while the subscription was
           // being established, undeclare and remove immediately.
+          if (subscriptionGeneration !== subscriptionGenerationRef.current || !isVisible) {
+            void subscriber.undeclare()
+            return
+          }
           if (!selectedRef.current.has(rosPath)) {
             void subscriber.undeclare()
             subscribersRef.current.delete(rosPath)
@@ -195,6 +213,12 @@ export default function RosTopicsView() {
           subscribersRef.current.set(rosPath, subscriber)
         })
         .catch((err: unknown) => {
+          if (
+            subscriptionGeneration !== subscriptionGenerationRef.current ||
+            !selectedRef.current.has(rosPath)
+          ) {
+            return
+          }
           const message = err instanceof Error ? err.message : String(err)
           subscribersRef.current.delete(rosPath)
           setTopicErrors((prev) => {
@@ -213,18 +237,18 @@ export default function RosTopicsView() {
       }
       subscribersRef.current.delete(rosPath)
     }
-  }, [session, contract, selectedTopics, hasSession, teardownAll, t, scheduleFlush])
+  }, [session, contract, selectedTopics, hasSession, isVisible, teardownAll, t, scheduleFlush])
 
-  // Cleanup on unmount.
+  // Cleanup on unmount and when connection/visibility changes.
   useEffect(() => {
     return () => teardownAll()
-  }, [teardownAll])
+  }, [session, contract, hasSession, isVisible, teardownAll])
 
   // Periodically re-render to update "X.Xs ago" labels.
   useEffect(() => {
     if (topicSamples.size === 0) return
     const interval = setInterval(() => {
-      setTopicSamples((prev) => new Map(prev))
+      setNow(Date.now())
     }, RELATIVE_TIME_REFRESH_MS)
     return () => clearInterval(interval)
   }, [topicSamples.size])
@@ -300,6 +324,7 @@ export default function RosTopicsView() {
                     rosType={meta?.rosType ?? 'unknown'}
                     sample={topicSamples.get(rosPath) ?? null}
                     error={topicErrors.get(rosPath) ?? null}
+                    now={now}
                   />
                 )
               })}

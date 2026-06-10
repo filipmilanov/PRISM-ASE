@@ -333,23 +333,23 @@ createRoot(rootElement).render(
       <ZenohSessionProvider routerUrl={ZENOH_ROUTER_URL}>
         <ParameterStateProvider>
           <SimControlStateProvider>
-              <BrowserRouter unstable_useTransitions={false}>
-                <RecordingGuardProvider>
-                  <Routes>
-                    <Route element={<Shell />}>
-                      <Route index element={<Navigate to="/home" replace />} />
-                      <Route path="/home" element={<HomePage />} />
-                      <Route path="/telemetry" element={null} />
-                      <Route path="/cone-map" element={<ConeMap />} />
-                      <Route path="/topics" element={null} />
-                      <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
-                      <Route path="/parameters" element={<ParameterTuningPage />} />
-                      <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
-                      <Route path="*" element={<PageNotFound />} />
-                    </Route>
-                  </Routes>
-                </RecordingGuardProvider>
-              </BrowserRouter>
+            <BrowserRouter unstable_useTransitions={false}>
+              <RecordingGuardProvider>
+                <Routes>
+                  <Route element={<Shell />}>
+                    <Route index element={<Navigate to="/home" replace />} />
+                    <Route path="/home" element={<HomePage />} />
+                    <Route path="/telemetry" element={null} />
+                    <Route path="/cone-map" element={<ConeMap />} />
+                    <Route path="/topics" element={null} />
+                    <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
+                    <Route path="/parameters" element={<ParameterTuningPage />} />
+                    <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
+                    <Route path="*" element={<PageNotFound />} />
+                  </Route>
+                </Routes>
+              </RecordingGuardProvider>
+            </BrowserRouter>
           </SimControlStateProvider>
         </ParameterStateProvider>
       </ZenohSessionProvider>

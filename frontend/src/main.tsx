@@ -7,6 +7,7 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
 import { useState, memo, lazy, Suspense } from 'react'
 
+import MapIcon from '@mui/icons-material/Map'
 import HubIcon from '@mui/icons-material/Hub'
 import TimelineIcon from '@mui/icons-material/Timeline'
 import TuneIcon from '@mui/icons-material/Tune'
@@ -43,6 +44,8 @@ import { Loader } from './components/loader/Loader'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { resolveZenohRouterUrl } from './zenoh/config'
+import ConeMap from './pages/ConeMap.tsx'
+import PageNotFound from './pages/PageNotFound.tsx'
 
 const ZENOH_ROUTER_URL = resolveZenohRouterUrl(
   window.location,
@@ -120,6 +123,31 @@ export const Shell = memo(function Shell() {
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
           <List>
+            <Tooltip title={!drawerHovered ? t('sidebar.coneMap') : ''} placement="right">
+              <ListItemButton
+                onClick={() => requestNavigate('/cone-map')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <MapIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('Track Editor')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
+
             <Tooltip title={!drawerHovered ? t('sidebar.connection') : ''} placement="right">
               <ListItemButton
                 onClick={() => requestNavigate('/zenoh')}
@@ -312,17 +340,12 @@ createRoot(rootElement).render(
                     <Route index element={<Navigate to="/home" replace />} />
                     <Route path="/home" element={<HomePage />} />
                     <Route path="/telemetry" element={null} />
+                    <Route path="/cone-map" element={<ConeMap />} />
                     <Route path="/topics" element={null} />
                     <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
                     <Route path="/parameters" element={<ParameterTuningPage />} />
-                    <Route
-                      path="/three-d-visualization"
-                      element={
-                        <Suspense fallback={<Loader />}>
-                          <ThreeDVisualizationPage />
-                        </Suspense>
-                      }
-                    />
+                    <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
+                    <Route path="*" element={<PageNotFound />} />
                   </Route>
                 </Routes>
               </RecordingGuardProvider>

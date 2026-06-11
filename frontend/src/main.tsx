@@ -101,7 +101,7 @@ export const Shell = memo(function Shell() {
                 <Box
                   component="img"
                   src="/prism.svg"
-                  alt="Prism"
+                  alt=""
                   sx={{
                     width: 'var(--prism-shell-logo-size)',
                     height: 'var(--prism-shell-logo-size)',
@@ -139,7 +139,7 @@ export const Shell = memo(function Shell() {
       >
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
-          <List>
+          <List component="nav">
             <Tooltip title={!drawerHovered ? t('sidebar.coneMap') : ''} placement="right">
               <ListItemButton
                 onClick={() => requestNavigate('/cone-map')}

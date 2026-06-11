@@ -12,7 +12,9 @@
 }
 
 .button:disabled {
-  opacity: 0.55;
+  /* 0.7 (not lower) keeps disabled text above the 4.5:1 contrast threshold
+     against the dark background while still reading as dimmed. */
+  opacity: 0.7;
   cursor: not-allowed;
 }
 

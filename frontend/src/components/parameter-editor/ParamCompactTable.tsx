@@ -53,7 +53,9 @@ export function ParamCompactTable({
             <th className={styles.th}>{t('parameterPanel.columnType')}</th>
             <th className={styles.th}>{t('parameterEditor.card.applied')}</th>
             <th className={styles.th}>{t('parameterPanel.columnUpdated')}</th>
-            <th className={styles.thAction} />
+            <th className={styles.thAction}>
+              <span className={styles.srOnly}>{t('parameterEditor.card.reset')}</span>
+            </th>
           </tr>
         </thead>
         <tbody>

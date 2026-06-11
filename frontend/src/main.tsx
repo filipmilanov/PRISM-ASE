@@ -1,4 +1,3 @@
-import { useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './i18n'
 

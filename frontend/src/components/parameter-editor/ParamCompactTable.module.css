@@ -1,0 +1,174 @@
+.wrapper {
+  flex-shrink: 0;
+  background: var(--pe-bg-page);
+  border: 1px solid var(--pe-border-default);
+  border-radius: 8px;
+  /* Scroll horizontally when the table is wider than the viewport (e.g. on a
+     phone) instead of clipping or squishing the columns. */
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  /* Keep columns readable; below this width the wrapper scrolls horizontally. */
+  min-width: 640px;
+  border-collapse: collapse;
+  font-family: inherit;
+}
+
+.th {
+  text-align: left;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--pe-text-trace);
+  font-weight: 600;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--pe-border-divider);
+  background: #0e0e11;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.thAction {
+  width: 40px;
+  background: #0e0e11;
+  border-bottom: 1px solid var(--pe-border-divider);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.groupRow {
+  padding: 10px 16px 6px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--pe-accent);
+  font-weight: 700;
+}
+
+.row {
+  border-bottom: 1px solid var(--pe-border-divider);
+}
+
+.row:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.rowDirty {
+  box-shadow: inset 3px 0 0 var(--pe-accent);
+}
+
+.nameCell {
+  padding: 7px 16px;
+  min-width: 220px;
+}
+
+.name {
+  font-size: 13px;
+  color: var(--pe-text-primary);
+}
+
+.valueCell {
+  padding: 7px 16px;
+  min-width: 150px;
+}
+
+.input {
+  width: 130px;
+  box-sizing: border-box;
+  background: var(--pe-track-bg);
+  border: 1px solid var(--pe-border-default);
+  border-radius: 5px;
+  padding: 5px 8px;
+  color: var(--pe-text-bright);
+  font-family: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.input:focus-visible {
+  border-color: var(--pe-accent);
+}
+
+.input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.inputError {
+  border-color: var(--pe-border-error);
+}
+
+.boolBtn {
+  min-width: 56px;
+  background: var(--pe-track-bg);
+  border: 1px solid var(--pe-border-default);
+  border-radius: 5px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: var(--pe-text-faint);
+}
+
+.boolOn {
+  background: var(--pe-accent-dark);
+  border-color: var(--pe-accent);
+  color: var(--pe-text-bright);
+}
+
+.boolBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.typeCell {
+  padding: 7px 16px;
+}
+
+.typeChip {
+  font-size: 11px;
+  color: var(--pe-text-faint);
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 3px;
+  padding: 2px 8px;
+}
+
+.appliedCell {
+  padding: 7px 16px;
+  font-size: 13px;
+  color: var(--pe-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.actionCell {
+  padding: 7px 12px 7px 0;
+  text-align: right;
+}
+
+.resetBtn {
+  background: none;
+  border: none;
+  color: var(--pe-text-dimmer);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 2px 6px;
+  line-height: 1;
+}
+
+.resetBtn:disabled {
+  color: var(--pe-text-trace);
+  cursor: not-allowed;
+}
+
+.errorText {
+  font-size: 11px;
+  color: var(--pe-error-text-strong);
+  margin-top: 4px;
+}

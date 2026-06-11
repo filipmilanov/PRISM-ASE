@@ -1,0 +1,86 @@
+.root {
+  --cc-gap: 24px;
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--cc-gap);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  padding: 4px 0;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.track > * {
+  flex: 0 0 calc((100% - 3 * var(--cc-gap)) / 4);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.navButton {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--pe-border-pill);
+  background: var(--pe-bg-panel);
+  color: var(--pe-text-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    opacity 0.15s;
+}
+
+.navButton:hover:not(:disabled) {
+  background: var(--pe-accent-dark);
+  border-color: var(--pe-accent);
+  color: var(--pe-text-bright);
+}
+
+.navButton:focus-visible {
+  outline: 2px solid var(--pe-accent);
+  outline-offset: 2px;
+}
+
+.navButton:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
+
+@media (max-width: 1200px) {
+  .track > * {
+    flex: 0 0 calc((100% - 2 * var(--cc-gap)) / 3);
+  }
+}
+
+@media (max-width: 900px) {
+  .track > * {
+    flex: 0 0 calc((100% - var(--cc-gap)) / 2);
+  }
+}
+
+@media (max-width: 640px) {
+  .track > * {
+    flex: 0 0 100%;
+  }
+}

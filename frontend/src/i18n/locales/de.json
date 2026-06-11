@@ -7,13 +7,6 @@
   "testbed": {
     "overline": "PRISM — Verbindung & Simulationssteuerung"
   },
-  "parameterTuning": {
-    "overline": "PRISM — Parameterabstimmung",
-    "heading": "Parameterabstimmung",
-    "subtitle": "Einstellbare Parameter für {{categories}} anzeigen und bearbeiten.",
-    "noteLabel": "Hinweis:",
-    "noteText": "Parameter werden live über ROS-2-Parameterdienste übernommen. Änderungen sind sofort wirksam. Die clientseitige Validierung bildet serverseitige Einschränkungen so gut wie möglich ab."
-  },
   "loader": {
     "ariaLabel": "Lädt"
   },
@@ -35,23 +28,14 @@
     "disconnected": "Getrennt"
   },
   "parameterPanel": {
-    "tunableParameters": "Einstellbare Parameter",
-    "loadedCount": "{{loaded}}/{{total}} geladen",
-    "refreshAll": "Alle Parameter aktualisieren",
-    "disconnected": "Zenoh getrennt — Parametersteuerung nicht verfügbar.",
     "columnParameter": "Parameter",
     "columnValue": "Wert",
     "columnType": "Typ",
     "columnUpdated": "Aktualisiert",
-    "clickToEdit": "Zum Bearbeiten klicken",
-    "default": "Standard",
     "secondsAgo": "vor {{age}} s",
     "minutesAgo": "vor {{age}} min",
     "hoursAgo": "vor {{age}} h",
-    "nullAge": "—",
-    "updatedSuccess": "{{name}} aktualisiert",
-    "fetchFailed": "Parameter konnten nicht abgerufen werden: {{message}}",
-    "refreshFailed": "Parameter konnten nicht aktualisiert werden: {{message}}"
+    "nullAge": "—"
   },
   "simControl": {
     "simulationControl": "Simulationssteuerung",
@@ -104,7 +88,7 @@
   },
   "sidebar": {
     "connection": "Verbindung & Simulationssteuerung",
-    "parameterTuning": "Parameterabstimmung",
+    "parameterTuning": "Parameter-Tuning",
     "telemetry": "Telemetrieaufzeichnung",
     "rosTopics": "ROS-Topics",
     "threeDVisualization": "3D-Visualisierung",
@@ -199,8 +183,7 @@
     "empty": "Keine Änderungen"
   },
   "parameterEditor": {
-    "title": "Parameter-Editor",
-    "subtitle": "Pure-Pursuit-Parameter mit schemagetriebener Validierung bearbeiten. Velocity ist Ende-zu-Ende mit dem Integrationsmock verbunden.",
+    "title": "Parameter-Tuning",
     "connection": {
       "title": "Verbindungsstatus",
       "live": "Live",
@@ -223,6 +206,15 @@
       "export": "Exportieren",
       "import": "Importieren"
     },
+    "view": {
+      "label": "Ansicht",
+      "cards": "Karten",
+      "compact": "Kompakt"
+    },
+    "carousel": {
+      "prev": "Vorherige Parameter",
+      "next": "Nächste Parameter"
+    },
     "status": {
       "fixErrors": "Fehler beheben, bevor übernommen wird",
       "noChanges": "Keine Änderungen zu übernehmen",
@@ -235,27 +227,10 @@
       "fetchFailed": "Laden fehlgeschlagen",
       "invalidFile": "Ungültige Parameter-Datei",
       "parseFailed": "Datei konnte nicht gelesen werden",
+      "importValidationFailed": "Import fehlgeschlagen: {{count}} Parameter mit ungültigen Werten",
       "imported": "Parameter importiert",
       "importedWithDate": "Parameter importiert (gespeichert am {{date}})",
       "applyError": "Übernehmen fehlgeschlagen"
-    },
-    "telemetry": {
-      "sectionLabel": "Telemetrie",
-      "overline": "Live-Telemetrie",
-      "title": "Fahrzeugzustand",
-      "received": "{{count}} empfangen",
-      "lastShown": "letzte {{count}} angezeigt",
-      "subscribe": "Abonnieren",
-      "subscribed": "Abonniert",
-      "stop": "Stopp",
-      "clear": "Leeren",
-      "recentMessages": "Letzte Nachrichten",
-      "emptyState": "Auf Abonnieren klicken, um CarState-Telemetrie zu empfangen",
-      "errors": {
-        "noSession": "Keine aktive Sitzung",
-        "subscribeFailed": "Abonnement fehlgeschlagen",
-        "deserialize": "Deserialisierungsfehler: {{detail}}"
-      }
     },
     "value": {
       "on": "Ein",
@@ -278,7 +253,8 @@
       "title": "Parameter-Überschreibung bestätigen",
       "subtitle": "Überprüfe die Änderungen, bevor sie an das Fahrzeug gesendet werden.",
       "confirm": "Überschreiben",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "dontAskAgain": "Nicht mehr anzeigen"
     }
   }
 }

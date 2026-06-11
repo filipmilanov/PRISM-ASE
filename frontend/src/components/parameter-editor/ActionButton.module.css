@@ -1,5 +1,5 @@
 .button {
-  font-family: var(--pe-font-mono);
+  font-family: inherit;
   font-size: 14px;
   letter-spacing: 2px;
   text-transform: uppercase;
@@ -13,7 +13,7 @@
 
 .button:disabled {
   opacity: 0.55;
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .refresh {

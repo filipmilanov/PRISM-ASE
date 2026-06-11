@@ -106,7 +106,7 @@ type GetParametersRequest = { names: string[] }
 type GetParametersResponse = { values: ParameterValue[] }
 
 type SetParametersRequest = { parameters: Parameter[] }
-type SetParametersResponse = { results: { successful: boolean; reason: string }[] }
+type SetParametersResponse = { results: SetParamResult[] }
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -182,12 +182,16 @@ export async function fetchAllParameters(
   return result
 }
 
+export type SetParamResult = { successful: boolean; reason: string }
+
+export type ParamEdit = { spec: ParamSpec; value: number | boolean }
+
 export async function setParameter(
   session: Session,
   keyExprs: ParameterServiceKeyExpressions,
   spec: ParamSpec,
   value: number | boolean,
-): Promise<{ successful: boolean; reason: string }> {
+): Promise<SetParamResult> {
   const response = await callParamService<SetParametersRequest, SetParametersResponse>(
     session,
     keyExprs.setParameters,
@@ -205,6 +209,26 @@ export async function setParameter(
   const r = response.results[0]
   if (!r) return { successful: false, reason: 'no result returned' }
   return { successful: r.successful, reason: r.reason }
+}
+
+export async function setParameters(
+  session: Session,
+  keyExprs: ParameterServiceKeyExpressions,
+  edits: ParamEdit[],
+): Promise<SetParamResult[]> {
+  const response = await callParamService<SetParametersRequest, SetParametersResponse>(
+    session,
+    keyExprs.setParameters,
+    'rcl_interfaces/SetParameters_Request',
+    'rcl_interfaces/SetParameters_Response',
+    {
+      parameters: edits.map((e) => ({
+        name: e.spec.name,
+        value: makeParamValue(e.spec, e.value),
+      })),
+    },
+  )
+  return response.results.map((r) => ({ successful: r.successful, reason: r.reason }))
 }
 
 // ---------------------------------------------------------------------------

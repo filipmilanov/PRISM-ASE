@@ -1,18 +1,31 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import type { ParameterField } from '../lib/parameter-schema'
-import type { Parameter, SetParametersResult } from '../lib/adapter-client'
-import { PARAMETER_TYPE } from '../types/zenoh'
-import { buildParameterFromField, validate } from '../lib/parameter-validation'
+import {
+  validateParam,
+  type ParamSpec,
+  type ParamState,
+  type ParamEdit,
+  type SetParamResult,
+} from '../lib/parameterService'
 
-const ERR_SERVER_REJECTED = 'parameterEditor.errors.serverRejected'
+// Editor-owned validation messages are stored as i18n keys; the views resolve
+// them via localizeError(). Bound messages from validateParam stay verbatim.
+const ERR_KEY_PREFIX = 'parameterEditor.errors.'
+const ERR_REQUIRED = 'parameterEditor.errors.required'
+const ERR_NOT_A_NUMBER = 'parameterEditor.errors.notANumber'
 const ERR_RESULT_LENGTH_MISMATCH = 'parameterEditor.errors.resultLengthMismatch'
+const ERR_SERVER_REJECTED = 'parameterEditor.errors.serverRejected'
+
+/** Translate an error that is one of our i18n keys; pass others through unchanged. */
+export function localizeError(error: string | null, t: (key: string) => string): string | null {
+  if (!error) return null
+  return error.startsWith(ERR_KEY_PREFIX) ? t(error) : error
+}
 
 export interface ParameterRowState {
-  field: ParameterField
+  spec: ParamSpec
   raw: string | boolean
   value: number | boolean | null
   error: string | null
-  errorParams: Record<string, string | number> | null
   serverError: string | null
   dirty: boolean
   touched: boolean
@@ -24,85 +37,119 @@ export interface UseParameterFormResult {
   setRaw: (name: string, raw: string | boolean) => void
   markTouched: (name: string) => void
   validateAll: () => { allValid: boolean; firstErrorName: string | null }
-  loadFromServer: (parameters: Parameter[]) => void
-  applyServerResults: (names: string[], results: SetParametersResult[]) => void
+  loadFromServer: (states: Map<string, ParamState>) => void
+  applyServerResults: (names: string[], results: SetParamResult[]) => void
   resetToServer: () => void
   dirtyNames: () => string[]
-  buildDirtyParameters: () => Parameter[]
-  getServerRaw: (name: string) => string | boolean | undefined
+  buildDirtyEdits: () => ParamEdit[]
+  getServerValue: (name: string) => number | boolean | undefined
+  /** Validate candidate raw values without committing; returns failing names. */
+  validateCandidates: (candidates: Record<string, string | boolean>) => string[]
 }
 
-function defaultRaw(field: ParameterField): string | boolean {
-  if (field.kind === 'bool') return Boolean(field.defaultValue)
-  return String(field.defaultValue)
+function rawOf(spec: ParamSpec, value: number | boolean): string | boolean {
+  if (spec.rosType === 'bool') return Boolean(value)
+  return String(value)
 }
 
-function readWireRaw(parameter: Parameter, field: ParameterField): string | boolean {
-  const v = parameter.value
-  switch (v.type) {
-    case PARAMETER_TYPE.BOOL:
-      return Boolean(v.bool_value)
-    case PARAMETER_TYPE.INTEGER:
-      return String(v.integer_value)
-    case PARAMETER_TYPE.DOUBLE:
-      return String(v.double_value ?? 0)
-    default:
-      return defaultRaw(field)
+function defaultRaw(spec: ParamSpec): string | boolean {
+  return rawOf(spec, spec.default)
+}
+
+/** Parse a raw form value into a typed value, or null when blank/invalid. */
+function parseRaw(spec: ParamSpec, raw: string | boolean): number | boolean | null {
+  if (spec.rosType === 'bool') return Boolean(raw)
+  const str = typeof raw === 'string' ? raw.trim() : String(raw)
+  if (str === '') return null
+  const num = Number(str)
+  return Number.isNaN(num) ? null : num
+}
+
+function computeError(
+  spec: ParamSpec,
+  raw: string | boolean,
+  value: number | boolean | null,
+  currentValues: Map<string, number | boolean>,
+): string | null {
+  if (spec.rosType === 'bool') return null
+  if (typeof raw === 'string' && raw.trim() === '') return ERR_REQUIRED
+  if (value === null || typeof value !== 'number') return ERR_NOT_A_NUMBER
+  return validateParam(spec, value, currentValues)
+}
+
+interface BuildContext {
+  serverValues: Map<string, number | boolean>
+  prev?: Record<string, ParameterRowState>
+}
+
+function buildRows(
+  specs: ParamSpec[],
+  rawByName: Record<string, string | boolean>,
+  ctx: BuildContext,
+): Record<string, ParameterRowState> {
+  const parsed = new Map<string, number | boolean | null>()
+  for (const spec of specs) parsed.set(spec.name, parseRaw(spec, rawByName[spec.name]))
+
+  // Resolve the "current" value of every parameter so cross-parameter bounds
+  // (e.g. min/max lookahead) validate against in-progress edits.
+  const currentValues = new Map<string, number | boolean>()
+  for (const spec of specs) {
+    const p = parsed.get(spec.name)
+    if (p !== null && p !== undefined) currentValues.set(spec.name, p)
+    else if (ctx.serverValues.has(spec.name))
+      currentValues.set(spec.name, ctx.serverValues.get(spec.name)!)
+    else currentValues.set(spec.name, spec.default)
   }
-}
 
-function buildRow(field: ParameterField, raw: string | boolean): ParameterRowState {
-  const result = validate(field, raw)
-  return {
-    field,
-    raw,
-    value: result.ok ? result.value : null,
-    error: result.ok ? null : result.error,
-    errorParams: result.ok ? null : (result.params ?? null),
-    serverError: null,
-    dirty: false,
-    touched: false,
+  const rows: Record<string, ParameterRowState> = {}
+  for (const spec of specs) {
+    const raw = rawByName[spec.name]
+    const value = parsed.get(spec.name) ?? null
+    const serverRaw = ctx.serverValues.has(spec.name)
+      ? rawOf(spec, ctx.serverValues.get(spec.name)!)
+      : defaultRaw(spec)
+    rows[spec.name] = {
+      spec,
+      raw,
+      value,
+      error: computeError(spec, raw, value, currentValues),
+      serverError: ctx.prev?.[spec.name]?.serverError ?? null,
+      dirty: raw !== serverRaw,
+      touched: ctx.prev?.[spec.name]?.touched ?? false,
+    }
   }
+  return rows
 }
 
-export function useParameterForm(fields: ParameterField[]): UseParameterFormResult {
-  const order = useMemo(() => fields.map((f) => f.name), [fields])
-  const fieldByName = useMemo(() => {
-    const map: Record<string, ParameterField> = {}
-    for (const f of fields) map[f.name] = f
-    return map
-  }, [fields])
+export function useParameterForm(specs: ParamSpec[]): UseParameterFormResult {
+  const order = useMemo(() => specs.map((s) => s.name), [specs])
+  const serverValues = useRef<Map<string, number | boolean>>(new Map())
 
   const [rows, setRows] = useState<Record<string, ParameterRowState>>(() => {
-    const initial: Record<string, ParameterRowState> = {}
-    for (const f of fields) initial[f.name] = buildRow(f, defaultRaw(f))
-    return initial
+    const rawByName: Record<string, string | boolean> = {}
+    for (const spec of specs) rawByName[spec.name] = defaultRaw(spec)
+    return buildRows(specs, rawByName, { serverValues: new Map() })
   })
 
-  const lastServerRaw = useRef<Record<string, string | boolean>>({})
+  const rawSnapshot = useCallback(
+    (source: Record<string, ParameterRowState>): Record<string, string | boolean> => {
+      const rawByName: Record<string, string | boolean> = {}
+      for (const name of order) rawByName[name] = source[name].raw
+      return rawByName
+    },
+    [order],
+  )
 
   const setRaw = useCallback(
     (name: string, raw: string | boolean) => {
-      const field = fieldByName[name]
-      if (!field) return
       setRows((prev) => {
-        const result = validate(field, raw)
-        const snapshot = lastServerRaw.current[name]
-        const dirty = snapshot === undefined ? true : raw !== snapshot
-        const next: ParameterRowState = {
-          field,
-          raw,
-          value: result.ok ? result.value : null,
-          error: result.ok ? null : result.error,
-          errorParams: result.ok ? null : (result.params ?? null),
-          serverError: prev[name]?.serverError ?? null,
-          dirty,
-          touched: prev[name]?.touched ?? false,
-        }
-        return { ...prev, [name]: next }
+        if (!prev[name]) return prev
+        const rawByName = rawSnapshot(prev)
+        rawByName[name] = raw
+        return buildRows(specs, rawByName, { serverValues: serverValues.current, prev })
       })
     },
-    [fieldByName],
+    [specs, rawSnapshot],
   )
 
   const markTouched = useCallback((name: string) => {
@@ -114,109 +161,106 @@ export function useParameterForm(fields: ParameterField[]): UseParameterFormResu
   }, [])
 
   const validateAll = useCallback((): { allValid: boolean; firstErrorName: string | null } => {
-    let firstErrorName: string | null = null
     for (const name of order) {
-      const row = rows[name]
-      if (row?.error) {
-        firstErrorName = name
-        break
-      }
+      if (rows[name]?.error) return { allValid: false, firstErrorName: name }
     }
-    return { allValid: firstErrorName === null, firstErrorName }
+    return { allValid: true, firstErrorName: null }
   }, [order, rows])
 
   const loadFromServer = useCallback(
-    (parameters: Parameter[]) => {
-      const byName: Record<string, Parameter> = {}
-      for (const p of parameters) byName[p.name] = p
-
-      setRows((prev) => {
-        const next: Record<string, ParameterRowState> = { ...prev }
-        for (const name of order) {
-          const field = fieldByName[name]
-          const wire = byName[name]
-          if (!field) continue
-          if (!wire) {
-            lastServerRaw.current[name] = defaultRaw(field)
-            continue
-          }
-          const raw = readWireRaw(wire, field)
-          lastServerRaw.current[name] = raw
-          next[name] = buildRow(field, raw)
-        }
-        return next
-      })
+    (states: Map<string, ParamState>) => {
+      const sv = new Map<string, number | boolean>()
+      // int64 params arrive as BigInt; coerce to a plain number so formatting
+      // (.toFixed, etc.) and comparisons work uniformly.
+      for (const [name, state] of states)
+        sv.set(name, typeof state.value === 'boolean' ? state.value : Number(state.value))
+      serverValues.current = sv
+      const rawByName: Record<string, string | boolean> = {}
+      for (const spec of specs) {
+        rawByName[spec.name] = sv.has(spec.name)
+          ? rawOf(spec, sv.get(spec.name)!)
+          : defaultRaw(spec)
+      }
+      setRows(buildRows(specs, rawByName, { serverValues: sv }))
     },
-    [order, fieldByName],
+    [specs],
   )
 
-  const applyServerResults = useCallback((names: string[], results: SetParametersResult[]) => {
-    const lengthMismatch = results.length !== names.length
-    if (lengthMismatch) {
-      console.warn(
-        '[useParameterForm] setParameters returned',
-        results.length,
-        'results for',
-        names.length,
-        'inputs',
-      )
-    }
-    setRows((prev) => {
-      const next: Record<string, ParameterRowState> = { ...prev }
-      names.forEach((name, i) => {
-        const row = prev[name]
-        if (!row) return
-        if (lengthMismatch) {
-          next[name] = { ...row, serverError: ERR_RESULT_LENGTH_MISMATCH }
-          return
-        }
-        const result = results[i]
-        if (result.successful) {
-          lastServerRaw.current[name] = row.raw
-          next[name] = { ...row, serverError: null, dirty: false }
-        } else {
-          next[name] = {
-            ...row,
-            serverError: result.reason || ERR_SERVER_REJECTED,
-          }
-        }
-      })
-      return next
-    })
-  }, [])
-
   const resetToServer = useCallback(() => {
-    setRows((prev) => {
-      const next: Record<string, ParameterRowState> = { ...prev }
-      for (const name of order) {
-        const field = fieldByName[name]
-        if (!field) continue
-        const snapshot = lastServerRaw.current[name]
-        const raw = snapshot ?? defaultRaw(field)
-        next[name] = buildRow(field, raw)
-      }
-      return next
-    })
-  }, [order, fieldByName])
+    const sv = serverValues.current
+    const rawByName: Record<string, string | boolean> = {}
+    for (const spec of specs) {
+      rawByName[spec.name] = sv.has(spec.name) ? rawOf(spec, sv.get(spec.name)!) : defaultRaw(spec)
+    }
+    setRows(buildRows(specs, rawByName, { serverValues: sv }))
+  }, [specs])
+
+  const applyServerResults = useCallback(
+    (names: string[], results: SetParamResult[]) => {
+      const mismatch = results.length !== names.length
+      setRows((prev) => {
+        const rawByName = rawSnapshot(prev)
+        if (!mismatch) {
+          // Promote successfully-applied edits to the new server snapshot and
+          // normalise their raw text so the row is no longer marked dirty.
+          names.forEach((name, i) => {
+            const row = prev[name]
+            if (!row || !results[i].successful || row.value === null) return
+            serverValues.current.set(name, row.value)
+            rawByName[name] = rawOf(row.spec, row.value)
+          })
+        }
+        const rebuilt = buildRows(specs, rawByName, { serverValues: serverValues.current, prev })
+        names.forEach((name, i) => {
+          if (!rebuilt[name]) return
+          if (mismatch) rebuilt[name].serverError = ERR_RESULT_LENGTH_MISMATCH
+          else if (!results[i].successful)
+            rebuilt[name].serverError = results[i].reason || ERR_SERVER_REJECTED
+          else rebuilt[name].serverError = null
+        })
+        return rebuilt
+      })
+    },
+    [specs, rawSnapshot],
+  )
 
   const dirtyNames = useCallback((): string[] => {
     return order.filter((name) => rows[name]?.dirty)
   }, [order, rows])
 
-  const getServerRaw = useCallback((name: string): string | boolean | undefined => {
-    return lastServerRaw.current[name]
+  const getServerValue = useCallback((name: string): number | boolean | undefined => {
+    return serverValues.current.get(name)
   }, [])
 
-  const buildDirtyParameters = useCallback((): Parameter[] => {
-    const result: Parameter[] = []
+  const buildDirtyEdits = useCallback((): ParamEdit[] => {
+    const edits: ParamEdit[] = []
     for (const name of order) {
       const row = rows[name]
       if (!row?.dirty) continue
       if (row.error || row.value === null) return []
-      result.push(buildParameterFromField(row.field, row.value))
+      edits.push({ spec: row.spec, value: row.value })
     }
-    return result
+    return edits
   }, [order, rows])
+
+  // Dry-run validation for a candidate set (e.g. an import) without mutating
+  // form state. Returns the names of candidates that would fail validation,
+  // evaluated against current values so cross-parameter bounds are respected.
+  const validateCandidates = useCallback(
+    (candidates: Record<string, string | boolean>): string[] => {
+      const rawByName: Record<string, string | boolean> = {}
+      for (const name of order) rawByName[name] = rows[name].raw
+      const candidateNames: string[] = []
+      for (const [name, raw] of Object.entries(candidates)) {
+        if (rawByName[name] === undefined) continue
+        rawByName[name] = raw
+        candidateNames.push(name)
+      }
+      const candidateRows = buildRows(specs, rawByName, { serverValues: serverValues.current })
+      return candidateNames.filter((name) => candidateRows[name].error)
+    },
+    [order, rows, specs],
+  )
 
   return {
     rows,
@@ -228,7 +272,8 @@ export function useParameterForm(fields: ParameterField[]): UseParameterFormResu
     applyServerResults,
     resetToServer,
     dirtyNames,
-    buildDirtyParameters,
-    getServerRaw,
+    buildDirtyEdits,
+    getServerValue,
+    validateCandidates,
   }
 }

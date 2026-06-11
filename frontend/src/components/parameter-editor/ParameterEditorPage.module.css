@@ -1,7 +1,7 @@
 .shell {
   /* Parameter editor theme tokens — scoped to this page's subtree. */
-  --pe-bg-page: #0c0c0e;
-  --pe-bg-panel: #111114;
+  --pe-bg-page: var(--mui-palette-background-default);
+  --pe-bg-panel: var(--mui-palette-background-default);
   --pe-bg-footer: #0e0e11;
   --pe-bg-input: #0c0c0e;
 
@@ -15,7 +15,7 @@
   --pe-border-footer: #1a1a1f;
   --pe-border-header-bottom: #1e1a1a;
 
-  --pe-text-primary: #e0e0e0;
+  --pe-text-primary: var(--mui-palette-text-primary);
   --pe-text-strong: #e8e8e8;
   --pe-text-bright: #ebebeb;
   --pe-text-muted: #b8b8b8;
@@ -28,15 +28,15 @@
 
   /* Sourced from MUI theme (see theme.ts: palette.primary.main). */
   --pe-accent: var(--mui-palette-primary-main);
-  --pe-accent-dark: #c0392b;
+  --pe-accent-dark: var(--mui-palette-primary-dark);
   --pe-accent-readonly-text: #c07a4a;
   --pe-accent-readonly-bg: #1e1208;
   --pe-accent-readonly-border: #3a2010;
 
   --pe-led-off: #4a1a1a;
-  --pe-led-warn: #f59e0b;
+  --pe-led-warn: var(--mui-palette-warning-main);
   --pe-led-warn-glow: #f59e0b99;
-  --pe-led-ok: #22c55e;
+  --pe-led-ok: var(--mui-palette-success-main);
   --pe-led-ok-glow: #22c55e99;
 
   --pe-thumb: #e8e8e8;
@@ -53,13 +53,13 @@
   --pe-error-text: #8a4a4a;
   --pe-error-text-strong: #d97a7a;
 
-  --pe-font-mono: 'Courier New', Courier, monospace;
-
-  margin: -16px;
+  margin: 0;
+  /* Fill the viewport below the fixed 64px AppBar/Toolbar so the footer sits
+     flush at the bottom of the page. */
   height: calc(100vh - 64px);
   background: var(--pe-bg-page);
   color: var(--pe-text-primary);
-  font-family: var(--pe-font-mono);
+  font-family: inherit;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -81,13 +81,6 @@
   display: flex;
   align-items: center;
   gap: 14px;
-}
-
-.titleStripe {
-  width: 4px;
-  height: 42px;
-  background: var(--pe-accent-dark);
-  flex-shrink: 0;
 }
 
 .title {
@@ -130,12 +123,13 @@
 
 .body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 20px 28px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 40px;
 }
 
 .banner {
@@ -166,6 +160,41 @@
 
 .grid > * {
   min-width: 0;
+}
+
+/* View-mode toggle (Cards / Compact) */
+.viewToggle {
+  display: inline-flex;
+  border: 1px solid var(--pe-border-pill);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.viewToggleButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1a1a1d;
+  border: none;
+  color: var(--pe-text-faint);
+  padding: 7px 12px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.viewToggleButton:hover:not(.viewToggleButtonActive) {
+  color: var(--pe-text-muted);
+}
+
+.viewToggleButton:not(:last-child) {
+  border-right: 1px solid var(--pe-border-pill);
+}
+
+.viewToggleButtonActive {
+  background: var(--pe-accent-dark);
+  color: var(--pe-text-bright);
 }
 
 .authTile {
@@ -223,7 +252,7 @@
   border: 1px solid var(--pe-border-input);
   border-radius: 4px;
   color: var(--pe-text-primary);
-  font-family: var(--pe-font-mono);
+  font-family: inherit;
   font-size: 15px;
   padding: 10px 14px;
   outline: none;
@@ -252,7 +281,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  margin: 8px 0;
+  margin: 0 0 18px;
 }
 
 .dividerLine {
@@ -262,10 +291,22 @@
 }
 
 .dividerLabel {
-  font-size: 10px;
-  letter-spacing: 3px;
-  color: var(--pe-text-trace);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  letter-spacing: 2.5px;
+  color: var(--pe-text-bright);
   text-transform: uppercase;
+  font-weight: 700;
+}
+
+.dividerLabel::before {
+  content: '';
+  width: 4px;
+  height: 18px;
+  background: var(--pe-accent);
+  border-radius: 2px;
 }
 
 .footer {
@@ -275,7 +316,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 20px;
-  background: var(--pe-bg-footer);
+  background: var(--pe-bg-page);
   flex-shrink: 0;
 }
 

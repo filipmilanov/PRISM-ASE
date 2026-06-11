@@ -5,6 +5,7 @@
       "/fsds/control_command": "42/fsds/control_command/fs_msgs::msg::dds_::ControlCommand_/RIHS01_8017541b748d956d6360e1fe2bd17d04a4c9aa148436cabda1f3c5bbc7dfc62e",
       "/fsds/testing_only/odom": "42/fsds/testing_only/odom/nav_msgs::msg::dds_::Odometry_/RIHS01_3cc97dc7fb7502f8714462c526d369e35b603cfc34d946e3f2eda2766dfec6e0",
       "/fsds/prism/testing_only/track": "42/fsds/prism/testing_only/track/fs_msgs::msg::dds_::Track_/RIHS01_905efa90612b45947d8147e7288925f98af03078c7b14655eea0c873cd515325",
+      "/fsds/prism/loaded_track": "42/fsds/prism/loaded_track/std_msgs::msg::dds_::String_/RIHS01_df668c740482bbd48fb39d76a70dfd4bd59db1288021743503259e948f6b1a18",
       "/fsds/prism/testing_only/extra_info": "42/fsds/prism/testing_only/extra_info/fs_msgs::msg::dds_::ExtraInfo_/RIHS01_fa17f61b949af259466ef3eeb8b1e097f04d3d7230075a9d760eb9725a2a8630",
       "/fsds/testing_only/controller_probe": "42/fsds/testing_only/controller_probe/fs_msgs::msg::dds_::ControllerProbe_/RIHS01_88f7031e8cda57a6c9ae1e19fdc2ec5e019c0fdf9bd9cc1665ee8776d25dbfa1",
       "/clock": "42/clock/rosgraph_msgs::msg::dds_::Clock_/RIHS01_692f7a66e93a3c83e71765d033b60349ba68023a8c689a79e48078bcb5c58564",
@@ -14,6 +15,10 @@
       "/paths/global_path": "42/paths/global_path/nav_msgs::msg::dds_::Path_/RIHS01_1957a5bb3cee5da65c4e52e52b65a93df227efce4c20f8458b36e73066ca334b"
     },
     "services": {
+      "/dv_path_follower/get_raceline": "42/dv_path_follower/get_raceline/fs_msgs::srv::dds_::GetRaceline_/RIHS01_b6347b712cc3d93ef46554cf2abc3a7316a6b0efab6b4a317f40d4f464e2dc6b",
+      "/dv_path_follower/set_raceline": "42/dv_path_follower/set_raceline/fs_msgs::srv::dds_::SetRaceline_/RIHS01_1e8d68eee29dd987b34a4e3b9e781f654daf2a0f47f41a03a9b214a0442ebdb5",
+      "/dv_raceline_optimizer/get_status": "42/dv_raceline_optimizer/get_status/fs_msgs::srv::dds_::GetRacelineOptimizerStatus_/RIHS01_98555da49c873ef04af97d1847abf7b6cf1ae4e89d0deb1f6ace7b4625e57d0c",
+      "/dv_raceline_optimizer/optimize_raceline": "42/dv_raceline_optimizer/optimize_raceline/fs_msgs::srv::dds_::OptimizeRaceline_/RIHS01_b83ec6e16b92b8c245d598360f91e2052ebf18c8ed8627dcf75ad17db9c5315b",
       "/dv_path_follower/get_parameters": "42/dv_path_follower/get_parameters/rcl_interfaces::srv::dds_::GetParameters_/RIHS01_bf9803d5c74cf989a5de3e0c2e99444599a627c7ff75f97b8c05b01003675cbc",
       "/dv_path_follower/set_parameters": "42/dv_path_follower/set_parameters/rcl_interfaces::srv::dds_::SetParameters_/RIHS01_56eed9a67e169f9cb6c1f987bc88f868c14a8fc9f743a263bc734c154015d7e0",
       "/dv_path_follower/describe_parameters": "42/dv_path_follower/describe_parameters/rcl_interfaces::srv::dds_::DescribeParameters_/RIHS01_845b484d71eb0673dae682f2e3ba3c4851a65a3dcfb97bddd82c5b57e91e4cff",
@@ -48,6 +53,13 @@
         "ddsTypeName": "fs_msgs::msg::dds_::Track_",
         "typeHash": "RIHS01_905efa90612b45947d8147e7288925f98af03078c7b14655eea0c873cd515325",
         "zenohKeyExpr": "42/fsds/prism/testing_only/track/fs_msgs::msg::dds_::Track_/RIHS01_905efa90612b45947d8147e7288925f98af03078c7b14655eea0c873cd515325"
+      },
+      "/fsds/prism/loaded_track": {
+        "rosType": "std_msgs/String",
+        "schemaName": "std_msgs/String",
+        "ddsTypeName": "std_msgs::msg::dds_::String_",
+        "typeHash": "RIHS01_df668c740482bbd48fb39d76a70dfd4bd59db1288021743503259e948f6b1a18",
+        "zenohKeyExpr": "42/fsds/prism/loaded_track/std_msgs::msg::dds_::String_/RIHS01_df668c740482bbd48fb39d76a70dfd4bd59db1288021743503259e948f6b1a18"
       },
       "/fsds/prism/testing_only/extra_info": {
         "rosType": "fs_msgs/ExtraInfo",
@@ -100,6 +112,30 @@
       }
     },
     "services": {
+      "/dv_path_follower/get_raceline": {
+        "rosType": "fs_msgs/srv/GetRaceline",
+        "ddsTypeName": "fs_msgs::srv::dds_::GetRaceline_",
+        "typeHash": "RIHS01_b6347b712cc3d93ef46554cf2abc3a7316a6b0efab6b4a317f40d4f464e2dc6b",
+        "zenohKeyExpr": "42/dv_path_follower/get_raceline/fs_msgs::srv::dds_::GetRaceline_/RIHS01_b6347b712cc3d93ef46554cf2abc3a7316a6b0efab6b4a317f40d4f464e2dc6b"
+      },
+      "/dv_path_follower/set_raceline": {
+        "rosType": "fs_msgs/srv/SetRaceline",
+        "ddsTypeName": "fs_msgs::srv::dds_::SetRaceline_",
+        "typeHash": "RIHS01_1e8d68eee29dd987b34a4e3b9e781f654daf2a0f47f41a03a9b214a0442ebdb5",
+        "zenohKeyExpr": "42/dv_path_follower/set_raceline/fs_msgs::srv::dds_::SetRaceline_/RIHS01_1e8d68eee29dd987b34a4e3b9e781f654daf2a0f47f41a03a9b214a0442ebdb5"
+      },
+      "/dv_raceline_optimizer/get_status": {
+        "rosType": "fs_msgs/srv/GetRacelineOptimizerStatus",
+        "ddsTypeName": "fs_msgs::srv::dds_::GetRacelineOptimizerStatus_",
+        "typeHash": "RIHS01_98555da49c873ef04af97d1847abf7b6cf1ae4e89d0deb1f6ace7b4625e57d0c",
+        "zenohKeyExpr": "42/dv_raceline_optimizer/get_status/fs_msgs::srv::dds_::GetRacelineOptimizerStatus_/RIHS01_98555da49c873ef04af97d1847abf7b6cf1ae4e89d0deb1f6ace7b4625e57d0c"
+      },
+      "/dv_raceline_optimizer/optimize_raceline": {
+        "rosType": "fs_msgs/srv/OptimizeRaceline",
+        "ddsTypeName": "fs_msgs::srv::dds_::OptimizeRaceline_",
+        "typeHash": "RIHS01_b83ec6e16b92b8c245d598360f91e2052ebf18c8ed8627dcf75ad17db9c5315b",
+        "zenohKeyExpr": "42/dv_raceline_optimizer/optimize_raceline/fs_msgs::srv::dds_::OptimizeRaceline_/RIHS01_b83ec6e16b92b8c245d598360f91e2052ebf18c8ed8627dcf75ad17db9c5315b"
+      },
       "/dv_path_follower/get_parameters": {
         "rosType": "rcl_interfaces/srv/GetParameters",
         "ddsTypeName": "rcl_interfaces::srv::dds_::GetParameters_",

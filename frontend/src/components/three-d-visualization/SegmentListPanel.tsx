@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, memo } from 'react'
 import Paper from '@mui/material/Paper'
 import List from '@mui/material/List'
 import ListItemButton from '@mui/material/ListItemButton'
@@ -7,6 +7,7 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useTranslation } from 'react-i18next'
 import { MAX_SEGMENT_LABEL_DISPLAY_LENGTH } from './trackSegments'
+import { overlayPanelSx } from './hudStyles'
 
 interface SegmentListPanelProps {
   segmentNames: string[]
@@ -24,7 +25,7 @@ interface SegmentListPanelProps {
  * Hovering a segment in the 3D view highlights its entry here.
  * Click an entry or the segment in 3D to edit its name inline.
  */
-export function SegmentListPanel({
+export const SegmentListPanel = memo(function SegmentListPanel({
   segmentNames,
   hoveredSegmentIndex,
   selectedSegmentIndex,
@@ -38,17 +39,11 @@ export function SegmentListPanel({
   return (
     <Paper
       sx={{
+        ...overlayPanelSx,
         position: 'absolute',
         left: 'var(--prism-overlay-panel-gap)',
-        top: 'var(--prism-overlay-panel-top)',
         width: 'var(--prism-segment-list-panel-width)',
         maxHeight: 'calc(100% - var(--prism-overlay-panel-top) - var(--prism-overlay-panel-gap))',
-        overflowY: 'auto',
-        zIndex: 'var(--prism-overlay-panel-z-index)',
-        bgcolor: 'var(--prism-overlay-panel-bg)',
-        backdropFilter: 'var(--prism-overlay-panel-backdrop-filter)',
-        border: 'var(--prism-overlay-panel-border)',
-        borderRadius: 1,
       }}
     >
       <Typography
@@ -69,7 +64,7 @@ export function SegmentListPanel({
       <List dense disablePadding>
         {segmentNames.map((name, index) => (
           <SegmentListItem
-            key={index}
+            key={name}
             index={index}
             name={name}
             isHovered={hoveredSegmentIndex === index}
@@ -84,9 +79,9 @@ export function SegmentListPanel({
       </List>
     </Paper>
   )
-}
+})
 
-function SegmentListItem({
+const SegmentListItem = memo(function SegmentListItem({
   index,
   name,
   isHovered,
@@ -202,4 +197,4 @@ function SegmentListItem({
       />
     </ListItemButton>
   )
-}
+})

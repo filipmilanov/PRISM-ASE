@@ -7,6 +7,7 @@
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import { getReader, getWriter } from './cdr'
 import { callService, ZenohQueryTransport } from './zenoh-client'
+import { NANOSECONDS_PER_SECOND } from '../constants'
 import {
   PARAM_TYPE,
   PARAMETER_CATALOG,
@@ -231,7 +232,7 @@ export async function subscribeParameterEvents(
         }
         if (!event.changed_parameters || event.changed_parameters.length === 0) return
 
-        const ts = event.stamp.sec + event.stamp.nanosec / 1e9
+        const ts = event.stamp.sec + event.stamp.nanosec / NANOSECONDS_PER_SECOND
         const updates = new Map<string, ParamState>()
         for (const p of event.changed_parameters) {
           const spec = cat.get(p.name)

@@ -3,12 +3,7 @@
  * Used by both the fsds-monitor and the telemetry visualization.
  */
 
-export const PARAM_TYPE = {
-  BOOL: 1,
-  INTEGER: 2,
-  DOUBLE: 3,
-  STRING: 4,
-} as const
+export { PARAM_TYPE } from '../constants'
 
 export interface ParamSpec {
   name: string

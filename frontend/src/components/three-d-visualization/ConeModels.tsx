@@ -1,18 +1,21 @@
-import { useMemo, useLayoutEffect, useRef, useEffect } from 'react'
+import { useMemo, useLayoutEffect, useRef, useEffect, memo } from 'react'
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
 import { enuPositionToThreeInto, enuQuatToThreeInto } from './coords'
 import type { Quat, Vec3 } from '../../zenoh/types'
-
-// fs_msgs/Cone color enum: BLUE=0, YELLOW=1, ORANGE_BIG=2, ORANGE_SMALL=3, UNKNOWN=4
-const BLUE = 0
-const YELLOW = 1
-const ORANGE_BIG = 2
-const ORANGE_SMALL = 3
+import {
+  FS_CONE_COLOR_BLUE,
+  FS_CONE_COLOR_YELLOW,
+  FS_CONE_COLOR_ORANGE_BIG,
+  FS_CONE_COLOR_ORANGE_SMALL,
+} from '../../constants'
 
 /** A single cone from the track message. */
 export interface ConeDatum {
+  /** Live FSDS physics pose, used for rendering knocked/moved cones. */
   position: Vec3
+  /** Static track-definition position, used for identity and optimizer track JSON. */
+  startingPosition: Vec3
   /** Live FSDS physics orientation — cones can be tipped over. */
   orientation: Quat
   color: number
@@ -26,23 +29,28 @@ interface ConeModelsProps {
 
 /** Model paths keyed by cone color enum value. */
 const CONE_MODEL_PATHS: Record<number, string> = {
-  [BLUE]: '/models/traffic-cone-mini-blue.glb',
-  [YELLOW]: '/models/traffic-cone-mini-yellow.glb',
-  [ORANGE_BIG]: '/models/traffic-cone-big-orange.glb',
-  [ORANGE_SMALL]: '/models/traffic-cone-mini-orange.glb',
+  [FS_CONE_COLOR_BLUE]: '/models/traffic-cone-mini-blue.glb',
+  [FS_CONE_COLOR_YELLOW]: '/models/traffic-cone-mini-yellow.glb',
+  [FS_CONE_COLOR_ORANGE_BIG]: '/models/traffic-cone-big-orange.glb',
+  [FS_CONE_COLOR_ORANGE_SMALL]: '/models/traffic-cone-mini-orange.glb',
 }
 
-const SUPPORTED_COLORS = [BLUE, YELLOW, ORANGE_BIG, ORANGE_SMALL] as const
+const SUPPORTED_COLORS = [
+  FS_CONE_COLOR_BLUE,
+  FS_CONE_COLOR_YELLOW,
+  FS_CONE_COLOR_ORANGE_BIG,
+  FS_CONE_COLOR_ORANGE_SMALL,
+] as const
 
 /** Renders all track cones, instanced and partitioned by color. */
-export function ConeModels({ cones }: ConeModelsProps) {
+export const ConeModels = memo(function ConeModels({ cones }: ConeModelsProps) {
   // Partition cones by color (stable array identity when data unchanged).
   const partitioned = useMemo(() => {
     const byColor: Record<number, ConePose[]> = {
-      [BLUE]: [],
-      [YELLOW]: [],
-      [ORANGE_BIG]: [],
-      [ORANGE_SMALL]: [],
+      [FS_CONE_COLOR_BLUE]: [],
+      [FS_CONE_COLOR_YELLOW]: [],
+      [FS_CONE_COLOR_ORANGE_BIG]: [],
+      [FS_CONE_COLOR_ORANGE_SMALL]: [],
     }
     for (const cone of cones) {
       if (cone.color in byColor) {
@@ -64,7 +72,7 @@ export function ConeModels({ cones }: ConeModelsProps) {
       ))}
     </>
   )
-}
+})
 
 // A cone GLB has several primitives (a square base plus a multi-material
 // body). We draw one InstancedMesh per primitive, and they all share the same
@@ -82,7 +90,13 @@ interface ConePart {
   material: THREE.Material | THREE.Material[]
 }
 
-function ConeInstancedGroup({ modelPath, poses }: { modelPath: string; poses: ConePose[] }) {
+const ConeInstancedGroup = memo(function ConeInstancedGroup({
+  modelPath,
+  poses,
+}: {
+  modelPath: string
+  poses: ConePose[]
+}) {
   const { scene } = useGLTF(modelPath)
   const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([])
 
@@ -111,6 +125,23 @@ function ConeInstancedGroup({ modelPath, poses }: { modelPath: string; poses: Co
 
   const count = poses.length
 
+  // Compute a bounding sphere that covers all cone positions. The default bounding
+  // sphere for an instanced mesh only covers a single instance at the origin, which
+  // would cause frustum culling to incorrectly hide cones when the origin leaves
+  // the view. With a correct bounding sphere we can safely enable frustum culling.
+  const boundingSphere = useMemo(() => {
+    if (count === 0) return null
+    const bbox = new THREE.Box3()
+    const points: THREE.Vector3[] = []
+    for (let i = 0; i < count; i++) {
+      points.push(enuPositionToThreeInto(poses[i].position, new THREE.Vector3()))
+    }
+    bbox.setFromPoints(points)
+    const sphere = new THREE.Sphere()
+    bbox.getBoundingSphere(sphere)
+    return sphere
+  }, [count, poses])
+
   // Write each cone's live ENU pose to every primitive's InstancedMesh. The
   // ENU→three conversion already makes an upright cone stand up, so no model
   // correction is needed. (Kept before the early return for the Rules of Hooks.)
@@ -125,9 +156,15 @@ function ConeInstancedGroup({ modelPath, poses }: { modelPath: string; poses: Co
       }
     }
     for (const mesh of meshRefs.current) {
-      if (mesh) mesh.instanceMatrix.needsUpdate = true
+      if (mesh) {
+        mesh.instanceMatrix.needsUpdate = true
+        if (boundingSphere) {
+          mesh.boundingSphere = boundingSphere
+          mesh.frustumCulled = true
+        }
+      }
     }
-  }, [poses, count, parts])
+  }, [poses, count, parts, boundingSphere])
 
   if (parts.length === 0 || count === 0) return null
 
@@ -140,11 +177,8 @@ function ConeInstancedGroup({ modelPath, poses }: { modelPath: string; poses: Co
             meshRefs.current[idx] = m
           }}
           args={[part.geometry, part.material, count]}
-          // The bounding sphere covers only one cone at the origin, so culling
-          // would hide all cones once the origin leaves the view (e.g. chase cam).
-          frustumCulled={false}
         />
       ))}
     </>
   )
-}
+})

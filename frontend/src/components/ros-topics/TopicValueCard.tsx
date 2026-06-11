@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import Box from '@mui/material/Box'
 import Chip from '@mui/material/Chip'
@@ -6,9 +6,10 @@ import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import {
-  RELATIVE_TIME_REFRESH_MS,
   TOPIC_ARRAY_PREVIEW_MAX_ITEMS,
   TOPIC_STRING_PREVIEW_MAX_CHARS,
+  VALUE_TREE_MAX_DEPTH,
+  VALUE_TREE_MAX_NODES,
 } from '../../constants'
 
 export type TopicSampleData = {
@@ -21,25 +22,17 @@ type TopicValueCardProps = {
   rosType: string
   sample: TopicSampleData | null
   error: string | null
+  now: number
 }
 
-/**
- * Returns the current time, backed by `setInterval` so that time reads
- * never happen during render.  The first returned value is 0 (treated as
- * "not yet initialised") until the first interval fires.
- */
-function useNow(): number {
-  const [now, setNow] = useState(0)
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), RELATIVE_TIME_REFRESH_MS)
-    return () => clearInterval(id)
-  }, [])
-  return now
-}
-
-export function TopicValueCard({ rosPath, rosType, sample, error }: TopicValueCardProps) {
+export const TopicValueCard = memo(function TopicValueCard({
+  rosPath,
+  rosType,
+  sample,
+  error,
+  now,
+}: TopicValueCardProps) {
   const { t } = useTranslation()
-  const now = useNow()
 
   const ageLabel =
     sample !== null && now !== 0
@@ -55,7 +48,8 @@ export function TopicValueCard({ rosPath, rosType, sample, error }: TopicValueCa
         <Typography
           variant="subtitle2"
           noWrap
-          sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}
+          className="value-monospace"
+          sx={{ fontSize: '0.8rem' }}
           title={rosPath}
         >
           {rosPath}
@@ -104,11 +98,15 @@ export function TopicValueCard({ rosPath, rosType, sample, error }: TopicValueCa
       </Box>
     </Paper>
   )
-}
+})
 
 /** Unicode subscript digits: '0'→'₀', …, '9'→'₉'. */
 const SUBSCRIPT_DIGITS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'] as const
 const SUBSCRIPT_X = 'ₓ' // U+2093
+
+type RenderBudget = {
+  remaining: number
+}
 
 function toSubscript(n: number): string {
   return String(n)
@@ -158,22 +156,31 @@ function ValueTree({
   value,
   depth,
   rosPath,
+  budget = { remaining: VALUE_TREE_MAX_NODES },
+  seen = new WeakSet<object>(),
 }: {
   label?: string
   value: unknown
   depth: number
   rosPath?: string
+  budget?: RenderBudget
+  seen?: WeakSet<object>
 }) {
   const paddingLeft = depth * 1.5
+
+  if (depth > VALUE_TREE_MAX_DEPTH) {
+    return <TruncatedValue label={label} paddingLeft={paddingLeft} reason="max depth reached" />
+  }
+
+  if (budget.remaining <= 0) {
+    return <TruncatedValue label={label} paddingLeft={paddingLeft} reason="render limit reached" />
+  }
+  budget.remaining -= 1
 
   if (value === null || value === undefined) {
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography
-          variant="body2"
-          component="span"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
-        >
+        <Typography variant="body2" component="span" className="value-monospace">
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Typography
@@ -191,11 +198,7 @@ function ValueTree({
   if (typeof value === 'boolean') {
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography
-          variant="body2"
-          component="span"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
-        >
+        <Typography variant="body2" component="span" className="value-monospace">
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Chip
@@ -213,17 +216,14 @@ function ValueTree({
     const formatted = Number.isInteger(value) ? String(value) : value.toFixed(6)
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography
-          variant="body2"
-          component="span"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
-        >
+        <Typography variant="body2" component="span" className="value-monospace">
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Typography
           variant="body2"
           component="span"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'primary.light' }}
+          className="value-monospace"
+          sx={{ color: 'primary.light' }}
         >
           {formatted}
         </Typography>
@@ -234,17 +234,14 @@ function ValueTree({
   if (typeof value === 'bigint') {
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography
-          variant="body2"
-          component="span"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
-        >
+        <Typography variant="body2" component="span" className="value-monospace">
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Typography
           variant="body2"
           component="span"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'primary.light' }}
+          className="value-monospace"
+          sx={{ color: 'primary.light' }}
         >
           {String(value)}n
         </Typography>
@@ -255,17 +252,14 @@ function ValueTree({
   if (typeof value === 'string') {
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography
-          variant="body2"
-          component="span"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
-        >
+        <Typography variant="body2" component="span" className="value-monospace">
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Typography
           variant="body2"
           component="span"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'success.light' }}
+          className="value-monospace"
+          sx={{ color: 'success.light' }}
         >
           {`"${
             value.length > TOPIC_STRING_PREVIEW_MAX_CHARS
@@ -281,11 +275,7 @@ function ValueTree({
     const bytes = value instanceof ArrayBuffer ? new Uint8Array(value) : value
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography
-          variant="body2"
-          component="span"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
-        >
+        <Typography variant="body2" component="span" className="value-monospace">
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Typography variant="body2" component="span" color="text.secondary">
@@ -299,17 +289,14 @@ function ValueTree({
     const dim = Math.sqrt(value.length)
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography
-          variant="body2"
-          component="span"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
-        >
+        <Typography variant="body2" component="span" className="value-monospace">
           {label !== undefined ? `${label}: ` : ''}
         </Typography>
         <Typography
           variant="body2"
           component="span"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'primary.light' }}
+          className="value-monospace"
+          sx={{ color: 'primary.light' }}
         >
           0{toSubscript(dim)}
           {SUBSCRIPT_X}
@@ -320,15 +307,17 @@ function ValueTree({
   }
 
   if (Array.isArray(value)) {
+    if (seen.has(value)) {
+      return <TruncatedValue label={label} paddingLeft={paddingLeft} reason="circular reference" />
+    }
+    seen.add(value)
+
     const suppressExpansion =
       rosPath === '/fsds/prism/testing_only/track' && (label === 'track' || label === 'centerline')
 
     return (
       <Box sx={{ pl: paddingLeft }}>
-        <Typography
-          variant="body2"
-          sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'text.secondary' }}
-        >
+        <Typography variant="body2" className="value-monospace" sx={{ color: 'text.secondary' }}>
           {label !== undefined ? `${label}: ` : ''}[{value.length} items]
         </Typography>
         {!suppressExpansion && (
@@ -340,6 +329,8 @@ function ValueTree({
                 value={item}
                 depth={depth + 1}
                 rosPath={rosPath}
+                budget={budget}
+                seen={seen}
               />
             ))}
             {value.length > TOPIC_ARRAY_PREVIEW_MAX_ITEMS ? (
@@ -362,15 +353,16 @@ function ValueTree({
   }
 
   if (typeof value === 'object') {
+    if (seen.has(value)) {
+      return <TruncatedValue label={label} paddingLeft={paddingLeft} reason="circular reference" />
+    }
+    seen.add(value)
+
     const entries = Object.entries(value as Record<string, unknown>)
     if (entries.length === 0) {
       return (
         <Box sx={{ pl: paddingLeft }}>
-          <Typography
-            variant="body2"
-            component="span"
-            sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
-          >
+          <Typography variant="body2" component="span" className="value-monospace">
             {label !== undefined ? `${label}: ` : ''}
           </Typography>
           <Typography variant="body2" component="span" color="text.secondary">
@@ -382,15 +374,20 @@ function ValueTree({
     return (
       <Box sx={{ pl: paddingLeft }}>
         {label !== undefined ? (
-          <Typography
-            variant="body2"
-            sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'grey.400' }}
-          >
+          <Typography variant="body2" className="value-monospace" sx={{ color: 'grey.400' }}>
             {label}:
           </Typography>
         ) : null}
         {entries.map(([key, val]) => (
-          <ValueTree key={key} label={key} value={val} depth={depth + 1} rosPath={rosPath} />
+          <ValueTree
+            key={key}
+            label={key}
+            value={val}
+            depth={depth + 1}
+            rosPath={rosPath}
+            budget={budget}
+            seen={seen}
+          />
         ))}
       </Box>
     )
@@ -399,15 +396,37 @@ function ValueTree({
   // Fallback for any other type
   return (
     <Box sx={{ pl: paddingLeft }}>
-      <Typography
-        variant="body2"
-        component="span"
-        sx={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
-      >
+      <Typography variant="body2" component="span" className="value-monospace">
         {label !== undefined ? `${label}: ` : ''}
       </Typography>
       <Typography variant="body2" component="span" color="text.secondary">
         {String(value)}
+      </Typography>
+    </Box>
+  )
+}
+
+function TruncatedValue({
+  label,
+  paddingLeft,
+  reason,
+}: {
+  label: string | undefined
+  paddingLeft: number
+  reason: string
+}) {
+  return (
+    <Box sx={{ pl: paddingLeft }}>
+      <Typography variant="body2" component="span" className="value-monospace">
+        {label !== undefined ? `${label}: ` : ''}
+      </Typography>
+      <Typography
+        variant="body2"
+        component="span"
+        color="text.secondary"
+        sx={{ fontStyle: 'italic' }}
+      >
+        … truncated ({reason})
       </Typography>
     </Box>
   )

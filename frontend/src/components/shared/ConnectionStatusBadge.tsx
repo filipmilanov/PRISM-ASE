@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Box, Chip, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 
@@ -23,7 +24,11 @@ function deriveErrorReason(message: string): string {
   return words.join(' ') || ''
 }
 
-export function ConnectionStatusBadge({ label, status, message }: ConnectionStatusBadgeProps) {
+export const ConnectionStatusBadge = memo(function ConnectionStatusBadge({
+  label,
+  status,
+  message,
+}: ConnectionStatusBadgeProps) {
   const { t } = useTranslation()
 
   const getStatusColor = (): 'default' | 'success' | 'error' | 'warning' => {
@@ -94,4 +99,4 @@ export function ConnectionStatusBadge({ label, status, message }: ConnectionStat
       )}
     </Box>
   )
-}
+})

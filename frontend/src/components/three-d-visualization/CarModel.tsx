@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, memo } from 'react'
 import type { MutableRefObject } from 'react'
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
@@ -18,7 +18,7 @@ interface CarModelProps {
  * Pose is read from a ref and applied imperatively in useFrame so
  * odometry (~250 Hz) never triggers React re-renders.
  */
-export function CarModel({ carPoseRef }: CarModelProps) {
+export const CarModel = memo(function CarModel({ carPoseRef }: CarModelProps) {
   const { scene } = useGLTF('/models/tuwr_edge.glb')
 
   // Clone to avoid mutating the cached original. Hidden until the first
@@ -63,4 +63,4 @@ export function CarModel({ carPoseRef }: CarModelProps) {
   }, [clonedScene])
 
   return <primitive ref={objectRef} object={clonedScene} />
-}
+})

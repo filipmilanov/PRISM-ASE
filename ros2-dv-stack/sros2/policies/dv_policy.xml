@@ -8,6 +8,8 @@
             <service>~/get_parameters</service>
             <service>~/set_parameters</service>
             <service>~/describe_parameters</service>
+            <service>~/get_raceline</service>
+            <service>~/set_raceline</service>
           </services>
           <topics publish="ALLOW">
             <topic>/fsds/control_command</topic>
@@ -35,6 +37,28 @@
             <topic>/fsds/testing_only/odom</topic>
             <topic>/fsds/testing_only/extra_info</topic>
             <topic>/fsds/control_command</topic>
+          </topics>
+        </profile>
+      </profiles>
+    </enclave>
+
+    <enclave path="/dv_raceline_optimizer">
+      <profiles>
+        <profile ns="/dv_raceline_optimizer" node="dv_raceline_optimizer">
+          <services reply="ALLOW">
+            <service>~/get_parameters</service>
+            <service>~/set_parameters</service>
+            <service>~/describe_parameters</service>
+            <service>~/get_status</service>
+            <service>~/optimize_raceline</service>
+          </services>
+          <topics publish="ALLOW">
+            <topic>/rosout</topic>
+            <topic>/parameter_events</topic>
+          </topics>
+          <topics subscribe="ALLOW">
+            <topic>/parameter_events</topic>
+            <topic>/rosout</topic>
           </topics>
         </profile>
       </profiles>

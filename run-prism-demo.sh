@@ -8,10 +8,12 @@ DV_PROJECT="${DV_PROJECT:-prism-demo-dv}"
 VISUAL_OUTPUT=0
 SKIP_BUILD=0
 FORCE_KEYSTORE=0
+FRONTEND_MODE="local"
+REMOTE_FSDS=""
 
 usage() {
   cat <<'EOF'
-Usage: ./run-prism-demo.sh [--visual-output] [--skip-building-images] [--force-generate-keystore]
+Usage: ./run-prism-demo.sh [--visual-output] [--skip-building-images] [--force-generate-keystore] [--frontend <mode>] [--remote-fsds <host>]
 
 Starts the full PRISM demo: FSDS simulator, ROS2 DV stack, and frontend dev server.
 
@@ -19,6 +21,14 @@ Options:
   --visual-output           X11 simulator rendering (requires DISPLAY and NVIDIA GPU).
   --skip-building-images    Skip building DV stack Docker images.
   --force-generate-keystore Force regeneration of the SROS2 keystore (deletes existing).
+  --frontend <mode>         Frontend mode: 'local' (default), 'container', or 'none'.
+                              local:     Run Vite dev server on the host.
+                              container: Run Vite in a Docker container on prism-net.
+                              none:      Skip frontend entirely.
+  --remote-fsds <host>      Run FSDS on a remote host.
+                            The DV stack and frontend still run locally.
+                            FSDS must already be running on the remote host
+                            (ports 7447 and 41451 must be reachable).
 EOF
 }
 
@@ -35,6 +45,18 @@ while [[ $# -gt 0 ]]; do
     --force-generate-keystore)
       FORCE_KEYSTORE=1
       shift
+      ;;
+    --frontend)
+      FRONTEND_MODE="$2"
+      if [[ ! "$FRONTEND_MODE" =~ ^(local|container|none)$ ]]; then
+        echo "Error: --frontend must be 'local', 'container', or 'none'" >&2
+        exit 2
+      fi
+      shift 2
+      ;;
+    --remote-fsds)
+      REMOTE_FSDS="$2"
+      shift 2
       ;;
     --help|-h)
       usage
@@ -92,6 +114,10 @@ DV_COMPOSE=(
 )
 
 DV_IMAGE="dv-stack/dv-path-follower:local"
+DV_REQUIRED_IMAGES=(
+  dv-stack/zenoh-remote-api:local
+  dv-stack/dv-path-follower:local
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -125,7 +151,29 @@ wait_for_service_container() {
   return 1
 }
 
-warn_missing_images() {
+print_network_info() {
+  local net="${PRISM_NETWORK:-prism-net}"
+  if ! docker network inspect "${net}" >/dev/null 2>&1; then
+    return
+  fi
+  echo "  Network (${net}):"
+  docker inspect "${net}" --format '{{range .Containers}}{{printf "    %-30s %s\n" .Name .IPv4Address}}{{end}}' 2>/dev/null
+}
+
+generate_remote_configs() {
+  REMOTE_CONFIG_DIR="$(mktemp -d)"
+  # Zenoh remote-api config: replace zenoh-router with remote host
+  sed "s/zenoh-router/${REMOTE_FSDS}/g" \
+    "${ROOT_DIR}/ros2-dv-stack/config/zenoh-remote-api.json5" \
+    > "${REMOTE_CONFIG_DIR}/zenoh-remote-api.json5"
+  # Zenoh session config for dv-path-follower — written into the existing
+  # config directory so the existing ro mount makes it visible in the container.
+  ZENOH_CONFIG_DIR="${ROOT_DIR}/simulator/fsds/config/zenoh"
+  printf '{\n  mode: "client",\n  connect: {\n    endpoints: ["tcp/%s:7447"]\n  }\n}\n' \
+    "${REMOTE_FSDS}" > "${ZENOH_CONFIG_DIR}/session.remote.json5"
+}
+
+require_fsds_images() {
   local missing=()
   for image in \
     fsds/zenoh-router:local \
@@ -139,9 +187,34 @@ warn_missing_images() {
   done
 
   if [[ "${#missing[@]}" -gt 0 ]]; then
-    echo "Warning: required FSDS images are not present:" >&2
+    echo "ERROR: required FSDS images are not present:" >&2
     printf '  %s\n' "${missing[@]}" >&2
-    echo "Build them with: ./simulator/run-fsds.sh build-images" >&2
+    echo "" >&2
+    echo "Build them with:" >&2
+    echo "  ./simulator/run-fsds.sh build-images" >&2
+    echo "" >&2
+    echo "On a fresh machine, build the packaged simulator artifact first:" >&2
+    echo "  ./simulator/run-fsds.sh rebuild-all" >&2
+    exit 1
+  fi
+}
+
+require_dv_images() {
+  local missing=()
+  local image
+  for image in "${DV_REQUIRED_IMAGES[@]}"; do
+    if ! docker image inspect "${image}" >/dev/null 2>&1; then
+      missing+=("${image}")
+    fi
+  done
+
+  if [[ "${#missing[@]}" -gt 0 ]]; then
+    echo "ERROR: required DV stack images are not present:" >&2
+    printf '  %s\n' "${missing[@]}" >&2
+    echo "" >&2
+    echo "Build them by running without --skip-building-images, or explicitly with:" >&2
+    echo "  docker compose -p ${DV_PROJECT} -f ${ROOT_DIR}/ros2-dv-stack/docker-compose.yml build" >&2
+    exit 1
   fi
 }
 
@@ -150,8 +223,16 @@ warn_missing_images() {
 # ---------------------------------------------------------------------------
 
 FRONTEND_PID=""
+REMOTE_CONFIG_DIR=""
+DV_STARTED=0
+FSDS_STARTED=0
+NETWORK_CREATED=0
 
 cleanup() {
+  if [[ -z "${FRONTEND_PID}" && "${DV_STARTED}" != "1" && "${FSDS_STARTED}" != "1" && "${NETWORK_CREATED}" != "1" && -z "${REMOTE_CONFIG_DIR}" ]]; then
+    return
+  fi
+
   echo ""
   echo "Shutting down..."
 
@@ -160,8 +241,30 @@ cleanup() {
     wait "${FRONTEND_PID}" 2>/dev/null || true
   fi
 
-  "${DV_COMPOSE[@]}" down -v 2>/dev/null || true
-  "${FSDS_COMPOSE[@]}" down -v 2>/dev/null || true
+  if [[ "${FRONTEND_MODE}" == "container" && "${DV_STARTED}" == "1" ]]; then
+    "${DV_COMPOSE[@]}" \
+      -f "${ROOT_DIR}/ros2-dv-stack/compose/docker-compose.frontend.yml" \
+      down -v 2>/dev/null || true
+  fi
+
+  if [[ "${DV_STARTED}" == "1" ]]; then
+    "${DV_COMPOSE[@]}" down -v 2>/dev/null || true
+  fi
+
+  if [[ "${FSDS_STARTED}" == "1" ]]; then
+    "${FSDS_COMPOSE[@]}" down -v 2>/dev/null || true
+  elif [[ "${NETWORK_CREATED}" == "1" ]]; then
+    # In remote mode we created the network manually; DV/frontend won't
+    # remove it because they declare it external.
+    docker network rm "${PRISM_NETWORK:-prism-net}" 2>/dev/null || true
+  fi
+
+  if [[ -n "${REMOTE_CONFIG_DIR}" && -d "${REMOTE_CONFIG_DIR}" ]]; then
+    rm -rf "${REMOTE_CONFIG_DIR}"
+  fi
+  if [[ -n "${REMOTE_FSDS}" ]]; then
+    rm -f "${ROOT_DIR}/simulator/fsds/config/zenoh/session.remote.json5"
+  fi
 }
 trap cleanup EXIT
 
@@ -171,16 +274,29 @@ trap cleanup EXIT
 
 cd "${ROOT_DIR}"
 
+PRISM_NETWORK="${PRISM_NETWORK:-prism-net}"
+export FSDS_NETWORK="${PRISM_NETWORK}"
+
 echo "========================================"
 echo "  PRISM Demo"
 echo "========================================"
 echo ""
-echo "FSDS mode:   $([[ "${VISUAL_OUTPUT}" == "1" ]] && echo "X11 (visual)" || echo "headless")"
+if [[ -n "${REMOTE_FSDS}" ]]; then
+  echo "FSDS host:    ${REMOTE_FSDS} (remote)"
+else
+  echo "FSDS mode:   $([[ "${VISUAL_OUTPUT}" == "1" ]] && echo "X11 (visual)" || echo "headless")"
+fi
 echo "FSDS project: ${FSDS_PROJECT}"
 echo "DV project:   ${DV_PROJECT}"
 echo ""
 
-warn_missing_images
+if [[ -z "${REMOTE_FSDS}" ]]; then
+  require_fsds_images
+fi
+
+if [[ "${SKIP_BUILD}" == "1" ]]; then
+  require_dv_images
+fi
 
 # --- SROS2 keystore ---
 if [[ "${FORCE_KEYSTORE}" == "1" ]]; then
@@ -198,64 +314,188 @@ if [[ ! -d "${ROOT_DIR}/ros2-dv-stack/sros2/keystore/enclaves" ]]; then
   "${ROOT_DIR}/ros2-dv-stack/sros2/generate_keystore.sh"
 fi
 
-# --- Build DV images ---
-if [[ "${SKIP_BUILD}" != "1" ]]; then
-  echo "Building DV stack images..."
-  "${DV_COMPOSE[@]}" build
-fi
-
 # --- FSDS stack ---
-echo ""
-echo "Starting FSDS simulator stack..."
-"${FSDS_COMPOSE[@]}" up -d
+if [[ -n "${REMOTE_FSDS}" ]]; then
+  echo ""
+  echo "Using remote FSDS at ${REMOTE_FSDS} (skipping local FSDS startup)..."
+  generate_remote_configs
+  export PRISM_REMOTE_FSDS_HOST="${REMOTE_FSDS}"
+  export PRISM_REMOTE_ZENOH_API_CONFIG="${REMOTE_CONFIG_DIR}/zenoh-remote-api.json5"
 
-echo "Waiting for FSDS services..."
-wait_for_service_container "${FSDS_PROJECT}" "fsds-control" || exit 1
-wait_for_service_container "${FSDS_PROJECT}" "fsds-bridge" || exit 1
+  # FSDS compose normally creates the network; in remote mode we create it here
+  # so the DV stack and optional frontend container can join it.
+  if ! docker network inspect "${PRISM_NETWORK}" >/dev/null 2>&1; then
+    docker network create "${PRISM_NETWORK}"
+    NETWORK_CREATED=1
+  fi
 
-# Give the bridge a moment to fully initialise ROS2 topics
-sleep 3
+  DV_COMPOSE+=(
+    -f "${ROOT_DIR}/ros2-dv-stack/compose/docker-compose.remote-fsds.yml"
+  )
 
-# --- Pause simulation ---
-echo ""
-echo "Pausing simulation (resume from frontend)..."
-CONTROL_CONTAINER="$(container_for_service "${FSDS_PROJECT}" "fsds-control")"
-if [[ -n "${CONTROL_CONTAINER}" ]]; then
-  docker exec "${CONTROL_CONTAINER}" bash -lc \
-    "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
-     source /opt/fsds/ros_ws/install/setup.bash && \
-     ros2 service call /fsds/prism/pause_simulation sim_control/srv/PauseSimulation '{pause: true}'" \
-    >/dev/null 2>&1 && echo "  Simulation paused." || echo "  Warning: could not pause simulation." >&2
+  # --- Build DV images ---
+  if [[ "${SKIP_BUILD}" != "1" ]]; then
+    echo "Building DV stack images..."
+    "${DV_COMPOSE[@]}" build
+  fi
+else
+  # --- Build DV images ---
+  if [[ "${SKIP_BUILD}" != "1" ]]; then
+    echo "Building DV stack images..."
+    "${DV_COMPOSE[@]}" build
+  fi
+
+  echo ""
+  echo "Starting FSDS simulator stack..."
+  FSDS_STARTED=1
+  "${FSDS_COMPOSE[@]}" up -d
+
+  echo "Waiting for FSDS services..."
+  wait_for_service_container "${FSDS_PROJECT}" "fsds-control" || exit 1
+  wait_for_service_container "${FSDS_PROJECT}" "fsds-bridge" || exit 1
+
+  # Give the bridge a moment to fully initialise ROS2 topics
+  sleep 3
+
+  # --- Pause simulation ---
+  echo ""
+  echo "Pausing simulation (resume from frontend)..."
+  CONTROL_CONTAINER="$(container_for_service "${FSDS_PROJECT}" "fsds-control")"
+  if [[ -n "${CONTROL_CONTAINER}" ]]; then
+    # Wait for the service to be discoverable before calling it
+    echo -n "  Waiting for pause_simulation service "
+    deadline=$((SECONDS + 60))
+    while [[ "${SECONDS}" -lt "${deadline}" ]]; do
+      if docker exec "${CONTROL_CONTAINER}" bash -lc \
+        "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
+         source /opt/fsds/ros_ws/install/setup.bash && \
+         ros2 service list 2>/dev/null | grep -q '/fsds/prism/pause_simulation'" \
+        >/dev/null 2>&1; then
+        echo " found"
+        if docker exec "${CONTROL_CONTAINER}" bash -lc \
+          "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
+           source /opt/fsds/ros_ws/install/setup.bash && \
+           timeout 10 ros2 service call /fsds/prism/pause_simulation sim_control/srv/PauseSimulation '{pause: true}'" \
+          >/dev/null 2>&1; then
+          echo "  Simulation paused."
+          break
+        else
+          echo "  Warning: service call failed." >&2
+          break
+        fi
+      fi
+      sleep 2
+      echo -n "."
+    done
+    if [[ "${SECONDS}" -ge "${deadline}" ]]; then
+      echo " timed out" >&2
+    fi
+  fi
 fi
 
 # --- DV stack ---
 echo ""
 echo "Starting ROS2 DV stack..."
+DV_STARTED=1
 "${DV_COMPOSE[@]}" up -d
 
 echo "Waiting for DV services..."
 wait_for_service_container "${DV_PROJECT}" "zenoh-remote-api" || exit 1
+wait_for_service_container "${DV_PROJECT}" "dv-raceline-optimizer" || exit 1
+
+# --- Network info ---
+echo ""
+echo "Container addresses:"
+print_network_info
 
 # --- Frontend ---
-echo ""
-echo "Installing frontend npm dependencies..."
-cd "${ROOT_DIR}/frontend"
-npm install
+case "${FRONTEND_MODE}" in
+  local)
+    echo ""
+    echo "Installing frontend npm dependencies..."
+    cd "${ROOT_DIR}/frontend"
+    npm install
 
-  # Ensure compiled artifacts (WASM encoder, Rerun blueprint) are up-to-date
-  bash "${ROOT_DIR}/frontend/scripts/ensure-artifacts.sh"
+    # Ensure compiled artifacts (WASM encoder, Rerun blueprint) are up-to-date
+    bash "${ROOT_DIR}/frontend/scripts/ensure-artifacts.sh"
 
-  echo ""
-  echo "Starting frontend dev server..."
-  echo ""
-  echo "========================================"
-echo "  Demo ready!"
-echo "  Open: http://localhost:5173"
-echo "  Press Ctrl+C to stop."
-echo "========================================"
-echo ""
+    echo ""
+    echo "Starting frontend dev server..."
+    echo ""
+    echo "========================================"
+    echo "  Demo ready!"
+    echo "  Open:          http://localhost:5173"
+    echo "  Zenoh router:  ws://localhost:10000"
+    echo "  Press Ctrl+C to stop."
+    echo "========================================"
+    echo ""
 
-npm run dev &
-FRONTEND_PID=$!
+    npm run dev &
+    FRONTEND_PID=$!
 
-wait "${FRONTEND_PID}"
+    wait "${FRONTEND_PID}"
+    ;;
+  container)
+    # Resolve the best Zenoh WebSocket URL for the browser.
+    # Prefer the zenoh-remote-api bridge IP if directly reachable (Linux),
+    # fall back to localhost (published port, works everywhere).
+    ZENOH_CID="$(container_for_service "${DV_PROJECT}" "zenoh-remote-api")"
+    ZENOH_WS_URL="ws://localhost:10000"
+    if [[ -n "${ZENOH_CID}" ]]; then
+      ZENOH_IP="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{if ne .IPAddress ""}}{{.IPAddress}}{{end}}{{end}}' "${ZENOH_CID}" 2>/dev/null)"
+      if [[ -n "${ZENOH_IP}" ]] && nc -z -w 2 "${ZENOH_IP}" 10000 2>/dev/null; then
+        ZENOH_WS_URL="ws://${ZENOH_IP}:10000"
+      fi
+    fi
+    export ZENOH_WS_URL
+
+    echo ""
+    echo "Building and starting frontend container..."
+    "${DV_COMPOSE[@]}" \
+      -f "${ROOT_DIR}/ros2-dv-stack/compose/docker-compose.frontend.yml" \
+      up -d --build frontend
+
+    echo "Waiting for frontend dev server..."
+    until curl -fsS http://localhost:5173 >/dev/null 2>&1; do
+      sleep 1
+    done
+
+    # Check if the container's bridge IP is directly reachable from the host
+    FRONTEND_CID="$(container_for_service "${DV_PROJECT}" "frontend")"
+    FRONTEND_IP=""
+    if [[ -n "${FRONTEND_CID}" ]]; then
+      FRONTEND_IP="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{if ne .IPAddress ""}}{{.IPAddress}}{{end}}{{end}}' "${FRONTEND_CID}" 2>/dev/null)"
+    fi
+    FRONTEND_URL="http://localhost:5173"
+    if [[ -n "${FRONTEND_IP}" ]] && curl -fsS --connect-timeout 2 "http://${FRONTEND_IP}:5173" >/dev/null 2>&1; then
+      FRONTEND_URL="http://${FRONTEND_IP}:5173 (or http://localhost:5173)"
+    fi
+
+    echo ""
+    echo "========================================"
+    echo "  Demo ready!"
+    echo "  Open:          ${FRONTEND_URL}"
+    echo "  Zenoh router:  ${ZENOH_WS_URL}"
+    echo "  Press Ctrl+C to stop."
+    echo "========================================"
+    echo ""
+
+    # Wait forever until Ctrl+C
+    while true; do sleep 1; done
+    ;;
+  none)
+    echo ""
+    echo "========================================"
+    echo "  Demo ready (headless)!"
+    if [[ -n "${REMOTE_FSDS}" ]]; then
+      echo "  FSDS host:    ${REMOTE_FSDS} (remote)"
+    else
+      echo "  FSDS and DV stacks are running."
+    fi
+    echo "  Press Ctrl+C to stop."
+    echo "========================================"
+    echo ""
+    # Wait forever until Ctrl+C
+    while true; do sleep 1; done
+    ;;
+esac

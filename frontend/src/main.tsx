@@ -17,8 +17,9 @@ import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, memo, lazy, Suspense } from 'react'
 
+import MapIcon from '@mui/icons-material/Map'
 import HubIcon from '@mui/icons-material/Hub'
 import TimelineIcon from '@mui/icons-material/Timeline'
 import TuneIcon from '@mui/icons-material/Tune'
@@ -37,26 +38,33 @@ import Tooltip from '@mui/material/Tooltip'
 
 import HomePage from './pages/HomePage.tsx'
 import { ParameterTuningPage } from './pages/ParameterTuningPage.tsx'
-import TelemetryView from './components/telemetry-view/TelemetryView.tsx'
-import RosTopicsView from './components/ros-topics/RosTopicsView.tsx'
-import { ThreeDVisualizationPage } from './components/three-d-visualization/index.ts'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
+
+const TelemetryView = lazy(() => import('./components/telemetry-view/TelemetryView.tsx'))
+const RosTopicsView = lazy(() => import('./components/ros-topics/RosTopicsView.tsx'))
+const ThreeDVisualizationPage = lazy(() =>
+  import('./components/three-d-visualization/index.ts').then((m) => ({
+    default: m.ThreeDVisualizationPage,
+  })),
+)
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
 import { ZenohSessionProvider } from './context/ZenohSessionContext'
 import { ParameterStateProvider } from './context/ParameterStateContext'
 import { SimControlStateProvider } from './context/SimControlStateContext'
-import { SegmentStateProvider } from './context/SegmentStateContext'
 import { RecordingGuardProvider, useRecordingGuard } from './context/RecordingGuardContext'
+import { Loader } from './components/loader/Loader'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { resolveZenohRouterUrl } from './zenoh/config'
+import ConeMap from './pages/ConeMap.tsx'
+import PageNotFound from './pages/PageNotFound.tsx'
 
 const ZENOH_ROUTER_URL = resolveZenohRouterUrl(
   window.location,
   import.meta.env.VITE_ZENOH_ROUTER_URL,
 )
 
-export function Shell() {
+export const Shell = memo(function Shell() {
   const { t } = useTranslation()
   const location = useLocation()
   const [drawerHovered, setDrawerHovered] = useState(false)
@@ -133,6 +141,31 @@ export function Shell() {
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
           <List>
+            <Tooltip title={!drawerHovered ? t('sidebar.coneMap') : ''} placement="right">
+              <ListItemButton
+                onClick={() => requestNavigate('/cone-map')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <MapIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('Track Editor')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
+
             <Tooltip title={!drawerHovered ? t('sidebar.connection') : ''} placement="right">
               <ListItemButton
                 onClick={() => requestNavigate('/zenoh')}
@@ -284,19 +317,27 @@ export function Shell() {
           sx={{ display: location.pathname === '/telemetry' ? 'block' : 'none', height: '100%' }}
         >
           <ErrorBoundary>
-            <TelemetryView isVisible={location.pathname === '/telemetry'} />
+            <Suspense fallback={<Loader />}>
+              <TelemetryView isVisible={location.pathname === '/telemetry'} />
+            </Suspense>
           </ErrorBoundary>
         </Box>
         <Box sx={{ display: location.pathname === '/topics' ? 'block' : 'none', height: '100%' }}>
           <ErrorBoundary>
-            <RosTopicsView />
+            <Suspense fallback={<Loader />}>
+              <RosTopicsView isVisible={location.pathname === '/topics'} />
+            </Suspense>
           </ErrorBoundary>
         </Box>
-        {location.pathname !== '/telemetry' && location.pathname !== '/topics' && <Outlet />}
+        {location.pathname !== '/telemetry' && location.pathname !== '/topics' && (
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
+        )}
       </Box>
     </Box>
   )
-}
+})
 
 const rootElement = document.getElementById('root')
 if (!rootElement) {
@@ -310,23 +351,23 @@ createRoot(rootElement).render(
       <ZenohSessionProvider routerUrl={ZENOH_ROUTER_URL}>
         <ParameterStateProvider>
           <SimControlStateProvider>
-            <SegmentStateProvider>
-              <BrowserRouter unstable_useTransitions={false}>
-                <RecordingGuardProvider>
-                  <Routes>
-                    <Route element={<Shell />}>
-                      <Route index element={<Navigate to="/home" replace />} />
-                      <Route path="/home" element={<HomePage />} />
-                      <Route path="/telemetry" element={null} />
-                      <Route path="/topics" element={null} />
-                      <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
-                      <Route path="/parameters" element={<ParameterTuningPage />} />
-                      <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
-                    </Route>
-                  </Routes>
-                </RecordingGuardProvider>
-              </BrowserRouter>
-            </SegmentStateProvider>
+            <BrowserRouter unstable_useTransitions={false}>
+              <RecordingGuardProvider>
+                <Routes>
+                  <Route element={<Shell />}>
+                    <Route index element={<Navigate to="/home" replace />} />
+                    <Route path="/home" element={<HomePage />} />
+                    <Route path="/telemetry" element={null} />
+                    <Route path="/cone-map" element={<ConeMap />} />
+                    <Route path="/topics" element={null} />
+                    <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
+                    <Route path="/parameters" element={<ParameterTuningPage />} />
+                    <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
+                    <Route path="*" element={<PageNotFound />} />
+                  </Route>
+                </Routes>
+              </RecordingGuardProvider>
+            </BrowserRouter>
           </SimControlStateProvider>
         </ParameterStateProvider>
       </ZenohSessionProvider>

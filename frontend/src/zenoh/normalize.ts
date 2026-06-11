@@ -1,4 +1,5 @@
 import type { CarDatum, ControllerProbeDatum, WheelStatesDatum, Quat, Vec3 } from './types'
+import { NANOSECONDS_PER_SECOND } from '../constants'
 
 type StampLike = {
   sec?: number
@@ -138,7 +139,7 @@ export function rosStampToNanoseconds(stamp: StampLike): bigint | null {
   if (!Number.isFinite(sec) || !Number.isFinite(nanosec) || sec < 0 || nanosec < 0) {
     return null
   }
-  return BigInt(Math.trunc(sec)) * 1_000_000_000n + BigInt(Math.trunc(nanosec))
+  return BigInt(Math.trunc(sec)) * BigInt(NANOSECONDS_PER_SECOND) + BigInt(Math.trunc(nanosec))
 }
 
 function asRecord(value: unknown, path: string): MessageRecord {

@@ -30,6 +30,7 @@ export function useZenohConnection(routerUrl: string): ZenohConnection {
     const connect = async () => {
       if (cancelled) return
 
+      let attemptTimedOut = false
       setStatus('connecting')
       setError(null)
 
@@ -38,13 +39,22 @@ export function useZenohConnection(routerUrl: string): ZenohConnection {
 
         // Race between connection and timeout
         const connectionPromise = openSession(routerUrl)
+        void connectionPromise
+          .then((lateSession) => {
+            if (cancelled || attemptTimedOut) {
+              return lateSession.close()
+            }
+          })
+          .catch(() => {})
         const timeoutPromise = new Promise<never>((_, reject) => {
           timeoutId = setTimeout(() => {
+            attemptTimedOut = true
             reject(new Error(`Connection timeout after ${ZENOH_CONNECTION_TIMEOUT_MS}ms`))
           }, ZENOH_CONNECTION_TIMEOUT_MS)
         })
 
         const newSession = await Promise.race([connectionPromise, timeoutPromise])
+        attemptTimedOut = false
 
         // Clear timeout if connection succeeded
         if (timeoutId) {

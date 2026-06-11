@@ -135,7 +135,7 @@ export class AdapterClient {
     if (!result) {
       throw new Error('set_parameters returned no result for velocity_desired')
     }
-    return response
+    return result
   }
 
   private async getVelocity(): Promise<number | null> {
@@ -155,7 +155,7 @@ export class AdapterClient {
     if (!parameter || parameter.value.type !== PARAM_TYPE.DOUBLE) {
       return null
     }
-    return response
+    return parameter.value.double_value ?? null
   }
 
   private async describeVelocity(): Promise<{ minValue: number | null; maxValue: number | null }> {
@@ -172,7 +172,11 @@ export class AdapterClient {
     if (errors.length > 0) {
       throw new Error(errors.join(', '))
     }
-    return response
+    const range = response.descriptors[0]?.floating_point_range?.[0]
+    return {
+      minValue: range?.from_value ?? null,
+      maxValue: range?.to_value ?? null,
+    }
   }
 
   private async call<Req, Resp>(

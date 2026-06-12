@@ -7,13 +7,6 @@
   "testbed": {
     "overline": "PRISM — Verbindung & Simulationssteuerung"
   },
-  "parameterTuning": {
-    "overline": "PRISM — Parameterabstimmung",
-    "heading": "Parameterabstimmung",
-    "subtitle": "Einstellbare Parameter für {{categories}} anzeigen und bearbeiten.",
-    "noteLabel": "Hinweis:",
-    "noteText": "Parameter werden live über ROS-2-Parameterdienste übernommen. Änderungen sind sofort wirksam. Die clientseitige Validierung bildet serverseitige Einschränkungen so gut wie möglich ab."
-  },
   "loader": {
     "ariaLabel": "Lädt"
   },
@@ -35,23 +28,14 @@
     "disconnected": "Getrennt"
   },
   "parameterPanel": {
-    "tunableParameters": "Einstellbare Parameter",
-    "loadedCount": "{{loaded}}/{{total}} geladen",
-    "refreshAll": "Alle Parameter aktualisieren",
-    "disconnected": "Zenoh getrennt — Parametersteuerung nicht verfügbar.",
     "columnParameter": "Parameter",
     "columnValue": "Wert",
     "columnType": "Typ",
     "columnUpdated": "Aktualisiert",
-    "clickToEdit": "Zum Bearbeiten klicken",
-    "default": "Standard",
     "secondsAgo": "vor {{age}} s",
     "minutesAgo": "vor {{age}} min",
     "hoursAgo": "vor {{age}} h",
-    "nullAge": "—",
-    "updatedSuccess": "{{name}} aktualisiert",
-    "fetchFailed": "Parameter konnten nicht abgerufen werden: {{message}}",
-    "refreshFailed": "Parameter konnten nicht aktualisiert werden: {{message}}"
+    "nullAge": "—"
   },
   "simControl": {
     "simulationControl": "Simulationssteuerung",
@@ -104,7 +88,7 @@
   },
   "sidebar": {
     "connection": "Verbindung & Simulationssteuerung",
-    "parameterTuning": "Parameterabstimmung",
+    "parameterTuning": "Parameter-Tuning",
     "telemetry": "Telemetrieaufzeichnung",
     "rosTopics": "ROS-Topics",
     "threeDVisualization": "3D-Visualisierung",
@@ -187,5 +171,90 @@
     "previous": "Zurück",
     "next": "Weiter",
     "close": "Schließen"
+  },
+  "modal": {
+    "cancel": "Abbrechen",
+    "confirm": "Bestätigen",
+    "close": "Schließen"
+  },
+  "overrideList": {
+    "oldLabel": "Aktuell",
+    "newLabel": "Neu",
+    "empty": "Keine Änderungen"
+  },
+  "parameterEditor": {
+    "title": "Parameter-Tuning",
+    "connection": {
+      "title": "Verbindungsstatus",
+      "live": "Live",
+      "busy": "Beschäftigt",
+      "offline": "Offline"
+    },
+    "authToken": {
+      "heading": "Sitzungs-Auth",
+      "label": "Auth-Token",
+      "placeholder": "Im Debug-Modus leer lassen",
+      "tokenSet": "Token gesetzt",
+      "debugMode": "Debug-Modus"
+    },
+    "actions": {
+      "refresh": "Aktualisieren",
+      "refreshing": "Wird geladen…",
+      "apply": "Übernehmen",
+      "applying": "Wird übernommen…",
+      "revert": "Zurücksetzen",
+      "export": "Exportieren",
+      "import": "Importieren"
+    },
+    "view": {
+      "label": "Ansicht",
+      "cards": "Karten",
+      "compact": "Kompakt"
+    },
+    "carousel": {
+      "prev": "Vorherige Parameter",
+      "next": "Nächste Parameter"
+    },
+    "status": {
+      "fixErrors": "Fehler beheben, bevor übernommen wird",
+      "noChanges": "Keine Änderungen zu übernehmen",
+      "applySuccess": "Parameter erfolgreich aktualisiert",
+      "applyPartial": "Einige Parameter wurden abgelehnt — markierte Felder prüfen",
+      "applyFailed": "Alle Parameter wurden abgelehnt"
+    },
+    "messages": {
+      "loaded": "Parameter geladen",
+      "fetchFailed": "Laden fehlgeschlagen",
+      "invalidFile": "Ungültige Parameter-Datei",
+      "parseFailed": "Datei konnte nicht gelesen werden",
+      "importValidationFailed": "Import fehlgeschlagen: {{count}} Parameter mit ungültigen Werten",
+      "imported": "Parameter importiert",
+      "importedWithDate": "Parameter importiert (gespeichert am {{date}})",
+      "applyError": "Übernehmen fehlgeschlagen"
+    },
+    "value": {
+      "on": "Ein",
+      "off": "Aus"
+    },
+    "card": {
+      "readOnly": "Schreibgeschützt",
+      "applied": "übernommen",
+      "reset": "Zurücksetzen"
+    },
+    "errors": {
+      "required": "Dieses Feld ist erforderlich",
+      "notANumber": "Muss eine gültige Zahl sein",
+      "notAnInteger": "Muss eine ganze Zahl sein",
+      "outOfRange": "Muss zwischen {{min}} und {{max}} liegen",
+      "serverRejected": "Vom Adapter abgelehnt",
+      "resultLengthMismatch": "Adapter hat eine unerwartete Anzahl von Ergebnissen geliefert"
+    },
+    "confirm": {
+      "title": "Parameter-Überschreibung bestätigen",
+      "subtitle": "Überprüfe die Änderungen, bevor sie an das Fahrzeug gesendet werden.",
+      "confirm": "Überschreiben",
+      "cancel": "Abbrechen",
+      "dontAskAgain": "Nicht mehr anzeigen"
+    }
   }
 }

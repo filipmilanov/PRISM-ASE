@@ -1,0 +1,21 @@
+.led {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--pe-led-off);
+  box-shadow: none;
+  transition:
+    background 0.3s,
+    box-shadow 0.3s;
+}
+
+.on {
+  background: var(--pe-led-ok);
+  box-shadow: 0 0 8px var(--pe-led-ok-glow);
+}
+
+.warn {
+  background: var(--pe-led-warn);
+  box-shadow: 0 0 8px var(--pe-led-warn-glow);
+}

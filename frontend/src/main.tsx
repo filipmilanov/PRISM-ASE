@@ -1,5 +1,16 @@
 import { createRoot } from 'react-dom/client'
 import './i18n'
+
+if (import.meta.env.DEV) {
+  void (async () => {
+    const [React, ReactDOM, axe] = await Promise.all([
+      import('react'),
+      import('react-dom'),
+      import('@axe-core/react'),
+    ])
+    axe.default(React, ReactDOM, 1000)
+  })()
+}
 import { ThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
@@ -79,12 +90,18 @@ export const Shell = memo(function Shell() {
                   gap: 1,
                   display: 'flex',
                   alignItems: 'center',
+                  borderRadius: 1,
+                  px: 0.5,
+                  '&:focus-visible': {
+                    outline: (t) => `2px solid ${t.palette.primary.main}`,
+                    outlineOffset: 2,
+                  },
                 }}
               >
                 <Box
                   component="img"
                   src="/prism.svg"
-                  alt="Prism"
+                  alt=""
                   sx={{
                     width: 'var(--prism-shell-logo-size)',
                     height: 'var(--prism-shell-logo-size)',
@@ -122,7 +139,7 @@ export const Shell = memo(function Shell() {
       >
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
-          <List>
+          <List component="nav">
             <Tooltip title={!drawerHovered ? t('sidebar.coneMap') : ''} placement="right">
               <ListItemButton
                 onClick={() => requestNavigate('/cone-map')}

@@ -1,0 +1,237 @@
+.card {
+  background: var(--pe-bg-panel);
+  border: 1px solid var(--pe-border-default);
+  border-radius: 10px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+
+.card:hover {
+  border-color: var(--pe-border-input);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  transform: translateY(-2px);
+}
+
+.cardReadonly {
+  border-color: var(--pe-border-readonly);
+  opacity: 0.55;
+}
+
+.cardError {
+  border-color: var(--pe-border-error);
+}
+
+.cardDirty {
+  border-color: var(--pe-accent);
+  box-shadow: inset 3px 0 0 var(--pe-accent);
+}
+
+.headerRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+
+.label {
+  font-size: 13px;
+  letter-spacing: 1.5px;
+  color: var(--pe-text-muted);
+  text-transform: uppercase;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.unit {
+  font-size: 11px;
+  color: var(--pe-text-faint);
+  letter-spacing: 0.5px;
+  margin-top: 3px;
+  line-height: 1.3;
+}
+
+.readonlyBadge {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: var(--pe-accent-readonly-text);
+  background: var(--pe-accent-readonly-bg);
+  border: 1px solid var(--pe-accent-readonly-border);
+  border-radius: 3px;
+  padding: 4px 10px;
+  text-transform: uppercase;
+}
+
+.valueRow {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.bigValue {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: var(--pe-text-bright);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.appliedColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  text-align: right;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.appliedLabel {
+  font-size: 13px;
+  color: var(--pe-text-dimmer);
+  letter-spacing: 1px;
+}
+
+.appliedValue {
+  color: var(--pe-accent);
+  font-weight: 600;
+}
+
+.rangeRow {
+  font-size: 12px;
+  color: var(--pe-text-fainter);
+  letter-spacing: 1px;
+  line-height: 1.25;
+  min-height: 15px;
+}
+
+.numberInput {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--pe-track-bg);
+  border: 1px solid var(--pe-border-default);
+  border-radius: 6px;
+  padding: 7px 10px;
+  margin-bottom: 12px;
+  color: var(--pe-text-bright);
+  font-family: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.numberInput:focus-visible {
+  border-color: var(--pe-accent);
+}
+
+.numberInput:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.toggle {
+  position: relative;
+  width: 56px;
+  height: 28px;
+  border-radius: 14px;
+  border: 1px solid var(--pe-border-default);
+  padding: 0;
+  margin-bottom: 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.toggleOn {
+  background: var(--pe-accent-dark);
+  border-color: var(--pe-accent);
+}
+
+.toggleOff {
+  background: var(--pe-track-bg);
+}
+
+.toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.toggleKnob {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pe-thumb);
+  transform: translateY(-50%);
+  transition: left 0.15s;
+}
+
+.toggleOn .toggleKnob {
+  left: 32px;
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--pe-accent);
+  outline-offset: 2px;
+}
+
+.footerRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.resetButton {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--pe-text-dimmer);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.resetButton:disabled {
+  color: var(--pe-text-trace);
+  cursor: not-allowed;
+}
+
+.percent {
+  font-size: 14px;
+  color: var(--pe-text-fainter);
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.errorText {
+  font-size: 13px;
+  color: var(--pe-error-text-strong);
+  letter-spacing: 0.5px;
+  margin-top: 10px;
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: 20px 18px;
+  }
+
+  .bigValue {
+    font-size: 32px;
+  }
+}

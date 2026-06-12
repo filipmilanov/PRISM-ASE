@@ -366,7 +366,7 @@ const writerCache = new Map<string, FoxgloveWriter>()
 
 function defsFor(typeName: string) {
   const text = SCHEMAS[typeName]
-  if (!text) {
+  if (text === undefined) {
     throw new Error(`no schema for '${typeName}'`)
   }
   return parse(text, { ros2: true })

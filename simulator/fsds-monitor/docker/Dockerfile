@@ -6,6 +6,7 @@ COPY simulator/fsds-monitor/frontend/package*.json simulator/fsds-monitor/fronte
 COPY simulator/fsds-monitor/frontend/src ./src
 COPY ros2-dv-stack/contracts/protocol.json /opt/ros2-dv-stack/contracts/protocol.json
 COPY frontend/src/lib/parameterCatalog.ts /opt/frontend/src/lib/parameterCatalog.ts
+COPY frontend/src/constants.ts /opt/frontend/src/constants.ts
 RUN npm ci && npm run build
 
 FROM nginx:1.27-alpine

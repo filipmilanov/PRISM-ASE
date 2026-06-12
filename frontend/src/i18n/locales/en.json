@@ -7,13 +7,6 @@
   "testbed": {
     "overline": "PRISM — Connection & Simulation Control"
   },
-  "parameterTuning": {
-    "overline": "PRISM — Parameter Tuning",
-    "heading": "Parameter Tuning",
-    "subtitle": "View and edit tunable parameters for {{categories}}.",
-    "noteLabel": "Note:",
-    "noteText": "Parameters are applied live via ROS 2 parameter services. Changes take effect immediately. Client-side validation mirrors server-side constraints where possible."
-  },
   "loader": {
     "ariaLabel": "Loading"
   },
@@ -35,23 +28,14 @@
     "disconnected": "Disconnected"
   },
   "parameterPanel": {
-    "tunableParameters": "Tunable Parameters",
-    "loadedCount": "{{loaded}}/{{total}} loaded",
-    "refreshAll": "Refresh all parameters",
-    "disconnected": "Zenoh disconnected — parameter control unavailable.",
     "columnParameter": "Parameter",
     "columnValue": "Value",
     "columnType": "Type",
     "columnUpdated": "Updated",
-    "clickToEdit": "Click to edit",
-    "default": "default",
     "secondsAgo": "{{age}}s ago",
     "minutesAgo": "{{age}}m ago",
     "hoursAgo": "{{age}}h ago",
-    "nullAge": "—",
-    "updatedSuccess": "{{name}} updated",
-    "fetchFailed": "Failed to fetch parameters: {{message}}",
-    "refreshFailed": "Failed to fetch parameters: {{message}}"
+    "nullAge": "—"
   },
   "simControl": {
     "simulationControl": "Simulation Control",
@@ -190,5 +174,90 @@
     "previous": "Previous",
     "next": "Next",
     "close": "Close"
+  },
+  "modal": {
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close"
+  },
+  "overrideList": {
+    "oldLabel": "Current",
+    "newLabel": "New",
+    "empty": "No changes"
+  },
+  "parameterEditor": {
+    "title": "Parameter Tuning",
+    "connection": {
+      "title": "Connection Status",
+      "live": "Live",
+      "busy": "Busy",
+      "offline": "Offline"
+    },
+    "authToken": {
+      "heading": "Session Auth",
+      "label": "Auth Token",
+      "placeholder": "Leave blank in debug mode",
+      "tokenSet": "Token set",
+      "debugMode": "Debug mode"
+    },
+    "actions": {
+      "refresh": "Refresh",
+      "refreshing": "Fetching…",
+      "apply": "Apply",
+      "applying": "Applying…",
+      "revert": "Revert",
+      "export": "Export",
+      "import": "Import"
+    },
+    "view": {
+      "label": "View mode",
+      "cards": "Cards",
+      "compact": "Compact"
+    },
+    "carousel": {
+      "prev": "Previous parameters",
+      "next": "Next parameters"
+    },
+    "status": {
+      "fixErrors": "Fix the highlighted errors before applying",
+      "noChanges": "No changes to apply",
+      "applySuccess": "Parameters updated successfully",
+      "applyPartial": "Some parameters were rejected — see highlighted fields",
+      "applyFailed": "All parameters were rejected"
+    },
+    "messages": {
+      "loaded": "Parameters loaded",
+      "fetchFailed": "Fetch failed",
+      "invalidFile": "Invalid parameter file",
+      "parseFailed": "Failed to parse file",
+      "importValidationFailed": "Import failed: {{count}} parameter(s) have invalid values",
+      "imported": "Parameters imported",
+      "importedWithDate": "Parameters imported (saved {{date}})",
+      "applyError": "Apply failed"
+    },
+    "value": {
+      "on": "On",
+      "off": "Off"
+    },
+    "card": {
+      "readOnly": "Read-only",
+      "applied": "applied",
+      "reset": "Reset"
+    },
+    "errors": {
+      "required": "This field is required",
+      "notANumber": "Must be a valid number",
+      "notAnInteger": "Must be a whole number",
+      "outOfRange": "Must be between {{min}} and {{max}}",
+      "serverRejected": "Rejected by adapter",
+      "resultLengthMismatch": "Adapter returned an unexpected number of results"
+    },
+    "confirm": {
+      "title": "Confirm parameter override",
+      "subtitle": "Review the changes below before sending them to the vehicle.",
+      "confirm": "Override",
+      "cancel": "Cancel",
+      "dontAskAgain": "Don't show this again"
+    }
   }
 }

@@ -20,7 +20,8 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
-from sim_control.srv import LoadRandomTrack, LoadTrack, PauseSimulation, ResetSimulation
+from sim_control.srv import LoadRandomTrack, LoadTrack, PauseSimulation, ResetSimulation, ValidateTrack
+
 
 try:
     from random_track_generator import generate_track_from_length
@@ -128,6 +129,13 @@ class FsdsControlNode(Node):
             LoadRandomTrack,
             "load_random_track",
             self._handle_load_random_track,
+            callback_group=srv_group,
+        )
+
+        self._validate_track_srv = self.create_service(
+            ValidateTrack,
+            "validate_track",
+            self._handle_validate_track,
             callback_group=srv_group,
         )
 
@@ -319,7 +327,7 @@ class FsdsControlNode(Node):
                 f"Default track not staged for reset (persist failed): {exc}"
             )
 
-    def _persist_track(self, track_json: str) -> str:
+    def _persist_track2(self, track_json: str) -> str:
         """Write the validated track JSON to a shared volume.
 
         Returns the absolute path that was written. Atomic via temp-file rename.
@@ -342,6 +350,58 @@ class FsdsControlNode(Node):
                 pass
             raise
         return str(out_path)
+
+    def _persist_track(self, track_json: str, extra_json: str = "") -> str:
+        """Write the track JSON (plus optional extra metadata) to a shared volume."""
+        out_path = Path(self._track_output_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+
+        if extra_json:
+            try:
+                combined = json.loads(track_json)
+                combined["extra"] = json.loads(extra_json)
+                content = json.dumps(combined, indent=2)
+            except (json.JSONDecodeError, TypeError) as exc:
+                self.get_logger().warning(f"Ignoring malformed extra_json: {exc}")
+                content = track_json
+        else:
+            content = track_json
+
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=out_path.name + ".",
+            suffix=".tmp",
+            dir=str(out_path.parent),
+        )
+        try:
+            with os.fdopen(fd, "w") as f:
+                f.write(content)
+            os.replace(tmp_name, out_path)
+        except Exception:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
+        return str(out_path)
+
+    def _validate_track_json(self, track_json: str) -> tuple[bool, str, dict | None]:
+        """Returns (ok, message, parsed_data). parsed_data is None if invalid."""
+        try:
+            data = json.loads(track_json)
+        except json.JSONDecodeError as exc:
+            return False, f"Invalid JSON: {exc}", None
+
+        if _HAS_JSONSCHEMA:
+            try:
+                jsonschema.validate(instance=data, schema=TRACK_SCHEMA)
+            except jsonschema.ValidationError as exc:
+                return False, str(exc), None
+
+        semantic_error = self._validate_track_semantics(data)
+        if semantic_error:
+            return False, semantic_error, None
+
+        return True, f"valid track ({len(data.get('x', []))} cones)", data
 
     @staticmethod
     def _validate_track_semantics(data):
@@ -430,7 +490,7 @@ class FsdsControlNode(Node):
 
         client.loadTrack(cones, start_pos, yaw_rad, start_finish_line, centerline)
 
-    def _apply_validated_track(self, data: dict, track_json: str) -> tuple[bool, str]:
+    def _apply_validated_track2(self, data: dict, track_json: str) -> tuple[bool, str]:
         try:
             client = self._ensure_rpc()
             with self._client_lock:
@@ -448,29 +508,54 @@ class FsdsControlNode(Node):
         self._track_pub.publish(msg)
         return True, f"track persisted to {written_path} and applied ({len(data.get('x', []))} cones)"
 
-    def _handle_load_track(self, request, response):
+    def _apply_validated_track(self, data: dict, track_json: str, extra_json: str = "") -> tuple[bool, str]:
         try:
-            data = json.loads(request.track_json)
+            client = self._ensure_rpc()
+            with self._client_lock:
+                self._apply_track_via_rpc(client, data)
+        except Exception as exc:
+            return False, f"RPC apply failed: {exc}"
 
-            if _HAS_JSONSCHEMA:
-                try:
-                    jsonschema.validate(instance=data, schema=TRACK_SCHEMA)
-                except jsonschema.ValidationError as exc:
-                    response.success = False
-                    response.message = str(exc)
-                    return response
-            semantic_error = self._validate_track_semantics(data)
-            if semantic_error:
-                response.success = False
-                response.message = semantic_error
-                return response
+        try:
+            written_path = self._persist_track(track_json, extra_json)
+        except OSError as exc:
+            return False, f"Failed to persist track: {exc}"
 
+        msg = String()
+        msg.data = track_json  # keep schema-only payload on the topic for the ROS bridge
+        self._track_pub.publish(msg)
+        return True, f"track persisted to {written_path} and applied ({len(data.get('x', []))} cones)"
+
+    def _handle_validate_track(self, request, response):
+        response.success, response.message, _ = self._validate_track_json(request.track_json)
+        return response
+
+    def _handle_load_track2(self, request, response):
+        ok, message, data = self._validate_track_json(request.track_json)
+        if not ok:
+            response.success = False
+            response.message = message
+            return response
+        try:
             response.success, response.message = self._apply_validated_track(
                 data, request.track_json
             )
-        except json.JSONDecodeError as exc:
+        except Exception as exc:
             response.success = False
-            response.message = f"Invalid JSON: {exc}"
+            response.message = str(exc)
+        return response
+
+    def _handle_load_track(self, request, response):
+        ok, message, data = self._validate_track_json(request.track_json)
+        if not ok:
+            response.success = False
+            response.message = message
+            return response
+        try:
+            extra_json = getattr(request, "extra_json", "") or ""
+            response.success, response.message = self._apply_validated_track(
+                data, request.track_json, extra_json
+            )
         except Exception as exc:
             response.success = False
             response.message = str(exc)

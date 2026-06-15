@@ -9,6 +9,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/ResetSimulation.srv"
   "srv/LoadTrack.srv"
   "srv/LoadRandomTrack.srv"
+  "srv/ValidateTrack.srv"
 )
 
 ament_export_dependencies(rosidl_default_runtime)

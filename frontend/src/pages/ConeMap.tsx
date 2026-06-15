@@ -43,12 +43,17 @@ import {
   type SectorParamOverrides,
 } from '../components/cone-map/SectorParameterPanel'
 import { useParameterState } from '../context/ParameterStateContext'
+import { validateTrack, loadTrack } from '../lib/simControl'
+import { contractKeyExprs } from '../lib/contractKeyExprs'
+import { loadBrowserContract } from '../zenoh/browserContract'
+import type { ProtocolContract } from '../zenoh/protocol'
 
 type HistoryAction =
   | EditorCommand
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'reset'; cones: ConeData[] }
+
 
 function estimateCurvature(track: TrackPoint[], from: number, to: number): number {
   if (to <= from + 1) return 0
@@ -73,6 +78,98 @@ function estimateCurvature(track: TrackPoint[], from: number, to: number): numbe
     }
   }
   return count > 0 ? total / count : 0
+}
+
+function isSimTrackFormat(value: unknown): value is {
+  x: number[]
+  y: number[]
+  color: number[]
+  centerline: [number, number][]
+  start_finish_line?: [number, number][]
+} {
+  if (!value || typeof value !== 'object') return false
+  const record = value as Record<string, unknown>
+  return (
+    Array.isArray(record.x) &&
+    Array.isArray(record.y) &&
+    Array.isArray(record.color) &&
+    Array.isArray(record.centerline)
+  )
+}
+
+function convertSimTrackToEditor(data: {
+  x: number[]
+  y: number[]
+  color: number[]
+  centerline: [number, number][]
+  start_finish_line?: [number, number][]
+}): { cones: ConeData[]; track: TrackPoint[] } {
+  const cones: ConeData[] = data.x.map((x, i) => ({
+    id: crypto.randomUUID(),
+    x,
+    y: data.y[i] ?? 0,
+    color: (data.color[i] ?? 0) as ConeColor,
+    source: 'manual',
+  }))
+
+  for (const [x, y] of data.start_finish_line ?? []) {
+    cones.push({
+      id: crypto.randomUUID(),
+      x,
+      y,
+      color: 4 as ConeColor,
+      source: 'manual',
+    })
+  }
+
+  let centerline = data.centerline
+  if (centerline.length >= 2) {
+    const first = centerline[0]!
+    const last = centerline[centerline.length - 1]!
+    if (first[0] === last[0] && first[1] === last[1]) {
+      centerline = centerline.slice(0, -1)
+    }
+  }
+
+  const track: TrackPoint[] = centerline.map(([x, y]) => ({ x, y }))
+
+  return { cones, track }
+}
+
+function buildTrackJsonForSim(cones: ConeData[], track: TrackPoint[]) {
+  const regularCones = cones.filter((c) => c.color !== 4)
+  const startFinishCones = cones.filter((c) => c.color === 4)
+
+  if (track.length < 2) {
+    throw new Error('Track needs at least 2 points to derive start pose')
+  }
+  if (startFinishCones.length < 2) {
+    throw new Error('Need at least 2 big-orange (start/finish) cones')
+  }
+
+  // Close the centerline: append a copy of the first point if not already closed
+  const first = track[0]
+  const last = track[track.length - 1]
+  const isClosed = first.x === last.x && first.y === last.y
+  const centerline: [number, number][] = track.map((p) => [p.x, p.y])
+  if (!isClosed) centerline.push([first.x, first.y])
+
+  // Start position = first centerline point; orientation = direction to second point
+  const second = track[1]
+  const dx = second.x - first.x
+  const dy = second.y - first.y
+  const startOrientationDeg = (Math.atan2(dy, dx) * 180) / Math.PI
+
+  return {
+    name: 'editor-track',
+    x: regularCones.map((c) => c.x),
+    y: regularCones.map((c) => c.y),
+    color: regularCones.map((c) => c.color),
+    centerline,
+    start_position: [first.x, first.y] as [number, number],
+    start_orientation: startOrientationDeg,
+    start_finish_line: startFinishCones.map((c) => [c.x, c.y] as [number, number]),
+  }
 }
 
 export default function ConeMap() {
@@ -135,6 +232,9 @@ export default function ConeMap() {
       sectorBoundaryOverrides[s.id] ? { ...s, ...sectorBoundaryOverrides[s.id] } : s,
     )
   }, [renderedTrack, sectorBoundaryOverrides, frozenSectors, editingSectorId])
+
+const [applyError, setApplyError] = useState<string | null>(null)
+const [applySuccess, setApplySuccess] = useState<string | null>(null)
 
   useEffect(() => {
     if (!liveConesInitializedRef.current && liveCones.length > 0) {
@@ -244,32 +344,47 @@ export default function ConeMap() {
     liveConesInitializedRef.current = false
   }
 
-  const handleExport = () => {
-    const payload = {
-      cones: present.cones,
-      track: renderedTrack,
-      sectors: showSectors
-        ? detectedSectors.map((s) => ({
-            id: s.id,
-            type: s.type,
-            startIndex: s.startIndex,
-            endIndex: s.endIndex,
-            avgCurvature: s.avgCurvature,
-            parameters: sectorParamOverrides[s.id] ?? {},
-          }))
-        : undefined,
-    }
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'track-map.json'
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
-    setExportSuccess('Export completed successfully.')
-  }
+ const handleExport = () => {
+     let simTrack: ReturnType<typeof buildTrackJsonForSim>
+     const globalParameters = Object.fromEntries(
+           Array.from(globalParamValues.entries()).map(([key, value]) => [
+             key,
+             typeof value === 'bigint' ? Number(value) : value,
+           ]),
+         )
+     try {
+       simTrack = buildTrackJsonForSim(present.cones, renderedTrack)
+     } catch (err) {
+       setImportError(err instanceof Error ? err.message : 'Failed to export track')
+       return
+     }
+
+     const payload = {
+           ...simTrack,
+           timestamp: new Date().toISOString(),
+           global_parameters: globalParameters,
+           sectors: showSectors
+             ? detectedSectors.map((s) => ({
+                 id: s.id,
+                 type: s.type,
+                 startIndex: s.startIndex,
+                 endIndex: s.endIndex,
+                 avgCurvature: s.avgCurvature,
+                 parameters: sectorParamOverrides[s.id] ?? {},
+               }))
+             : undefined,
+         }
+     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+     const url = URL.createObjectURL(blob)
+     const link = document.createElement('a')
+     link.href = url
+     link.download = 'track-map.json'
+     document.body.appendChild(link)
+     link.click()
+     link.remove()
+     URL.revokeObjectURL(url)
+     setExportSuccess('Export completed successfully.')
+   }
 
   const handleImportClick = () => importInputRef.current?.click()
 
@@ -306,18 +421,84 @@ export default function ConeMap() {
     return points
   }
 
+function betterValidationMessage(raw: string): string {
+  // jsonschema messages look like:
+  // "5 is not one of [1, 2, 3]\n\nFailed validating 'enum' in schema['properties']['color']['items']:\n    {...}\n\nOn instance['color'][0]:\n    5"
+  const firstLine = raw.split('\n')[0]?.trim() ?? raw
+
+  const pathMatch = raw.match(/On instance(\[[^\n]*\]):/)
+  const path = pathMatch?.[1]
+    ?.replace(/\]\[/g, '.')
+    .replace(/[[\]']/g, '')
+
+  if (path?.startsWith('color')) {
+    const index = path.split('.')[1]
+    return index !== undefined
+      ? `Invalid cone color at index ${index}: ${firstLine}`
+      : `Invalid cone color: ${firstLine}`
+  }
+
+  if (path?.startsWith('x') || path?.startsWith('y')) {
+    return `Invalid cone coordinate (${path}): ${firstLine}`
+  }
+
+  if (path?.startsWith('centerline')) {
+    return `Invalid track centerline: ${firstLine}`
+  }
+
+  if (path?.startsWith('start_finish_line')) {
+    return `Invalid start/finish line: ${firstLine}`
+  }
+
+  // Generic fallback: shorter than the full schema dump, still informative
+  return path ? `${path}: ${firstLine}` : firstLine
+}
+
   const handleImportChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
-    if (!file) return
-    try {
-      const text = await file.text()
-      const parsed = JSON.parse(text) as { cones?: unknown; track?: unknown }
-      const conesProvided = Object.prototype.hasOwnProperty.call(parsed, 'cones')
-      const trackPoints = parseImportedTrack(parsed.track)
-      if (!trackPoints) {
-        setImportError('Invalid import file. Missing track data.')
-        return
-      }
+      if (!file) return
+      try {
+        const text = await file.text()
+                const parsed = JSON.parse(text) as Record<string, unknown>
+
+                let importedCones: ConeData[] | null
+                let trackPoints: TrackPoint[] | null
+
+                if (isSimTrackFormat(parsed)) {
+                  const converted = convertSimTrackToEditor(parsed)
+                  importedCones = converted.cones
+                  trackPoints = converted.track
+                } else {
+                  const conesProvided = Object.prototype.hasOwnProperty.call(parsed, 'cones')
+                  trackPoints = parseImportedTrack((parsed as { track?: unknown }).track)
+                  importedCones = conesProvided
+                    ? parseImportedCones((parsed as { cones?: unknown }).cones)
+                    : []
+                  if (conesProvided && !importedCones) {
+                    setImportError('Invalid import file.')
+                    return
+                  }
+                }
+
+                if (!trackPoints) {
+                  setImportError('Invalid import file. Missing track data.')
+                  return
+                }
+
+        // Validate against the sim schema
+        if (connection.session && keyExpressions) {
+          try {
+            const trackJson = JSON.stringify(buildTrackJsonForSim(importedCones ?? [], trackPoints))
+            const validation = await validateTrack(connection.session, keyExpressions.validateTrack, trackJson)
+            if (!validation.success) {
+              setImportError(`Track validation failed: ${betterValidationMessage(validation.message)}`)
+              return
+            }
+          } catch (err) {
+            setImportError(err instanceof Error ? err.message : 'Failed to validate imported track')
+            return
+          }
+        }
 
       dispatch({ type: 'reset', cones: [] })
       setTrackOverride(null)
@@ -326,18 +507,10 @@ export default function ConeMap() {
       setEditAnchorEl(null)
       setDeleteOpen(false)
 
-      if (conesProvided) {
-        const cones = parseImportedCones(parsed.cones)
-        if (!cones) {
-          setImportError('Invalid import file.')
-          return
-        }
-        dispatch({ type: 'reset', cones })
-        setImportSuccess(`Imported ${cones.length} cones and ${trackPoints.length} track points.`)
-      } else {
-        setImportSuccess(`Imported ${trackPoints.length} track points.`)
-      }
-      setTrackOverride(trackPoints)
+      const cones = importedCones ?? []
+            dispatch({ type: 'reset', cones })
+            setImportSuccess(`Imported ${cones.length} cones and ${trackPoints.length} track points.`)
+            setTrackOverride(trackPoints)
 
       // Parse sectors if present
       const parsedAny = parsed as { cones?: unknown; track?: unknown; sectors?: unknown }
@@ -404,6 +577,77 @@ export default function ConeMap() {
 
   const [sectorParamOverrides, setSectorParamOverrides] = useState<SectorParamOverrides>({})
 
+  const handleApplyToSim = async () => {
+    console.log('[ApplyToSim] clicked')
+
+    if (!connection.session || !keyExpressions) {
+      console.log('[ApplyToSim] not ready', {
+        hasSession: !!connection.session,
+        hasKeyExpressions: !!keyExpressions,
+      })
+      setApplyError('Not connected or protocol contract not loaded yet')
+      return
+    }
+
+    let trackJson: string
+    try {
+      trackJson = JSON.stringify(buildTrackJsonForSim(present.cones, renderedTrack))
+      console.log('[ApplyToSim] trackJson built', trackJson)
+    } catch (err) {
+      console.error('[ApplyToSim] buildTrackJsonForSim failed', err)
+      setApplyError(err instanceof Error ? err.message : 'Failed to build track JSON')
+      return
+    }
+
+    try {
+      console.log('[ApplyToSim] validating...', keyExpressions.validateTrack)
+      const validation = await validateTrack(connection.session, keyExpressions.validateTrack, trackJson)
+      console.log('[ApplyToSim] validation result', validation)
+      if (!validation.success) {
+        setApplyError(validation.message)
+        return
+      }
+
+      const extra = showSectors
+        ? JSON.stringify({
+            sectors: detectedSectors.map((s) => ({
+              id: s.id,
+              type: s.type,
+              startIndex: s.startIndex,
+              endIndex: s.endIndex,
+              avgCurvature: s.avgCurvature,
+              parameters: sectorParamOverrides[s.id] ?? {},
+            })),
+          })
+        : ''
+      console.log('[ApplyToSim] extra', extra)
+
+      console.log('[ApplyToSim] calling loadTrack...', keyExpressions.loadTrack)
+      const result = await loadTrack(connection.session, keyExpressions.loadTrack, trackJson, extra)
+      console.log('[ApplyToSim] loadTrack result', result)
+
+      if (!result.success) {
+        setApplyError(result.message)
+        return
+      }
+      setApplySuccess('Track applied to simulator.')
+    } catch (err) {
+      console.error('[ApplyToSim] unexpected error', err)
+      setApplyError(err instanceof Error ? err.message : 'Unexpected error applying track')
+    }
+  }
+const [contract, setContract] = useState<ProtocolContract | null>(null)
+
+useEffect(() => {
+  loadBrowserContract()
+    .then(setContract)
+    .catch((err) => console.error('[ConeMap] Failed to load protocol contract', err))
+}, [])
+
+const keyExpressions = contractKeyExprs(contract)
+
+
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
@@ -442,6 +686,9 @@ export default function ConeMap() {
           </Button>
           <Button variant="contained" size="small" onClick={handleResetOpen}>
             Reset
+          </Button>
+          <Button variant="contained" size="small" onClick={handleApplyToSim}>
+            Apply to Sim
           </Button>
         </Stack>
       </Box>
@@ -867,6 +1114,26 @@ export default function ConeMap() {
         >
           <Alert severity="success" onClose={() => setExportSuccess(null)}>
             {exportSuccess}
+          </Alert>
+        </Snackbar>
+        <Snackbar
+          open={Boolean(applyError)}
+          autoHideDuration={6000}
+          onClose={() => setApplyError(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        >
+          <Alert severity="error" onClose={() => setApplyError(null)}>
+            {applyError}
+          </Alert>
+        </Snackbar>
+        <Snackbar
+          open={Boolean(applySuccess)}
+          autoHideDuration={4000}
+          onClose={() => setApplySuccess(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        >
+          <Alert severity="success" onClose={() => setApplySuccess(null)}>
+            {applySuccess}
           </Alert>
         </Snackbar>
       </Box>

@@ -12,12 +12,12 @@ services:
       context: .
       dockerfile: docker/zenoh-remote-api.Dockerfile
     image: dv-stack/zenoh-remote-api:local
-    ports: 
-     - "10000:10000"
+    ports:
+      - "10000:10000"
     volumes:
       - ./config/zenoh-remote-api.json5:/etc/zenoh/zenoh-remote-api.json5:ro
     healthcheck:
-      test: ["CMD", "bash", "/healthcheck_zenoh_remote_api.sh"]
+      test: [ "CMD", "bash", "/healthcheck_zenoh_remote_api.sh" ]
       interval: 5s
       timeout: 3s
       retries: 12

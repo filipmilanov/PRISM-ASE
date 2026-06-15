@@ -1,4 +1,5 @@
 string track_json
+string extra_json
 ---
 bool success
 string message

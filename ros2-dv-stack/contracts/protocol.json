@@ -19,8 +19,9 @@
       "/dv_path_follower/describe_parameters": "42/dv_path_follower/describe_parameters/rcl_interfaces::srv::dds_::DescribeParameters_/RIHS01_845b484d71eb0673dae682f2e3ba3c4851a65a3dcfb97bddd82c5b57e91e4cff",
       "/fsds/prism/pause_simulation": "42/fsds/prism/pause_simulation/sim_control::srv::dds_::PauseSimulation_/RIHS01_50780aeb568a2a05ff0b4d5ee6badde1ae6d5bc819a2589e0a601cbfc47e4ca4",
       "/fsds/prism/reset_simulation": "42/fsds/prism/reset_simulation/sim_control::srv::dds_::ResetSimulation_/RIHS01_09850676b7aaec8e1cde0cdf4d11a0c951792558aeba930022f71eebb5853523",
-      "/fsds/prism/load_track": "42/fsds/prism/load_track/sim_control::srv::dds_::LoadTrack_/RIHS01_04ad44dbe7e2751bd5082dccccdbf7b972441bcde3baab15304605dd67bb08e4",
+      "/fsds/prism/load_track": "42/fsds/prism/load_track/sim_control::srv::dds_::LoadTrack_/RIHS01_00c6d66b5a1b4aac28392fc4c2adbd73726a6145401ecbdc02f3d4a4ed54bf69",
       "/fsds/prism/load_random_track": "42/fsds/prism/load_random_track/sim_control::srv::dds_::LoadRandomTrack_/RIHS01_7120a584968e3a167d87cde61be79330d2787720de54f8693f63b9a3e2332a3b",
+      "/fsds/prism/validate_track": "42/fsds/prism/validate_track/sim_control::srv::dds_::ValidateTrack_/RIHS01_622facea4fa2755681478370555ca04927361c50038905624510f8050e8e94f8",
       "/prism/adapter/get_parameters": "42/prism/adapter/get_parameters/prism_msgs::srv::dds_::GetParameters_/RIHS01_76f7c440a0777c43bb2338c4064215877e85fe0fccfe79f5bca1bc9ff0157f85",
       "/prism/adapter/set_parameters": "42/prism/adapter/set_parameters/prism_msgs::srv::dds_::SetParameters_/RIHS01_1b223c4b658ab2a59b25529fdf770caf4492761eb6fd92c1645a45dedfa49161",
       "/prism/adapter/describe_parameters": "42/prism/adapter/describe_parameters/prism_msgs::srv::dds_::DescribeParameters_/RIHS01_75ecf067effd6bce60eeaa1af126c20e3f6bcdda49a74669e0462692c2c82d60"
@@ -133,14 +134,20 @@
       "/fsds/prism/load_track": {
         "rosType": "sim_control/srv/LoadTrack",
         "ddsTypeName": "sim_control::srv::dds_::LoadTrack_",
-        "typeHash": "RIHS01_04ad44dbe7e2751bd5082dccccdbf7b972441bcde3baab15304605dd67bb08e4",
-        "zenohKeyExpr": "42/fsds/prism/load_track/sim_control::srv::dds_::LoadTrack_/RIHS01_04ad44dbe7e2751bd5082dccccdbf7b972441bcde3baab15304605dd67bb08e4"
+        "typeHash": "RIHS01_00c6d66b5a1b4aac28392fc4c2adbd73726a6145401ecbdc02f3d4a4ed54bf69",
+        "zenohKeyExpr": "42/fsds/prism/load_track/sim_control::srv::dds_::LoadTrack_/RIHS01_00c6d66b5a1b4aac28392fc4c2adbd73726a6145401ecbdc02f3d4a4ed54bf69"
       },
       "/fsds/prism/load_random_track": {
         "rosType": "sim_control/srv/LoadRandomTrack",
         "ddsTypeName": "sim_control::srv::dds_::LoadRandomTrack_",
         "typeHash": "RIHS01_7120a584968e3a167d87cde61be79330d2787720de54f8693f63b9a3e2332a3b",
         "zenohKeyExpr": "42/fsds/prism/load_random_track/sim_control::srv::dds_::LoadRandomTrack_/RIHS01_7120a584968e3a167d87cde61be79330d2787720de54f8693f63b9a3e2332a3b"
+      },
+      "/fsds/prism/validate_track": {
+        "rosType": "sim_control/srv/ValidateTrack",
+        "ddsTypeName": "sim_control::srv::dds_::ValidateTrack_",
+        "typeHash": "RIHS01_622facea4fa2755681478370555ca04927361c50038905624510f8050e8e94f8",
+        "zenohKeyExpr": "42/fsds/prism/validate_track/sim_control::srv::dds_::ValidateTrack_/RIHS01_622facea4fa2755681478370555ca04927361c50038905624510f8050e8e94f8"
       },
       "/prism/adapter/get_parameters": {
         "rosType": "prism_msgs/srv/GetParameters",

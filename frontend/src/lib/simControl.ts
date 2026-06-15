@@ -19,6 +19,10 @@ type ResetRequest = Record<string, never>
 type ResetResponse = { success: boolean; message: string }
 type LoadRandomTrackRequest = { length: number; width: number; seed: number }
 type LoadRandomTrackResponse = { success: boolean; message: string; track_json: string }
+type ValidateTrackRequest = { track_json: string }
+type ValidateTrackResponse = { success: boolean; message: string }
+type LoadTrackRequest = { track_json: string; extra_json: string }
+type LoadTrackResponse = { success: boolean; message: string }
 
 async function callSimControl<Req, Resp>(
   session: Session,
@@ -26,8 +30,9 @@ async function callSimControl<Req, Resp>(
   reqType: string,
   respType: string,
   request: Req,
+  timeoutMs?: number,
 ): Promise<Resp> {
-  const transport = new ZenohQueryTransport(session)
+  const transport = new ZenohQueryTransport(session, { timeoutMs })
   return await callService(transport, keyExpr, getWriter(reqType), getReader(respType), request)
 }
 
@@ -103,3 +108,51 @@ export async function subscribeSimStatus(
     },
   }
 }
+
+export async function loadTrack2(
+  session: Session,
+  keyExpr: string,
+  trackJson: string,
+): Promise<LoadTrackResponse> {
+  return callSimControl<LoadTrackRequest, LoadTrackResponse>(
+    session,
+    keyExpr,
+    'sim_control/LoadTrack_Request',
+    'sim_control/LoadTrack_Response',
+    { track_json: trackJson },
+    60000,
+  )
+}
+
+
+
+export async function loadTrack(
+  session: Session,
+  keyExpr: string,
+  trackJson: string,
+  extraJson: string = '',
+): Promise<LoadTrackResponse> {
+  return callSimControl<LoadTrackRequest, LoadTrackResponse>(
+    session,
+    keyExpr,
+    'sim_control/LoadTrack_Request',
+    'sim_control/LoadTrack_Response',
+    { track_json: trackJson, extra_json: extraJson },
+    60000,
+  )
+}
+
+export async function validateTrack(
+  session: Session,
+  keyExpr: string,
+  trackJson: string,
+): Promise<ValidateTrackResponse> {
+  return callSimControl<ValidateTrackRequest, ValidateTrackResponse>(
+    session,
+    keyExpr,
+    'sim_control/ValidateTrack_Request',
+    'sim_control/ValidateTrack_Response',
+    { track_json: trackJson },
+  )
+}
+

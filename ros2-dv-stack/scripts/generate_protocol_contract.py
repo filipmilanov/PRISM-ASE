@@ -32,6 +32,7 @@ SERVICE_TYPES = {
     "/fsds/prism/reset_simulation": "sim_control/srv/ResetSimulation",
     "/fsds/prism/load_track": "sim_control/srv/LoadTrack",
     "/fsds/prism/load_random_track": "sim_control/srv/LoadRandomTrack",
+    "/fsds/prism/validate_track": "sim_control/srv/ValidateTrack",
     "/prism/adapter/get_parameters": "prism_msgs/srv/GetParameters",
     "/prism/adapter/set_parameters": "prism_msgs/srv/SetParameters",
     "/prism/adapter/describe_parameters": "prism_msgs/srv/DescribeParameters",

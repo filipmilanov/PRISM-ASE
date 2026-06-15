@@ -1,6 +1,6 @@
 {
   mode: "client",
-  connect: { endpoints: ["tcp/192.168.65.3:7447"] },
+  connect: { endpoints: ["tcp/host.docker.internal:7447"] },
   scouting: { multicast: { enabled: false } },
   plugins: {
     remote_api: {

@@ -20,6 +20,10 @@ export type AllKeyExpressions = {
   resetSimulation: string
   /** Simulation control: load a procedurally generated random track */
   loadRandomTrack: string
+  /** Simulation control: validate a track JSON without applying it */
+    validateTrack: string
+    /** Simulation control: load and apply a track JSON */
+    loadTrack: string
   /** Topic: simulation status (connected + paused) */
   simStatus: string
 }
@@ -40,6 +44,8 @@ export function contractKeyExprs(contract: ProtocolContract | null): AllKeyExpre
     pauseSimulation: services['/fsds/prism/pause_simulation'],
     resetSimulation: services['/fsds/prism/reset_simulation'],
     loadRandomTrack: services['/fsds/prism/load_random_track'],
+    validateTrack: services['/fsds/prism/validate_track'],
+    loadTrack: services['/fsds/prism/load_track'],
     simStatus: topics['/fsds/prism/status'],
   }
 }

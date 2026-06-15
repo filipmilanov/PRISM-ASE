@@ -14,12 +14,13 @@ x-artifact-volume: &artifact-volume
 
 services:
   zenoh-router:
-    profiles: ["default", "headless", "x11", "monitor"]
+    profiles: [ "default", "headless", "x11", "monitor" ]
     build:
       context: ..
       dockerfile: docker/zenoh-router/Dockerfile
     image: fsds/zenoh-router:local
-    network_mode: host
+    ports:
+      - "7447:7447"
     environment:
       <<: *common-env
       ZENOH_ROUTER_CONFIG_URI: /config/zenoh/router.json5

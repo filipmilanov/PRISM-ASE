@@ -260,7 +260,7 @@ export function ConeMapScene(props: {
               onSelect(cone.id)
             }}
           >
-            <ConeMesh cone={cone} selected={cone.id === selectedId} scale={0.6} />
+            <ConeMesh cone={cone} selected={cone.id === selectedId} scale={1.5} />
           </group>
         ))}
 

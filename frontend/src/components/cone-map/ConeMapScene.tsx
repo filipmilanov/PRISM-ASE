@@ -1,10 +1,41 @@
-import { useMemo, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, Grid, Line } from '@react-three/drei'
 import * as THREE from 'three'
 
 import type { ConeData, TrackPoint } from './types'
 import { ConeMesh } from './ConeMesh'
+
+type OrbitControlsLike = { target: THREE.Vector3; update: () => void }
+
+function CameraFitter({ cones, track }: { cones: ConeData[]; track: TrackPoint[] }) {
+  const camera = useThree((s) => s.camera)
+  const controls = useThree((s) => s.controls) as OrbitControlsLike | null
+  const fittedRef = useRef(false)
+
+  useEffect(() => {
+    if (fittedRef.current || !controls) return
+
+    const points: THREE.Vector3[] = []
+    for (const c of cones) points.push(new THREE.Vector3(c.x, 0, -c.y))
+    for (const p of track) points.push(new THREE.Vector3(p.x, 0, -p.y))
+    if (points.length === 0) return
+    const box = new THREE.Box3().setFromPoints(points)
+    const center = box.getCenter(new THREE.Vector3())
+    const size = box.getSize(new THREE.Vector3())
+    const fov = ((camera as THREE.PerspectiveCamera).fov * Math.PI) / 180
+    const radius = Math.max(size.x, size.z) / 2
+    const distance = Math.max(radius / Math.tan(fov / 2), 5) * 0.35
+
+    camera.position.set(center.x, center.y + distance, center.z + distance)
+    controls.target.copy(center)
+    controls.update()
+
+    fittedRef.current = true
+  }, [cones, track, camera, controls])
+
+  return null
+}
 
 export function ConeMapScene(props: {
   cones: ConeData[]
@@ -35,7 +66,7 @@ export function ConeMapScene(props: {
 
   const trackCurvePoints = useMemo(() => {
     if (!canEditTrack) return null
-    const controls = track.map((point) => new THREE.Vector3(point.x, 0.02, point.y))
+    const controls = track.map((point) => new THREE.Vector3(point.x, 0.02, -point.y))
     const curve = new THREE.CatmullRomCurve3(controls, true, 'centripetal', 0.5)
     const resolution = Math.max(track.length * 8, 64)
     return curve.getPoints(resolution)
@@ -133,6 +164,8 @@ export function ConeMapScene(props: {
         gl.setClearColor('#0b0e14')
       }}
     >
+      <CameraFitter cones={cones} track={track} />
+
       <ambientLight intensity={0.7} />
       <directionalLight intensity={0.8} position={[5, 10, 5]} />
 
@@ -167,7 +200,7 @@ export function ConeMapScene(props: {
             ignoreGroundClickRef.current = true
 
             onSelect(null)
-            const idx = pickClosestTrackIndex(ev.point.x, ev.point.z)
+            const idx = pickClosestTrackIndex(ev.point.x, -ev.point.z)
             if (sectorStartIndex === null) {
               setSectorStartIndex(idx)
               setTrackSelected(true)
@@ -189,14 +222,14 @@ export function ConeMapScene(props: {
       )}
 
       {sectorStartIndex !== null && (
-        <mesh position={[track[sectorStartIndex].x, 0.05, track[sectorStartIndex].y]}>
+        <mesh position={[track[sectorStartIndex].x, 0.05, -track[sectorStartIndex].y]}>
           <sphereGeometry args={[0.2, 24, 24]} />
           <meshStandardMaterial color="red" />
         </mesh>
       )}
 
       {sectorEndIndex !== null && (
-        <mesh position={[track[sectorEndIndex].x, 0.05, track[sectorEndIndex].y]}>
+        <mesh position={[track[sectorEndIndex].x, 0.05, -track[sectorEndIndex].y]}>
           <sphereGeometry args={[0.2, 24, 24]} />
           <meshStandardMaterial color="red" />
         </mesh>
@@ -218,7 +251,7 @@ export function ConeMapScene(props: {
           if (!showCones) return
           if (selectedId) {
             const p = ev.point
-            const moved = onMove(selectedId, p.x, p.z)
+            const moved = onMove(selectedId, p.x, -p.z)
             if (!moved) onSelect(null)
           } else {
             onSelect(null)
@@ -233,7 +266,7 @@ export function ConeMapScene(props: {
             return
           }
           const dx = p.x - dragAnchorRef.current.x
-          const dy = p.z - dragAnchorRef.current.z
+          const dy = dragAnchorRef.current.z - p.z
           if (dx === 0 && dy === 0) return
           bendSectorBy(dx, dy)
         }}
@@ -247,7 +280,7 @@ export function ConeMapScene(props: {
         cones.map((cone) => (
           <group
             key={cone.id}
-            position={[cone.x, 0, cone.y]}
+            position={[cone.x, 0, -cone.y]}
             onPointerEnter={() => {
               document.body.style.cursor = 'pointer'
             }}

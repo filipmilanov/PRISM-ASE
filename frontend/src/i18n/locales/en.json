@@ -259,5 +259,53 @@
       "cancel": "Cancel",
       "dontAskAgain": "Don't show this again"
     }
+  },
+  "coneMap": {
+    "title": "Track Editor",
+    "touchHint": "Touch: One finger pan, two fingers rotate.",
+    "connection": "Connection: {{status}}",
+    "notConnected": "NOT CONNECTED",
+    "type": "Type",
+    "source": {
+      "zenoh": "Streamed",
+      "imported": "Imported"
+    },
+    "import": "Import",
+    "export": "Export",
+    "reset": "Reset",
+    "edit": "Edit",
+    "noData": "No data",
+    "visibility": "Visibility",
+    "cones": "Cones",
+    "track": "Track",
+    "undo": "Undo",
+    "redo": "Redo",
+    "delete": "Delete",
+    "move": "Move",
+    "moveHint": {
+      "tapPosition": "Tap the new position on the ground",
+      "enablePlace": "Enable click-to-place",
+      "selectFirst": "Select a cone first"
+    },
+    "resetOptions": {
+      "cones": "Cones",
+      "trackingLine": "Tracking Line",
+      "camera": "Camera"
+    },
+    "deleteDialog": {
+      "title": "Delete selected cone?",
+      "description": "This will permanently remove the selected cone from the map.",
+      "doNotAskAgain": "Do not ask me again",
+      "cancel": "Cancel",
+      "confirm": "Delete"
+    },
+    "toast": {
+      "exportSuccess": "Export completed successfully.",
+      "missingTrack": "Invalid import file. Missing track data.",
+      "invalidFile": "Invalid import file.",
+      "importedConesAndTrack": "Imported {{cones}} cones and {{points}} track points.",
+      "importedTrack": "Imported {{points}} track points.",
+      "importFailed": "Failed to import JSON file."
+    }
   }
 }

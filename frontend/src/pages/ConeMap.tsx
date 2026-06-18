@@ -6,20 +6,14 @@ import Paper from '@mui/material/Paper'
 import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import IconButton from '@mui/material/IconButton'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Popover from '@mui/material/Popover'
 import Switch from '@mui/material/Switch'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import FormGroup from '@mui/material/FormGroup'
 import Checkbox from '@mui/material/Checkbox'
-import Dialog from '@mui/material/Dialog'
-import DialogTitle from '@mui/material/DialogTitle'
-import DialogContent from '@mui/material/DialogContent'
-import DialogContentText from '@mui/material/DialogContentText'
-import DialogActions from '@mui/material/DialogActions'
-import Snackbar from '@mui/material/Snackbar'
-import Alert from '@mui/material/Alert'
 import EditIcon from '@mui/icons-material/Edit'
-import RefreshIcon from '@mui/icons-material/Refresh'
 
 import {
   apply,
@@ -31,6 +25,10 @@ import {
 import type { EditorCommand, HistoryState } from '../components/cone-map/editorReducer'
 import type { ConeColor, ConeData, TrackPoint } from '../components/cone-map/types'
 import { ConeMapScene } from '../components/cone-map/ConeMapScene'
+import { DeleteConeDialog } from '../components/cone-map/DeleteConeDialog'
+import { Toast } from '../components/alert/Toast'
+import { useTranslation } from 'react-i18next'
+
 import { useZenohCones } from '../hooks/useZenohCones.ts'
 import { useZenohSession } from '../context/useZenohSession.ts'
 
@@ -41,6 +39,7 @@ type HistoryAction =
   | { type: 'reset'; cones: ConeData[] }
 
 export default function ConeMap() {
+  const { t } = useTranslation()
   const { status, session } = useZenohSession()
   const [importedMode, setImportedMode] = useState(false)
   const { cones: liveCones, track } = useZenohCones(importedMode ? null : (session ?? null))
@@ -85,7 +84,7 @@ export default function ConeMap() {
   const hasConeData = present.cones.length > 0
   const hasStreamedCones = !importedMode && liveCones.length > 0
   const hasStreamedTrack = !importedMode && track.length > 0
-  const statusLabel = importedMode ? 'IMPORTED DATA' : status.toUpperCase()
+  const statusLabel = importedMode ? t('coneMap.notConnected') : status.toUpperCase()
   const isImportedEmpty = importedMode && present.cones.length === 0 && renderedTrack.length === 0
   const hasInputData =
     present.cones.length > 0 || renderedTrack.length > 0 || hasStreamedCones || hasStreamedTrack
@@ -187,7 +186,7 @@ export default function ConeMap() {
     link.click()
     link.remove()
     URL.revokeObjectURL(url)
-    setExportSuccess('Export completed successfully.')
+    setExportSuccess(t('coneMap.toast.exportSuccess'))
   }
 
   const handleImportClick = () => {
@@ -236,7 +235,7 @@ export default function ConeMap() {
       const conesProvided = Object.prototype.hasOwnProperty.call(parsed, 'cones')
       const trackPoints = parseImportedTrack(parsed.track)
       if (!trackPoints) {
-        setImportError('Invalid import file. Missing track data.')
+        setImportError(t('coneMap.toast.missingTrack'))
         return
       }
 
@@ -250,20 +249,25 @@ export default function ConeMap() {
       if (conesProvided) {
         const cones = parseImportedCones(parsed.cones)
         if (!cones) {
-          setImportError('Invalid import file.')
+          setImportError(t('coneMap.toast.invalidFile'))
           return
         }
         dispatch({ type: 'reset', cones })
-        setImportSuccess(`Imported ${cones.length} cones and ${trackPoints.length} track points.`)
+        setImportSuccess(
+          t('coneMap.toast.importedConesAndTrack', {
+            cones: cones.length,
+            points: trackPoints.length,
+          }),
+        )
       } else {
-        setImportSuccess(`Imported ${trackPoints.length} track points.`)
+        setImportSuccess(t('coneMap.toast.importedTrack', { points: trackPoints.length }))
       }
       setTrackOverride(trackPoints)
       setResetToken((value) => value + 1)
       setImportedMode(true)
     } catch (error) {
       console.error('Failed to import track map JSON', error)
-      setImportError('Failed to import JSON file.')
+      setImportError(t('coneMap.toast.importFailed'))
     } finally {
       event.target.value = ''
     }
@@ -276,37 +280,47 @@ export default function ConeMap() {
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
         <Box>
           <Typography variant="h4" sx={{ color: 'text.primary', fontWeight: 600 }}>
-            Track Editor
+            {t('coneMap.title')}
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Touch: One finger pan, two fingers rotate.
+            {t('coneMap.touchHint')}
           </Typography>
 
-          <Stack direction="row" spacing={0.5}>
+          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+            {t('coneMap.connection', { status: statusLabel })}
+          </Typography>
+
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.5 }}>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-              Connection: {statusLabel}
+              {t('coneMap.type')}
             </Typography>
-            {importedMode && (
-              <IconButton
-                size="small"
-                onClick={handleRefreshConnection}
-                aria-label="Refresh connection"
-                sx={{ p: 0.25, ml: 0.5 }}
-              >
-                <RefreshIcon fontSize="inherit" />
-              </IconButton>
-            )}
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={importedMode ? 'imported' : 'zenoh'}
+              onChange={(_e, value) => {
+                if (value === 'zenoh') handleRefreshConnection()
+                else if (value === 'imported') handleImportClick()
+              }}
+            >
+              <ToggleButton value="zenoh" sx={{ py: 0.25, textTransform: 'none' }}>
+                {t('coneMap.source.zenoh')}
+              </ToggleButton>
+              <ToggleButton value="imported" sx={{ py: 0.25, textTransform: 'none' }}>
+                {t('coneMap.source.imported')}
+              </ToggleButton>
+            </ToggleButtonGroup>
           </Stack>
         </Box>
         <Stack direction="row" spacing={1}>
           <Button variant="contained" size="small" onClick={handleImportClick}>
-            Import
+            {t('coneMap.import')}
           </Button>
           <Button variant="contained" size="small" onClick={handleExport}>
-            Export
+            {t('coneMap.export')}
           </Button>
           <Button variant="contained" size="small" onClick={handleResetOpen}>
-            Reset
+            {t('coneMap.reset')}
           </Button>
         </Stack>
       </Box>
@@ -331,7 +345,7 @@ export default function ConeMap() {
                     backdropFilter: 'blur(6px)',
                     '&:hover': { bgcolor: 'rgba(18, 18, 18, 0.9)' },
                   }}
-                  aria-label="Edit"
+                  aria-label={t('coneMap.edit')}
                 >
                   <EditIcon fontSize="small" />
                 </IconButton>
@@ -351,7 +365,7 @@ export default function ConeMap() {
                 }}
               >
                 <Typography variant="h6" sx={{ color: 'text.secondary' }}>
-                  No data
+                  {t('coneMap.noData')}
                 </Typography>
               </Box>
             )}
@@ -398,11 +412,11 @@ export default function ConeMap() {
           }}
         >
           <Stack spacing={2}>
-            <Typography variant="h6">Edit</Typography>
+            <Typography variant="h6">{t('coneMap.edit')}</Typography>
 
             <Stack spacing={1}>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                Visibility
+                {t('coneMap.visibility')}
               </Typography>
               <FormControlLabel
                 control={
@@ -412,7 +426,7 @@ export default function ConeMap() {
                     size="small"
                   />
                 }
-                label="Cones"
+                label={t('coneMap.cones')}
               />
               <FormControlLabel
                 control={
@@ -422,7 +436,7 @@ export default function ConeMap() {
                     size="small"
                   />
                 }
-                label="Track"
+                label={t('coneMap.track')}
               />
             </Stack>
 
@@ -439,7 +453,7 @@ export default function ConeMap() {
                   }
                   fullWidth
                 >
-                  Undo
+                  {t('coneMap.undo')}
                 </Button>
                 <Button
                   variant="outlined"
@@ -447,7 +461,7 @@ export default function ConeMap() {
                   disabled={history.future.length === 0 || !showCones}
                   fullWidth
                 >
-                  Redo
+                  {t('coneMap.redo')}
                 </Button>
               </Stack>
             )}
@@ -461,44 +475,24 @@ export default function ConeMap() {
                   disabled={!present.selectedId || !showCones}
                   fullWidth
                 >
-                  Delete
+                  {t('coneMap.delete')}
                 </Button>
               </Stack>
             )}
 
             {hasConeData && (
-              <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)}>
-                <DialogTitle>Delete selected cone?</DialogTitle>
-                <DialogContent>
-                  <DialogContentText>
-                    This will permanently remove the selected cone from the map.
-                  </DialogContentText>
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        checked={skipDeleteDialog}
-                        onChange={(e) => handleSkipDeleteChange(e.target.checked)}
-                      />
-                    }
-                    label="Do not ask me again"
-                  />
-                </DialogContent>
-                <DialogActions>
-                  <Button onClick={() => setDeleteOpen(false)}>Cancel</Button>
-                  <Button
-                    color="error"
-                    variant="contained"
-                    onClick={() => {
-                      if (present.selectedId) {
-                        dispatch({ type: 'removeCone', id: present.selectedId })
-                      }
-                      setDeleteOpen(false)
-                    }}
-                  >
-                    Delete
-                  </Button>
-                </DialogActions>
-              </Dialog>
+              <DeleteConeDialog
+                open={deleteOpen}
+                skipFutureConfirm={skipDeleteDialog}
+                onSkipChange={handleSkipDeleteChange}
+                onClose={() => setDeleteOpen(false)}
+                onConfirm={() => {
+                  if (present.selectedId) {
+                    dispatch({ type: 'removeCone', id: present.selectedId })
+                  }
+                  setDeleteOpen(false)
+                }}
+              />
             )}
 
             {hasConeData && (
@@ -508,14 +502,14 @@ export default function ConeMap() {
                   onClick={() => setMoveSelectedEnabled()}
                   disabled={!present.selectedId || !showCones}
                 >
-                  Move
+                  {t('coneMap.move')}
                 </Button>
                 <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                   {present.selectedId
                     ? moveSelectedEnabled
-                      ? 'Tap the new position on the ground'
-                      : 'Enable click-to-place'
-                    : 'Select a cone first'}
+                      ? t('coneMap.moveHint.tapPosition')
+                      : t('coneMap.moveHint.enablePlace')
+                    : t('coneMap.moveHint.selectFirst')}
                 </Typography>
               </Stack>
             )}
@@ -543,7 +537,7 @@ export default function ConeMap() {
           }}
         >
           <Stack spacing={2}>
-            <Typography variant="subtitle1">Reset</Typography>
+            <Typography variant="subtitle1">{t('coneMap.reset')}</Typography>
             <FormGroup>
               {hasStreamedCones && (
                 <FormControlLabel
@@ -555,7 +549,7 @@ export default function ConeMap() {
                       }
                     />
                   }
-                  label="Cones"
+                  label={t('coneMap.resetOptions.cones')}
                 />
               )}
               {hasStreamedTrack && (
@@ -568,7 +562,7 @@ export default function ConeMap() {
                       }
                     />
                   }
-                  label="Tracking Line"
+                  label={t('coneMap.resetOptions.trackingLine')}
                 />
               )}
               <FormControlLabel
@@ -580,7 +574,7 @@ export default function ConeMap() {
                     }
                   />
                 }
-                label="Camera"
+                label={t('coneMap.resetOptions.camera')}
               />
             </FormGroup>
             <Button
@@ -588,7 +582,7 @@ export default function ConeMap() {
               onClick={handleResetApply}
               disabled={!resetOptions.cones && !resetOptions.track && !resetOptions.camera}
             >
-              Reset
+              {t('coneMap.reset')}
             </Button>
           </Stack>
         </Popover>
@@ -601,38 +595,29 @@ export default function ConeMap() {
           onChange={handleImportChange}
         />
 
-        <Snackbar
+        <Toast
           open={Boolean(importError)}
+          severity="error"
+          message={importError ?? ''}
           autoHideDuration={6000}
           onClose={() => setImportError(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        >
-          <Alert severity="error" onClose={() => setImportError(null)}>
-            {importError}
-          </Alert>
-        </Snackbar>
+        />
 
-        <Snackbar
+        <Toast
           open={Boolean(importSuccess)}
+          severity="success"
+          message={importSuccess ?? ''}
           autoHideDuration={4000}
           onClose={() => setImportSuccess(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        >
-          <Alert severity="success" onClose={() => setImportSuccess(null)}>
-            {importSuccess}
-          </Alert>
-        </Snackbar>
+        />
 
-        <Snackbar
+        <Toast
           open={Boolean(exportSuccess)}
+          severity="success"
+          message={exportSuccess ?? ''}
           autoHideDuration={4000}
           onClose={() => setExportSuccess(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        >
-          <Alert severity="success" onClose={() => setExportSuccess(null)}>
-            {exportSuccess}
-          </Alert>
-        </Snackbar>
+        />
       </Box>
     </Box>
   )

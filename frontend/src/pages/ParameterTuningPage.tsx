@@ -109,7 +109,6 @@ export function ParameterTuningPage() {
       try {
         const states = await fetchAllParameters(session, keyExprs)
         loadFromServer(states)
-        if (showLoading) setSuccessToast(t('parameterEditor.messages.loaded'))
       } catch (err) {
         setErrorToast(
           err instanceof Error ? err.message : t('parameterEditor.messages.fetchFailed'),
@@ -172,13 +171,7 @@ export function ParameterTuningPage() {
         }
 
         for (const [name, raw] of Object.entries(candidates)) setRaw(name, raw)
-        setSuccessToast(
-          parsed.timestamp
-            ? t('parameterEditor.messages.importedWithDate', {
-                date: new Date(parsed.timestamp).toLocaleString(),
-              })
-            : t('parameterEditor.messages.imported'),
-        )
+        setSuccessToast(t('parameterEditor.messages.imported'))
       } catch {
         setErrorToast(t('parameterEditor.messages.parseFailed'))
       }

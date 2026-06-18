@@ -3,8 +3,9 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, Grid, Line } from '@react-three/drei'
 import * as THREE from 'three'
 
-import type { ConeData, TrackPoint } from './types'
-import { ConeMesh } from './ConeMesh'
+import type { ConeData, TrackPoint } from '../types'
+import { ConeMesh } from '../ConeMesh'
+import styles from './TrackEditorScene.module.css'
 
 type OrbitControlsLike = { target: THREE.Vector3; update: () => void }
 
@@ -37,7 +38,7 @@ function CameraFitter({ cones, track }: { cones: ConeData[]; track: TrackPoint[]
   return null
 }
 
-export function ConeMapScene(props: {
+export function TrackEditorScene(props: {
   cones: ConeData[]
   track: TrackPoint[]
   showCones: boolean
@@ -153,7 +154,7 @@ export function ConeMapScene(props: {
 
   return (
     <Canvas
-      style={{ width: '100%', height: '100%', touchAction: 'none' }}
+      className={styles.canvas}
       camera={{ position: [0, 50, 50], fov: 45, near: 0.01, far: 1000 }}
       onPointerMissed={() => {
         clearSectorSelection()

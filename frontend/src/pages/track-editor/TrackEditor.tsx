@@ -21,16 +21,17 @@ import {
   redo,
   resetHistory,
   undo,
-} from '../components/cone-map/editorReducer'
-import type { EditorCommand, HistoryState } from '../components/cone-map/editorReducer'
-import type { ConeColor, ConeData, TrackPoint } from '../components/cone-map/types'
-import { ConeMapScene } from '../components/cone-map/ConeMapScene'
-import { DeleteConeDialog } from '../components/cone-map/DeleteConeDialog'
-import { Toast } from '../components/alert/Toast'
+} from '../../components/cone-map/editorReducer'
+import type { EditorCommand, HistoryState } from '../../components/cone-map/editorReducer'
+import type { ConeColor, ConeData, TrackPoint } from '../../components/cone-map/types'
+import { TrackEditorScene } from '../../components/cone-map/track-editor/TrackEditorScene'
+import { DeleteConeDialog } from '../../components/cone-map/DeleteConeDialog'
+import { Toast } from '../../components/alert/Toast'
 import { useTranslation } from 'react-i18next'
 
-import { useZenohCones } from '../hooks/useZenohCones.ts'
-import { useZenohSession } from '../context/useZenohSession.ts'
+import { useZenohCones } from '../../hooks/useZenohCones.ts'
+import { useZenohSession } from '../../context/useZenohSession.ts'
+import styles from './TrackEditor.module.css'
 
 type HistoryAction =
   | EditorCommand
@@ -38,7 +39,7 @@ type HistoryAction =
   | { type: 'redo' }
   | { type: 'reset'; cones: ConeData[] }
 
-export default function ConeMap() {
+export default function TrackEditor() {
   const { t } = useTranslation()
   const { status, session } = useZenohSession()
   const [importedMode, setImportedMode] = useState(false)
@@ -274,24 +275,22 @@ export default function ConeMap() {
   }
 
   return (
-    <Box
-      sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)', p: 2 }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
+    <Box className={styles.page}>
+      <Box className={styles.headerBar}>
         <Box>
-          <Typography variant="h4" sx={{ color: 'text.primary', fontWeight: 600 }}>
+          <Typography variant="h4" className={styles.title}>
             {t('coneMap.title')}
           </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          <Typography variant="body2" className={styles.muted}>
             {t('coneMap.touchHint')}
           </Typography>
 
-          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+          <Typography variant="caption" className={`${styles.muted} ${styles.block}`}>
             {t('coneMap.connection', { status: statusLabel })}
           </Typography>
 
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.5 }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          <Stack direction="row" spacing={1} className={styles.sourceRow}>
+            <Typography variant="caption" className={styles.muted}>
               {t('coneMap.type')}
             </Typography>
             <ToggleButtonGroup
@@ -303,10 +302,10 @@ export default function ConeMap() {
                 else if (value === 'imported') handleImportClick()
               }}
             >
-              <ToggleButton value="zenoh" sx={{ py: 0.25, textTransform: 'none' }}>
+              <ToggleButton value="zenoh" className={styles.toggleButton}>
                 {t('coneMap.source.zenoh')}
               </ToggleButton>
-              <ToggleButton value="imported" sx={{ py: 0.25, textTransform: 'none' }}>
+              <ToggleButton value="imported" className={styles.toggleButton}>
                 {t('coneMap.source.imported')}
               </ToggleButton>
             </ToggleButtonGroup>
@@ -325,26 +324,16 @@ export default function ConeMap() {
         </Stack>
       </Box>
 
-      <Box sx={{ position: 'relative', flex: 1, minHeight: 0 }}>
-        <Stack
-          direction={{ xs: 'column', md: 'row' }}
-          spacing={2}
-          sx={{ position: 'absolute', inset: 0, minHeight: 0 }}
-        >
-          <Paper sx={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+      <Box className={styles.canvasArea}>
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} className={styles.splitStack}>
+          <Paper className={styles.scenePaper}>
             {/* Top-right edit button */}
             {hasInputData && (
-              <Box sx={{ position: 'absolute', top: 10, right: 10, zIndex: 9 }}>
+              <Box className={styles.editButtonWrap}>
                 <IconButton
                   size="small"
                   onClick={(e) => setEditAnchorEl(e.currentTarget)}
-                  sx={{
-                    bgcolor: 'rgba(18, 18, 18, 0.75)',
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    backdropFilter: 'blur(6px)',
-                    '&:hover': { bgcolor: 'rgba(18, 18, 18, 0.9)' },
-                  }}
+                  className={styles.editButton}
                   aria-label={t('coneMap.edit')}
                 >
                   <EditIcon fontSize="small" />
@@ -353,25 +342,15 @@ export default function ConeMap() {
             )}
 
             {isImportedEmpty && (
-              <Box
-                sx={{
-                  position: 'absolute',
-                  inset: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  pointerEvents: 'none',
-                  zIndex: 2,
-                }}
-              >
-                <Typography variant="h6" sx={{ color: 'text.secondary' }}>
+              <Box className={styles.emptyOverlay}>
+                <Typography variant="h6" className={styles.muted}>
                   {t('coneMap.noData')}
                 </Typography>
               </Box>
             )}
 
-            <Box sx={{ width: '100%', height: '100%' }}>
-              <ConeMapScene
+            <Box className={styles.sceneWrap}>
+              <TrackEditorScene
                 key={resetToken}
                 cones={present.cones}
                 track={renderedTrack}
@@ -399,15 +378,7 @@ export default function ConeMap() {
           transformOrigin={{ vertical: 'top', horizontal: 'right' }}
           slotProps={{
             paper: {
-              sx: {
-                width: { xs: 'calc(100vw - 24px)', sm: 360 },
-                maxWidth: 420,
-                p: 2,
-                bgcolor: 'rgba(18, 18, 18, 0.95)',
-                backdropFilter: 'blur(10px)',
-                border: '1px solid',
-                borderColor: 'divider',
-              },
+              className: `${styles.popoverPaper} ${styles.editPopoverPaper}`,
             },
           }}
         >
@@ -415,7 +386,7 @@ export default function ConeMap() {
             <Typography variant="h6">{t('coneMap.edit')}</Typography>
 
             <Stack spacing={1}>
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              <Typography variant="caption" className={styles.muted}>
                 {t('coneMap.visibility')}
               </Typography>
               <FormControlLabel
@@ -496,7 +467,7 @@ export default function ConeMap() {
             )}
 
             {hasConeData && (
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <Stack direction="row" spacing={1} className={styles.moveRow}>
                 <Button
                   variant={moveSelectedEnabled ? 'contained' : 'outlined'}
                   onClick={() => setMoveSelectedEnabled()}
@@ -504,7 +475,7 @@ export default function ConeMap() {
                 >
                   {t('coneMap.move')}
                 </Button>
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                <Typography variant="caption" className={styles.muted}>
                   {present.selectedId
                     ? moveSelectedEnabled
                       ? t('coneMap.moveHint.tapPosition')
@@ -524,15 +495,7 @@ export default function ConeMap() {
           transformOrigin={{ vertical: 'top', horizontal: 'right' }}
           slotProps={{
             paper: {
-              sx: {
-                width: { xs: 'calc(100vw - 24px)', sm: 320 },
-                maxWidth: 360,
-                p: 2,
-                bgcolor: 'rgba(18, 18, 18, 0.95)',
-                backdropFilter: 'blur(10px)',
-                border: '1px solid',
-                borderColor: 'divider',
-              },
+              className: `${styles.popoverPaper} ${styles.resetPopoverPaper}`,
             },
           }}
         >
@@ -591,7 +554,7 @@ export default function ConeMap() {
           ref={importInputRef}
           type="file"
           accept="application/json"
-          style={{ display: 'none' }}
+          className={styles.hiddenInput}
           onChange={handleImportChange}
         />
 

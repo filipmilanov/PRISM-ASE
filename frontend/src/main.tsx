@@ -55,7 +55,7 @@ import { Loader } from './components/loader/Loader'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { resolveZenohRouterUrl } from './zenoh/config'
-import ConeMap from './pages/ConeMap.tsx'
+import TrackEditor from './pages/track-editor/TrackEditor.tsx'
 import PageNotFound from './pages/PageNotFound.tsx'
 
 const ZENOH_ROUTER_URL = resolveZenohRouterUrl(
@@ -142,7 +142,7 @@ export const Shell = memo(function Shell() {
           <List component="nav">
             <Tooltip title={!drawerHovered ? t('sidebar.coneMap') : ''} placement="right">
               <ListItemButton
-                onClick={() => requestNavigate('/cone-map')}
+                onClick={() => requestNavigate('/track-editor')}
                 sx={{
                   color: (t) => t.palette.text.primary,
                   justifyContent: drawerHovered ? 'initial' : 'center',
@@ -357,7 +357,7 @@ createRoot(rootElement).render(
                     <Route index element={<Navigate to="/home" replace />} />
                     <Route path="/home" element={<HomePage />} />
                     <Route path="/telemetry" element={null} />
-                    <Route path="/cone-map" element={<ConeMap />} />
+                    <Route path="/track-editor" element={<TrackEditor />} />
                     <Route path="/topics" element={null} />
                     <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
                     <Route path="/parameters" element={<ParameterTuningPage />} />

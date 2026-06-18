@@ -1,0 +1,135 @@
+/* Styling for the cone-map page. Theme colours are pulled from the MUI
+   palette CSS variables (theme.ts sets `cssVariables: true`).
+
+   A handful of classes use a doubled selector (e.g. `.editButton.editButton`)
+   to raise their specificity above MUI's own emotion-injected styles, which
+   would otherwise win on equal specificity depending on injection order.
+   Those are the classes that override a property MUI paints by default
+   (Paper background, IconButton background/hover, ToggleButton padding and
+   the h4 font weight). Layout-only classes on Box/Stack need no doubling. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: calc(100vh - 88px);
+  padding: 16px;
+}
+
+.headerBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title.title {
+  color: var(--mui-palette-text-primary);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--mui-palette-text-secondary);
+}
+
+.block {
+  display: block;
+}
+
+.sourceRow {
+  align-items: center;
+  margin-top: 4px;
+}
+
+.toggleButton.toggleButton {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  text-transform: none;
+}
+
+.canvasArea {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.splitStack {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+
+.scenePaper {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.editButtonWrap {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 9;
+}
+
+.editButton.editButton {
+  background-color: rgba(18, 18, 18, 0.75);
+  border: 1px solid var(--mui-palette-divider);
+  backdrop-filter: blur(6px);
+}
+
+.editButton.editButton:hover {
+  background-color: rgba(18, 18, 18, 0.9);
+}
+
+.emptyOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.sceneWrap {
+  width: 100%;
+  height: 100%;
+}
+
+.popoverPaper.popoverPaper {
+  width: calc(100vw - 24px);
+  padding: 16px;
+  background-color: rgba(18, 18, 18, 0.95);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--mui-palette-divider);
+}
+
+.editPopoverPaper.editPopoverPaper {
+  max-width: 420px;
+}
+
+.resetPopoverPaper.resetPopoverPaper {
+  max-width: 360px;
+}
+
+/* MUI `sm` breakpoint (600px): switch the popovers from a near-full-width
+   sheet to a fixed-width panel. */
+@media (min-width: 600px) {
+  .editPopoverPaper.editPopoverPaper {
+    width: 360px;
+  }
+
+  .resetPopoverPaper.resetPopoverPaper {
+    width: 320px;
+  }
+}
+
+.moveRow {
+  align-items: center;
+}
+
+.hiddenInput {
+  display: none;
+}

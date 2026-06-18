@@ -297,7 +297,7 @@ MSG: rcl_interfaces/SetParametersResult
 bool successful
 string reason`,
 
-  // Cone array (used by ConeMap and viz-web)
+  // Cone array (used by TrackEditor and viz-web)
   'prism_msgs/ConeArray': `std_msgs/Header header
 prism_msgs/Cone[] cones
 ${'='.repeat(80)}

@@ -32,6 +32,7 @@ import { hudIconButtonSx } from './hudStyles'
 import { SegmentListPanel } from './SegmentListPanel'
 import { SegmentParamPanel, type SegmentParamOverride } from './SegmentParamPanel'
 import { ViewerParamPanel } from './ViewerParamPanel'
+import { SimControlHUD } from './SimControlHUD'
 import {
   computeCumulativeLengths,
   createClosedLoopPoints,
@@ -598,6 +599,7 @@ export function ThreeDScene({
         message={ctx.optimizerToast?.message ?? ''}
         onClose={() => ctx.setOptimizerToast(null)}
       />
+      <SimControlHUD />
     </Box>
   )
 }

@@ -89,6 +89,7 @@
   "sidebar": {
     "connection": "Connection & Simulation Control",
     "parameterTuning": "Parameter Tuning",
+    "configDiff": "Configuration Diff",
     "telemetry": "Telemetry Recording",
     "rosTopics": "ROS Topics",
     "threeDVisualization": "3D Visualization",
@@ -184,6 +185,43 @@
     "oldLabel": "Current",
     "newLabel": "New",
     "empty": "No changes"
+  },
+  "configDiff": {
+    "title": "Configuration Diff",
+    "subtitle": "Drop two exported parameter configurations to compare them side by side, or use the live values.",
+    "value": {
+      "on": "On",
+      "off": "Off"
+    },
+    "errors": {
+      "parseFailed": "Failed to read or parse this file",
+      "invalidFile": "Not a valid parameter configuration file",
+      "emptyConfig": "This configuration contains no parameters"
+    },
+    "zone": {
+      "titleA": "Configuration A",
+      "titleB": "Configuration B",
+      "dropHint": "Drop a configuration file here, or click to browse",
+      "useCurrent": "Use current parameters",
+      "currentTaken": "Current parameters are already loaded in the other slot",
+      "currentLabel": "Current parameters",
+      "currentSource": "Live editor values",
+      "fileSource": "Imported file",
+      "clear": "Remove configuration",
+      "paramCount": "{{count}} parameters"
+    },
+    "summary": {
+      "changed": "{{count}} changed",
+      "onlyA": "{{count}} only in A",
+      "onlyB": "{{count}} only in B",
+      "same": "{{count}} identical"
+    },
+    "diff": {
+      "placeholder": "Load a configuration into both slots to see the differences.",
+      "onlyDifferences": "Only show differences",
+      "noDifferences": "The two configurations are identical.",
+      "parameter": "Parameter"
+    }
   },
   "parameterEditor": {
     "title": "Parameter Tuning",

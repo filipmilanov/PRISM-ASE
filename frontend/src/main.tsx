@@ -22,6 +22,7 @@ import MapIcon from '@mui/icons-material/Map'
 import HubIcon from '@mui/icons-material/Hub'
 import TimelineIcon from '@mui/icons-material/Timeline'
 import TuneIcon from '@mui/icons-material/Tune'
+import DifferenceIcon from '@mui/icons-material/Difference'
 import ListAltIcon from '@mui/icons-material/ListAlt'
 import ViewInArIcon from '@mui/icons-material/ViewInAr'
 import Box from '@mui/material/Box'
@@ -37,6 +38,7 @@ import Tooltip from '@mui/material/Tooltip'
 
 import HomePage from './pages/HomePage.tsx'
 import { ParameterTuningPage } from './pages/ParameterTuningPage.tsx'
+import { ConfigDiffPage } from './pages/ConfigDiffPage.tsx'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
 
 const TelemetryView = lazy(() => import('./components/telemetry-view/TelemetryView.tsx'))
@@ -288,6 +290,30 @@ export const Shell = memo(function Shell() {
                 )}
               </ListItemButton>
             </Tooltip>
+            <Tooltip title={!drawerHovered ? t('sidebar.configDiff') : ''} placement="right">
+              <ListItemButton
+                onClick={() => requestNavigate('/config-diff')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <DifferenceIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.configDiff')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
           </List>
         </Box>
 
@@ -363,6 +389,7 @@ createRoot(rootElement).render(
                     <Route path="/parameters" element={<ParameterTuningPage />} />
                     <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
                     <Route path="*" element={<PageNotFound />} />
+                    <Route path="/config-diff" element={<ConfigDiffPage />} />
                   </Route>
                 </Routes>
               </RecordingGuardProvider>

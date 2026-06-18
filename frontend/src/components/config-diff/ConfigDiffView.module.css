@@ -1,0 +1,102 @@
+.placeholder {
+  padding: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--mui-palette-divider);
+  text-align: center;
+  color: var(--mui-palette-text-secondary);
+  font-size: 14px;
+}
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tableWrap {
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 8px;
+}
+
+.paramCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dotChanged {
+  background: var(--mui-palette-warning-main);
+}
+
+.dotOnlyA {
+  background: var(--mui-palette-error-main);
+}
+
+.dotOnlyB {
+  background: var(--mui-palette-success-main);
+}
+
+.dotSame {
+  background: var(--mui-palette-text-secondary);
+}
+
+.paramName {
+  font-family: monospace;
+  font-size: 14px;
+  color: var(--mui-palette-text-primary);
+}
+
+.paramDescription {
+  display: block;
+  font-size: 12px;
+  color: var(--mui-palette-text-secondary);
+}
+
+.valueCell {
+  font-family: monospace;
+}
+
+.valueHighlight {
+  font-weight: 600;
+}
+
+.valueMissing {
+  color: var(--mui-palette-text-disabled);
+}
+
+.empty {
+  text-align: center;
+  padding: 24px 0;
+  color: var(--mui-palette-text-secondary);
+}
+
+.headerValueCell {
+  width: 200px;
+  word-break: break-all;
+}
+
+.toggleLabel {
+  font-size: 14px;
+  color: var(--mui-palette-text-secondary);
+}

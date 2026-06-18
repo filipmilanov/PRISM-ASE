@@ -18,7 +18,7 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
 import { useState, memo, lazy, Suspense } from 'react'
 
-import MapIcon from '@mui/icons-material/Map'
+import EditRoadIcon from '@mui/icons-material/EditRoad'
 import HubIcon from '@mui/icons-material/Hub'
 import TimelineIcon from '@mui/icons-material/Timeline'
 import TuneIcon from '@mui/icons-material/Tune'
@@ -154,7 +154,7 @@ export const Shell = memo(function Shell() {
                     justifyContent: 'center',
                   }}
                 >
-                  <MapIcon />
+                  <EditRoadIcon />
                 </ListItemIcon>
                 {drawerHovered && (
                   <ListItemText

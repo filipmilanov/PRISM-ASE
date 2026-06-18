@@ -411,10 +411,19 @@ print_network_info
 # --- Frontend ---
 case "${FRONTEND_MODE}" in
   local)
-    echo ""
-    echo "Installing frontend npm dependencies..."
     cd "${ROOT_DIR}/frontend"
-    npm install
+    # node_modules/.package-lock.json is written by `npm ci` and reflects the
+    # last installed state. If it is missing or older than package-lock.json,
+    # the dependency tree is stale and needs a fresh install.
+    if [[ ! -f "node_modules/.package-lock.json" ]] || \
+       [[ "package-lock.json" -nt "node_modules/.package-lock.json" ]]; then
+      echo ""
+      echo "Installing frontend npm dependencies..."
+      npm ci
+    else
+      echo ""
+      echo "Frontend dependencies up to date, skipping install."
+    fi
 
     # Ensure compiled artifacts (WASM encoder, Rerun blueprint) are up-to-date
     bash "${ROOT_DIR}/frontend/scripts/ensure-artifacts.sh"

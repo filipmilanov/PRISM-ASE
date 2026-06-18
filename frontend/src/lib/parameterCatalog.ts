@@ -18,6 +18,11 @@ export interface ParamSpec {
   /** Cross-parameter: this param's min must be >= the value of minCrossParam */
   minCrossParam?: string
   description: string
+  /** Physical unit for display (e.g. "m/s", "rad", "Hz"). Omit for dimensionless values. */
+  unit?: string
+  /** Override the auto-generated display label (underscores → spaces, capitalised).
+   *  Use when the ROS parameter name contains a redundant unit suffix (e.g. _mps, _rad). */
+  label?: string
 }
 
 export interface ParamState {
@@ -34,7 +39,9 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     max: null,
     minExclusive: false,
     maxExclusive: false,
-    description: 'Target vehicle speed (m/s)',
+    description: 'Target vehicle speed',
+    unit: 'm/s',
+    label: 'Target speed',
   },
   {
     name: 'ld_velocity_ratio',
@@ -75,6 +82,7 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     minExclusive: false,
     maxExclusive: false,
     description: 'Threshold for long lookahead',
+    unit: 'm',
   },
   {
     name: 'min_lookahead_distance',
@@ -85,7 +93,8 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     minExclusive: false,
     maxExclusive: false,
     maxCrossParam: 'max_lookahead_distance',
-    description: 'Minimum lookahead (m)',
+    description: 'Minimum lookahead distance',
+    unit: 'm',
   },
   {
     name: 'max_lookahead_distance',
@@ -96,7 +105,8 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     minExclusive: false,
     maxExclusive: false,
     minCrossParam: 'min_lookahead_distance',
-    description: 'Maximum lookahead (m)',
+    description: 'Maximum lookahead distance',
+    unit: 'm',
   },
   {
     name: 'converged_steer_rad',
@@ -106,7 +116,9 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     max: null,
     minExclusive: false,
     maxExclusive: false,
-    description: 'Steering convergence threshold (rad)',
+    description: 'Steering convergence threshold',
+    unit: 'rad',
+    label: 'Converged steer',
   },
   {
     name: 'prediction_ds',
@@ -116,7 +128,8 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     max: null,
     minExclusive: true,
     maxExclusive: false,
-    description: 'Step size for trajectory prediction (m)',
+    description: 'Step size for trajectory prediction',
+    unit: 'm',
   },
   {
     name: 'prediction_distance_length',
@@ -126,7 +139,8 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     max: null,
     minExclusive: false,
     maxExclusive: false,
-    description: 'How far ahead to predict (m)',
+    description: 'Look-ahead prediction horizon',
+    unit: 'm',
   },
   {
     name: 'curvature_calculation_distance',
@@ -136,7 +150,8 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     max: null,
     minExclusive: false,
     maxExclusive: false,
-    description: 'Distance for curvature estimation (m)',
+    description: 'Distance for curvature estimation',
+    unit: 'm',
   },
   {
     name: 'enable_path_smoothing',
@@ -166,7 +181,9 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     max: null,
     minExclusive: true,
     maxExclusive: false,
-    description: 'Control loop frequency (Hz)',
+    description: 'Control loop frequency',
+    unit: 'Hz',
+    label: 'Control rate',
   },
   {
     name: 'max_steer_rad',
@@ -176,7 +193,9 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     max: null,
     minExclusive: true,
     maxExclusive: false,
-    description: 'Max steering angle (rad)',
+    description: 'Max steering angle',
+    unit: 'rad',
+    label: 'Max steer',
   },
   {
     name: 'max_steer_rate_rad_per_s',
@@ -186,7 +205,9 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     max: 10.0,
     minExclusive: true,
     maxExclusive: false,
-    description: 'Slew rate limit (rad/s)',
+    description: 'Steering slew rate limit',
+    unit: 'rad/s',
+    label: 'Max steer rate',
   },
   {
     name: 'max_throttle',
@@ -276,9 +297,19 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
     max: null,
     minExclusive: true,
     maxExclusive: false,
-    description: 'Odom timeout before safe-stop (s)',
+    description: 'Odometry timeout before safe-stop',
+    unit: 's',
+    label: 'Odom timeout',
   },
 ]
+
+/** "Target speed, m/s" — label with optional unit suffix, ready for the left-hand column. */
+export function displayParamLabel(spec: ParamSpec): string {
+  const name =
+    spec.label ??
+    spec.name.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+  return spec.unit ? `${name}, ${spec.unit}` : name
+}
 
 export function catalogByName(): Map<string, ParamSpec> {
   const m = new Map<string, ParamSpec>()

@@ -5,6 +5,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { Session } from '@eclipse-zenoh/zenoh-ts'
 
 import type { ConeDatum } from '../components/three-d-visualization/ConeModels'
 import type {
@@ -27,6 +28,7 @@ import {
   setSegmentOverridesJson,
   subscribeSegmentOverrideEvents,
 } from '../lib/segmentOverrideService'
+import { createSubscriptionScope } from '../lib/zenoh-subscription'
 import {
   centerlineToClosedRaceline,
   fetchRaceline,
@@ -35,11 +37,14 @@ import {
   setRaceline,
   type RacelineObjective,
   type RacelineOptimizerStatus,
-  type RacelineState,
 } from '../lib/racelineOptimizerService'
 
 import { useZenohSession } from './useZenohSession'
-import { OPTIMIZER_STATUS_UNAVAILABLE_POLL_INTERVAL_MS } from '../constants'
+import {
+  OPTIMIZER_STATUS_UNAVAILABLE_POLL_INTERVAL_MS,
+  ZENOH_OPTIMIZE_WORKFLOW_TIMEOUT_MS,
+  ZENOH_RESET_WORKFLOW_TIMEOUT_MS,
+} from '../constants'
 
 // ---------------------------------------------------------------------------
 //  Types
@@ -51,6 +56,10 @@ interface TrackDataProviderProps {
   centerline: Vec3[]
   trackFingerprint: string | null
   loadedTrackJson: string | null
+  /** Toggled during service calls so the parent can pause high-frequency subscribers. */
+  serviceCallActiveRef?: MutableRefObject<boolean>
+  /** Force re-render when serviceCallActiveRef changes. */
+  bumpServiceCallTick?: () => void
 }
 
 export interface TrackDataContextValue {
@@ -182,9 +191,19 @@ export function TrackDataProvider({
   centerline,
   trackFingerprint,
   loadedTrackJson,
+  serviceCallActiveRef,
+  bumpServiceCallTick,
 }: TrackDataProviderProps) {
   const { t } = useTranslation()
-  const { session, contract, status } = useZenohSession()
+  const { session, contract, status, controlSession, controlStatus, controlError } =
+    useZenohSession()
+  // Service calls use a dedicated control session (separate TCP connection).
+  const callSession = controlStatus === 'connected' ? controlSession : null
+  // Ref avoids re-running effects on control-session reconnect.
+  const callSessionRef = useRef(callSession)
+  callSessionRef.current = callSession
+  const bumpServiceCallTickRef = useRef(bumpServiceCallTick)
+  bumpServiceCallTickRef.current = bumpServiceCallTick
 
   // ---- key expressions ----------------------------------------------------
   const allKeyExprs = useMemo(() => contractKeyExprs(contract), [contract])
@@ -239,8 +258,11 @@ export function TrackDataProvider({
   // ---- refs ---------------------------------------------------------------
   const lastSentSegmentOverridesJsonRef = useRef<string | null>(null)
   const lastAppliedSegmentOverridesJsonRef = useRef<string | null>(null)
-  const lastSyncedTrackFingerprintRef = useRef<string | null | undefined>(undefined)
-  const lastRacelineTrackFingerprintRef = useRef<string | null | undefined>(undefined)
+  // Seed from initial fingerprint to avoid false track-change detection on remount.
+  const lastSyncedTrackFingerprintRef = useRef<string | null | undefined>(trackFingerprint)
+  const lastRacelineTrackFingerprintRef = useRef<string | null | undefined>(trackFingerprint)
+  // Hydrate backend overrides once when re-entering an unchanged track.
+  const segmentInitialHydrationDoneRef = useRef(false)
   const pendingExternalSegmentResyncRef = useRef(false)
   const segmentOverrideFlushInFlightRef = useRef(false)
   const segmentOverrideLocalWriteGenerationRef = useRef(0)
@@ -252,6 +274,24 @@ export function TrackDataProvider({
   const optimizerStatusPollTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const segmentTrackResetRequestIdRef = useRef(0)
   const racelineTrackResetRequestIdRef = useRef(0)
+  const optimizerWorkflowGenerationRef = useRef(0)
+  const optimizerWorkflowActiveRef = useRef(false)
+
+  const serviceUnavailableMessage = useCallback(() => {
+    return controlError
+      ? `${t('threeDVisualization.racelineOptimizerUnavailable')} ${controlError}`
+      : t('threeDVisualization.racelineOptimizerUnavailable')
+  }, [controlError, t])
+
+  const setServiceCallActive = useCallback(
+    (active: boolean) => {
+      if (!serviceCallActiveRef) return
+      if (serviceCallActiveRef.current === active) return
+      serviceCallActiveRef.current = active
+      bumpServiceCallTickRef.current?.()
+    },
+    [serviceCallActiveRef],
+  )
 
   // ---- track data (computed on demand) ------------------------------------
   const conesRef = useRef(cones)
@@ -332,7 +372,8 @@ export function TrackDataProvider({
 
   // ---- flush overrides to backend ------------------------------------------
   const flushSegmentOverrides = useCallback(async () => {
-    if (!session || status !== 'connected' || !parameterKeyExprs) return
+    const serviceSession: Session | null = callSession
+    if (!session || status !== 'connected' || !serviceSession || !parameterKeyExprs) return
     setSegmentOverridesSaving(true)
     setSegmentSaveError(null)
     const json = getCurrentSegmentOverrideJson()
@@ -341,14 +382,18 @@ export function TrackDataProvider({
     try {
       segmentOverrideFlushInFlightRef.current = true
       lastSentSegmentOverridesJsonRef.current = json
-      const result = await setSegmentOverridesJson(session, parameterKeyExprs.setParameters, json)
+      const result = await setSegmentOverridesJson(
+        serviceSession,
+        parameterKeyExprs.setParameters,
+        json,
+      )
       if (
         segmentOverrideLocalWriteGenerationRef.current !== snapshotGeneration ||
         !result.successful
       ) {
         if (previousJson != null) {
           await setSegmentOverridesJson(
-            session,
+            serviceSession,
             parameterKeyExprs.setParameters,
             previousJson,
           ).catch(() => {})
@@ -369,7 +414,7 @@ export function TrackDataProvider({
       segmentOverrideFlushInFlightRef.current = false
       setSegmentOverridesSaving(false)
     }
-  }, [session, status, parameterKeyExprs, getCurrentSegmentOverrideJson, t])
+  }, [session, status, parameterKeyExprs, getCurrentSegmentOverrideJson, t, callSession])
 
   // ---- mode toggle ---------------------------------------------------------
   const onBeforeModeToggle = useCallback(async (): Promise<boolean> => {
@@ -381,7 +426,10 @@ export function TrackDataProvider({
 
   // ---- Effect: track change → reset overrides ------------------------------
   useEffect(() => {
-    if (!session || status !== 'connected' || !parameterKeyExprs) {
+    const serviceSession: Session | null = callSession
+    if (!session || status !== 'connected' || !serviceSession || !parameterKeyExprs) {
+      // Retry hydration after control-session reconnect.
+      segmentInitialHydrationDoneRef.current = false
       const generation = ++segmentTrackResetRequestIdRef.current
       queueMicrotask(() => {
         if (generation === segmentTrackResetRequestIdRef.current) {
@@ -400,11 +448,35 @@ export function TrackDataProvider({
       return
     }
     const shouldResync = pendingExternalSegmentResyncRef.current || trackChanged
-    if (!shouldResync) return
+    if (!shouldResync) {
+      // Re-entering unchanged track: hydrate backend overrides once.
+      if (!segmentInitialHydrationDoneRef.current) {
+        segmentInitialHydrationDoneRef.current = true
+        const hydrateRequestId = ++segmentTrackResetRequestIdRef.current
+        const hydrateFingerprint = trackFingerprint
+        fetchSegmentOverridesJson(serviceSession, parameterKeyExprs.getParameters)
+          .then((json) => {
+            if (
+              json == null ||
+              hydrateRequestId !== segmentTrackResetRequestIdRef.current ||
+              hydrateFingerprint !== trackFingerprintRef.current ||
+              modeRef.current === 'editor'
+            ) {
+              return
+            }
+            hydrateSegmentOverrides(json)
+            lastAppliedSegmentOverridesJsonRef.current = json
+            lastSyncedTrackFingerprintRef.current = trackFingerprint
+            setSegmentOverridesHydrated(true)
+          })
+          .catch(() => {})
+      }
+      return
+    }
     const requestId = ++segmentTrackResetRequestIdRef.current
     const requestFingerprint = trackFingerprint
     setSegmentOverridesHydrated(false)
-    setSegmentOverridesJson(session, parameterKeyExprs.setParameters, '[]')
+    setSegmentOverridesJson(serviceSession, parameterKeyExprs.setParameters, '[]')
       .then(() => {
         if (
           requestId !== segmentTrackResetRequestIdRef.current ||
@@ -439,14 +511,15 @@ export function TrackDataProvider({
     return () => {
       segmentTrackResetRequestIdRef.current += 1
     }
-  }, [session, status, parameterKeyExprs, trackFingerprint, hydrateSegmentOverrides])
+  }, [session, status, parameterKeyExprs, trackFingerprint, hydrateSegmentOverrides, callSession])
 
-  // ---- Effect: parameter events subscription -------------------------------
+  // Subscribe on main session; reads callSessionRef so control-session changes skip this effect.
   useEffect(() => {
     if (!session || status !== 'connected' || !parameterKeyExprs) return
     let cancelled = false
-    let unsubscribe: (() => void) | null = null
-    subscribeSegmentOverrideEvents(session, parameterKeyExprs.parameterEvents, (json) => {
+    const scope = createSubscriptionScope(session, 'segment-overrides')
+    void subscribeSegmentOverrideEvents(scope, parameterKeyExprs.parameterEvents, (json) => {
+      if (cancelled) return
       if (lastSentSegmentOverridesJsonRef.current === json) {
         lastSentSegmentOverridesJsonRef.current = null
         lastAppliedSegmentOverridesJsonRef.current = json
@@ -464,8 +537,9 @@ export function TrackDataProvider({
         // ignore invalid remote state
       }
       // External override change may carry a new raceline; re-fetch.
-      if (racelineKeyExprs?.getRaceline) {
-        fetchRaceline(session, racelineKeyExprs.getRaceline)
+      const serviceSession = callSessionRef.current
+      if (serviceSession && racelineKeyExprs?.getRaceline) {
+        fetchRaceline(serviceSession, racelineKeyExprs.getRaceline)
           .then((state) => {
             if (!cancelled) {
               setActiveRaceline(
@@ -477,28 +551,29 @@ export function TrackDataProvider({
           })
           .catch(() => {})
       }
-    })
-      .then((fn) => {
-        if (!cancelled) unsubscribe = fn
-        else fn()
-      })
-      .catch(() => {})
+    }).catch(() => {})
     return () => {
       cancelled = true
-      unsubscribe?.()
+      scope.deactivate()
     }
   }, [session, status, parameterKeyExprs, racelineKeyExprs, hydrateSegmentOverrides])
 
   // ---- Effect: optimizer status polling ------------------------------------
   const refreshOptimizerStatus = useCallback(async () => {
     const requestId = ++optimizerStatusRequestIdRef.current
-    if (!session || status !== 'connected' || !racelineKeyExprs?.getOptimizerStatus) {
+    const serviceSession: Session | null = callSession
+    if (
+      !session ||
+      status !== 'connected' ||
+      !serviceSession ||
+      !racelineKeyExprs?.getOptimizerStatus
+    ) {
       optimizerStatusRef.current = null
       return false
     }
     try {
       const nextStatus = await getRacelineOptimizerStatus(
-        session,
+        serviceSession,
         racelineKeyExprs.getOptimizerStatus,
       )
       if (requestId === optimizerStatusRequestIdRef.current) {
@@ -518,10 +593,15 @@ export function TrackDataProvider({
       }
       return false
     }
-  }, [session, status, racelineKeyExprs])
+  }, [session, status, racelineKeyExprs, callSession])
 
   useEffect(() => {
-    if (!session || status !== 'connected' || !racelineKeyExprs?.getOptimizerStatus) {
+    if (
+      !session ||
+      status !== 'connected' ||
+      !callSession ||
+      !racelineKeyExprs?.getOptimizerStatus
+    ) {
       optimizerStatusRef.current = null
       return
     }
@@ -555,14 +635,15 @@ export function TrackDataProvider({
         optimizerStatusPollTimerRef.current = undefined
       }
     }
-  }, [session, status, racelineKeyExprs, refreshOptimizerStatus])
+  }, [session, status, callSession, racelineKeyExprs, refreshOptimizerStatus])
 
   // ---- Effect: raceline fetch/push on track change -------------------------
   useEffect(() => {
-    if (!session || status !== 'connected' || !racelineKeyExprs?.setRaceline) {
+    const serviceSession: Session | null = callSession
+    if (!session || status !== 'connected' || !serviceSession || !racelineKeyExprs?.setRaceline) {
       racelineTrackResetRequestIdRef.current += 1
       setActiveRaceline(centerlineToClosedRaceline(centerline))
-      lastRacelineTrackFingerprintRef.current = undefined
+      // Persist fingerprint ref: a transient control-session drop is not a track change.
       return
     }
     const resetRaceline = centerlineToClosedRaceline(centerline)
@@ -570,7 +651,7 @@ export function TrackDataProvider({
     if (trackChanged && resetRaceline.length >= 2) {
       const requestId = ++racelineTrackResetRequestIdRef.current
       lastRacelineTrackFingerprintRef.current = trackFingerprint
-      setRaceline(session, racelineKeyExprs.setRaceline, resetRaceline, '{}').catch(() => {})
+      setRaceline(serviceSession, racelineKeyExprs.setRaceline, resetRaceline, '{}').catch(() => {})
       if (requestId === racelineTrackResetRequestIdRef.current) {
         setActiveRaceline(resetRaceline)
       }
@@ -584,7 +665,7 @@ export function TrackDataProvider({
       return
     }
     let cancelled = false
-    fetchRaceline(session, getRacelineKey)
+    fetchRaceline(serviceSession, getRacelineKey)
       .then((state) => {
         if (cancelled) return
         setActiveRaceline(
@@ -599,69 +680,106 @@ export function TrackDataProvider({
     return () => {
       cancelled = true
     }
-  }, [session, status, racelineKeyExprs, trackFingerprint, centerline])
+  }, [session, status, racelineKeyExprs, trackFingerprint, centerline, callSession])
 
   // ---- optimizer workflows ------------------------------------------------
   const resetRacelineToCenterline = useCallback(async () => {
+    const serviceSession: Session | null = callSession
     if (
       !session ||
       status !== 'connected' ||
+      !serviceSession ||
       !racelineKeyExprs?.setRaceline ||
       !parameterKeyExprs?.setParameters ||
       centerline.length < 2
     ) {
       setOptimizerToast({
         severity: 'error',
-        message: t('threeDVisualization.racelineOptimizerUnavailable'),
+        message: serviceUnavailableMessage(),
       })
       return
     }
+    if (optimizerWorkflowActiveRef.current) return
+    const workflowId = ++optimizerWorkflowGenerationRef.current
+    const isCurrentWorkflow = () => workflowId === optimizerWorkflowGenerationRef.current
     const resetRaceline = centerlineToClosedRaceline(centerline)
+    optimizerWorkflowActiveRef.current = true
     setOptimizerBusy(true)
-    const previousRacelinePromise = racelineKeyExprs.getRaceline
-      ? fetchRaceline(session, racelineKeyExprs.getRaceline).catch(() => null)
-      : Promise.resolve<RacelineState | null>(null)
-    const previousSegmentOverridesPromise = fetchSegmentOverridesJson(
-      session,
-      parameterKeyExprs.getParameters,
-    ).catch(() => null)
-    segmentOverrideFlushInFlightRef.current = true
-    segmentOverrideLocalWriteGenerationRef.current += 1
+    setServiceCallActive(true)
+
+    const safetyTimer = setTimeout(() => {
+      if (!isCurrentWorkflow()) return
+      optimizerWorkflowGenerationRef.current += 1
+      optimizerWorkflowActiveRef.current = false
+      segmentOverrideFlushInFlightRef.current = false
+      setServiceCallActive(false)
+      setOptimizerBusy(false)
+      setOptimizerToast({
+        severity: 'error',
+        message: t('threeDVisualization.racelineOptimizationTimedOut'),
+      })
+    }, ZENOH_RESET_WORKFLOW_TIMEOUT_MS)
+
+    // Snapshot pre-mutation state for rollback.
+    const setRacelineKey = racelineKeyExprs.setRaceline
+    const setParametersKey = parameterKeyExprs.setParameters
+    let previousRaceline: Awaited<ReturnType<typeof fetchRaceline>> | null = null
+    let previousSegmentOverrides: string | null = null
+    let mutated = false
+    const rollback = async () => {
+      if (previousRaceline) {
+        await setRaceline(
+          serviceSession,
+          setRacelineKey,
+          previousRaceline.raceline,
+          previousRaceline.metadataJson,
+        ).catch(() => {})
+      }
+      if (previousSegmentOverrides != null) {
+        lastSentSegmentOverridesJsonRef.current = previousSegmentOverrides
+        await setSegmentOverridesJson(
+          serviceSession,
+          setParametersKey,
+          previousSegmentOverrides,
+        ).catch(() => {})
+      }
+    }
+
     try {
+      // Fetch rollback snapshot before mutation (serialised to avoid TCP contention).
+      previousRaceline = racelineKeyExprs.getRaceline
+        ? await fetchRaceline(serviceSession, racelineKeyExprs.getRaceline).catch(() => null)
+        : null
+      if (!isCurrentWorkflow()) return
+      previousSegmentOverrides = await fetchSegmentOverridesJson(
+        serviceSession,
+        parameterKeyExprs.getParameters,
+      ).catch(() => null)
+      if (!isCurrentWorkflow()) return
+
+      segmentOverrideFlushInFlightRef.current = true
+      segmentOverrideLocalWriteGenerationRef.current += 1
+
+      // Enable rollback before the call; a thrown timeout may still have applied.
+      mutated = true
       lastSentSegmentOverridesJsonRef.current = '[]'
       const setRacelineResult = await setRaceline(
-        session,
+        serviceSession,
         racelineKeyExprs.setRaceline,
         resetRaceline,
         '{}',
       )
+      if (!isCurrentWorkflow()) return
       if (!setRacelineResult.successful) {
         throw new Error(setRacelineResult.reason || t('threeDVisualization.racelineApplyFailed'))
       }
       const setSegmentsResult = await setSegmentOverridesJson(
-        session,
+        serviceSession,
         parameterKeyExprs.setParameters,
         '[]',
       )
+      if (!isCurrentWorkflow()) return
       if (!setSegmentsResult.successful) {
-        const previousRaceline = await previousRacelinePromise
-        if (previousRaceline) {
-          await setRaceline(
-            session,
-            racelineKeyExprs.setRaceline,
-            previousRaceline.raceline,
-            previousRaceline.metadataJson,
-          ).catch(() => {})
-        }
-        const previousSegmentOverrides = await previousSegmentOverridesPromise
-        if (previousSegmentOverrides) {
-          lastSentSegmentOverridesJsonRef.current = previousSegmentOverrides
-          await setSegmentOverridesJson(
-            session,
-            parameterKeyExprs.setParameters,
-            previousSegmentOverrides,
-          ).catch(() => {})
-        }
         throw new Error(setSegmentsResult.reason || t('threeDVisualization.segmentSaveFailed'))
       }
       hydrateSegmentOverrides('[]')
@@ -677,31 +795,23 @@ export function TrackDataProvider({
         message: t('threeDVisualization.racelineResetApplied'),
       })
     } catch (error) {
-      const previousRaceline = await previousRacelinePromise
-      if (previousRaceline) {
-        await setRaceline(
-          session,
-          racelineKeyExprs.setRaceline,
-          previousRaceline.raceline,
-          previousRaceline.metadataJson,
-        ).catch(() => {})
+      if (isCurrentWorkflow()) {
+        // Best-effort rollback: calls throw on timeout, not return false.
+        if (mutated) await rollback()
+        setOptimizerToast({
+          severity: 'error',
+          message:
+            error instanceof Error ? error.message : t('threeDVisualization.racelineResetFailed'),
+        })
       }
-      const previousSegmentOverrides = await previousSegmentOverridesPromise
-      if (previousSegmentOverrides) {
-        await setSegmentOverridesJson(
-          session,
-          parameterKeyExprs.setParameters,
-          previousSegmentOverrides,
-        ).catch(() => {})
-      }
-      setOptimizerToast({
-        severity: 'error',
-        message:
-          error instanceof Error ? error.message : t('threeDVisualization.racelineResetFailed'),
-      })
     } finally {
-      segmentOverrideFlushInFlightRef.current = false
-      setOptimizerBusy(false)
+      clearTimeout(safetyTimer)
+      if (isCurrentWorkflow()) {
+        optimizerWorkflowActiveRef.current = false
+        setServiceCallActive(false)
+        segmentOverrideFlushInFlightRef.current = false
+        setOptimizerBusy(false)
+      }
     }
   }, [
     session,
@@ -712,79 +822,124 @@ export function TrackDataProvider({
     trackFingerprint,
     hydrateSegmentOverrides,
     t,
+    callSession,
+    serviceUnavailableMessage,
+    setServiceCallActive,
   ])
 
   const optimizeRaceline = useCallback(
     async (objective: RacelineObjective) => {
+      const serviceSession: Session | null = callSession
       if (
         !session ||
         status !== 'connected' ||
+        !serviceSession ||
         !racelineKeyExprs?.setRaceline ||
         !racelineKeyExprs?.optimizeRaceline ||
         !parameterKeyExprs?.setParameters
       ) {
         setOptimizerToast({
           severity: 'error',
-          message: t('threeDVisualization.racelineOptimizerUnavailable'),
+          message: serviceUnavailableMessage(),
         })
         return
       }
+      if (optimizerWorkflowActiveRef.current) return
       const trackJson = getOptimizerTrackJson()
       if (!trackJson) {
-        setOptimizerToast({ severity: 'error', message: t('threeDVisualization.noTrackAvailable') })
+        setOptimizerToast({
+          severity: 'error',
+          message: t('threeDVisualization.racelineOptimizerNoTrack'),
+        })
         return
       }
+      const workflowId = ++optimizerWorkflowGenerationRef.current
+      const isCurrentWorkflow = () => workflowId === optimizerWorkflowGenerationRef.current
+      optimizerWorkflowActiveRef.current = true
       setOptimizerBusy(true)
-      const previousRacelinePromise = racelineKeyExprs.getRaceline
-        ? fetchRaceline(session, racelineKeyExprs.getRaceline).catch(() => null)
-        : Promise.resolve<RacelineState | null>(null)
-      const previousSegmentOverridesPromise = fetchSegmentOverridesJson(
-        session,
-        parameterKeyExprs.getParameters,
-      ).catch(() => null)
-      segmentOverrideFlushInFlightRef.current = true
-      segmentOverrideLocalWriteGenerationRef.current += 1
+      setServiceCallActive(true)
+
+      // UI safety timeout: sized above the worst-case per-call sum; guarantees spinner eventually clears.
+      const safetyTimer = setTimeout(() => {
+        if (!isCurrentWorkflow()) return
+        optimizerWorkflowGenerationRef.current += 1
+        optimizerWorkflowActiveRef.current = false
+        segmentOverrideFlushInFlightRef.current = false
+        setServiceCallActive(false)
+        setOptimizerBusy(false)
+        setOptimizerToast({
+          severity: 'error',
+          message: t('threeDVisualization.racelineOptimizationTimedOut'),
+        })
+      }, ZENOH_OPTIMIZE_WORKFLOW_TIMEOUT_MS)
+
+      // Snapshot pre-mutation state for rollback.
+      const setRacelineKey = racelineKeyExprs.setRaceline
+      const setParametersKey = parameterKeyExprs.setParameters
+      let previousRaceline: Awaited<ReturnType<typeof fetchRaceline>> | null = null
+      let previousSegmentOverrides: string | null = null
+      let mutated = false
+      const rollback = async () => {
+        if (previousRaceline) {
+          await setRaceline(
+            serviceSession,
+            setRacelineKey,
+            previousRaceline.raceline,
+            previousRaceline.metadataJson,
+          ).catch(() => {})
+        }
+        if (previousSegmentOverrides != null) {
+          lastSentSegmentOverridesJsonRef.current = previousSegmentOverrides
+          await setSegmentOverridesJson(
+            serviceSession,
+            setParametersKey,
+            previousSegmentOverrides,
+          ).catch(() => {})
+        }
+      }
+
       try {
+        // Fetch rollback snapshot before the optimizer (serialised to avoid TCP contention).
+        previousRaceline = racelineKeyExprs.getRaceline
+          ? await fetchRaceline(serviceSession, racelineKeyExprs.getRaceline).catch(() => null)
+          : null
+        if (!isCurrentWorkflow()) return
+        previousSegmentOverrides = await fetchSegmentOverridesJson(
+          serviceSession,
+          parameterKeyExprs.getParameters,
+        ).catch(() => null)
+        if (!isCurrentWorkflow()) return
+
+        segmentOverrideFlushInFlightRef.current = true
+        segmentOverrideLocalWriteGenerationRef.current += 1
+
         const optimized = await optimizeRacelineService(
-          session,
+          serviceSession,
           racelineKeyExprs.optimizeRaceline,
           trackJson,
           objective,
         )
+        if (!isCurrentWorkflow()) return
+        // Enable rollback before the call; a thrown timeout may still have applied.
+        mutated = true
         const setRacelineResult = await setRaceline(
-          session,
+          serviceSession,
           racelineKeyExprs.setRaceline,
           optimized.points,
           optimized.racelineJson,
         )
+        if (!isCurrentWorkflow()) return
         if (!setRacelineResult.successful) {
           throw new Error(setRacelineResult.reason || t('threeDVisualization.racelineApplyFailed'))
         }
         lastSentSegmentOverridesJsonRef.current = optimized.segmentOverridesJson
         const setSegmentsResult = await setSegmentOverridesJson(
-          session,
+          serviceSession,
           parameterKeyExprs.setParameters,
           optimized.segmentOverridesJson,
         )
+        if (!isCurrentWorkflow()) return
         if (!setSegmentsResult.successful) {
-          const previousRaceline = await previousRacelinePromise
-          if (previousRaceline) {
-            await setRaceline(
-              session,
-              racelineKeyExprs.setRaceline,
-              previousRaceline.raceline,
-              previousRaceline.metadataJson,
-            ).catch(() => {})
-          }
-          const previousSegmentOverrides = await previousSegmentOverridesPromise
-          if (previousSegmentOverrides) {
-            lastSentSegmentOverridesJsonRef.current = previousSegmentOverrides
-            await setSegmentOverridesJson(
-              session,
-              parameterKeyExprs.setParameters,
-              previousSegmentOverrides,
-            ).catch(() => {})
-          }
           throw new Error(setSegmentsResult.reason || t('threeDVisualization.segmentSaveFailed'))
         }
         hydrateSegmentOverrides(optimized.segmentOverridesJson)
@@ -800,33 +955,25 @@ export function TrackDataProvider({
           message: t('threeDVisualization.racelineOptimizationApplied'),
         })
       } catch (error) {
-        const previousRaceline = await previousRacelinePromise
-        if (previousRaceline) {
-          await setRaceline(
-            session,
-            racelineKeyExprs.setRaceline,
-            previousRaceline.raceline,
-            previousRaceline.metadataJson,
-          ).catch(() => {})
+        if (isCurrentWorkflow()) {
+          // Best-effort rollback: calls throw on timeout, not return false.
+          if (mutated) await rollback()
+          setOptimizerToast({
+            severity: 'error',
+            message:
+              error instanceof Error
+                ? error.message
+                : t('threeDVisualization.racelineOptimizationFailed'),
+          })
         }
-        const previousSegmentOverrides = await previousSegmentOverridesPromise
-        if (previousSegmentOverrides) {
-          await setSegmentOverridesJson(
-            session,
-            parameterKeyExprs.setParameters,
-            previousSegmentOverrides,
-          ).catch(() => {})
-        }
-        setOptimizerToast({
-          severity: 'error',
-          message:
-            error instanceof Error
-              ? error.message
-              : t('threeDVisualization.racelineOptimizationFailed'),
-        })
       } finally {
-        segmentOverrideFlushInFlightRef.current = false
-        setOptimizerBusy(false)
+        clearTimeout(safetyTimer)
+        if (isCurrentWorkflow()) {
+          optimizerWorkflowActiveRef.current = false
+          setServiceCallActive(false)
+          segmentOverrideFlushInFlightRef.current = false
+          setOptimizerBusy(false)
+        }
       }
     },
     [
@@ -838,6 +985,9 @@ export function TrackDataProvider({
       trackFingerprint,
       hydrateSegmentOverrides,
       t,
+      callSession,
+      serviceUnavailableMessage,
+      setServiceCallActive,
     ],
   )
 

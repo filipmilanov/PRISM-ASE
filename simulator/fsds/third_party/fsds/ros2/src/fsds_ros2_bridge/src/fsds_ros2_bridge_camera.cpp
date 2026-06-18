@@ -210,8 +210,9 @@ int main(int argc, char ** argv)
     }
 
     // ready topic
-    image_pub = nh->create_publisher<sensor_msgs::msg::Image>(camera_frame_id + "/image_color", 1);
-    info_pub = nh->create_publisher<sensor_msgs::msg::CameraInfo>(camera_frame_id + "/camera_info", 1);
+    // SensorDataQoS (BEST_EFFORT): drops stale frames on a slow link.
+    image_pub = nh->create_publisher<sensor_msgs::msg::Image>(camera_frame_id + "/image_color", rclcpp::SensorDataQoS());
+    info_pub = nh->create_publisher<sensor_msgs::msg::CameraInfo>(camera_frame_id + "/camera_info", rclcpp::SensorDataQoS());
 
     // start the loop
     rclcpp::TimerBase::SharedPtr imageTimer = nh->create_wall_timer(dseconds { 1/framerate }, depthcamera ? &doDepthImageUpdate : &doImageUpdate);

@@ -7,6 +7,7 @@
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import { getReader, getWriter } from './cdr'
 import { callService, ZenohQueryTransport } from './zenoh-client'
+import type { SubscriptionScope } from './zenoh-subscription'
 import { NANOSECONDS_PER_SECOND } from '../constants'
 import {
   PARAM_TYPE,
@@ -238,42 +239,36 @@ export async function setParameters(
 export type ParameterEventHandler = (params: Map<string, ParamState>) => void
 
 export async function subscribeParameterEvents(
-  session: Session,
+  scope: SubscriptionScope,
   parameterEventsKeyExpr: string,
   onEvent: ParameterEventHandler,
-): Promise<() => void> {
+): Promise<void> {
   const cat = catalogByName()
   const reader = getReader('rcl_interfaces/ParameterEvent')
 
-  const sub = await session.declareSubscriber(parameterEventsKeyExpr, {
-    handler: (sample) => {
-      try {
-        const payload = sample.payload().toBytes()
-        const event = reader.readMessage(payload) as {
-          stamp: { sec: number; nanosec: number }
-          node: string
-          changed_parameters: Parameter[]
-        }
-        if (!event.changed_parameters || event.changed_parameters.length === 0) return
-
-        const ts = event.stamp.sec + event.stamp.nanosec / NANOSECONDS_PER_SECOND
-        const updates = new Map<string, ParamState>()
-        for (const p of event.changed_parameters) {
-          const spec = cat.get(p.name)
-          if (!spec) continue
-          updates.set(p.name, {
-            value: extractParamValue(p.value, spec),
-            updatedAt: ts,
-          })
-        }
-        if (updates.size > 0) onEvent(updates)
-      } catch {
-        // Ignore deserialization errors on non-matching events
+  await scope.declare('parameter-events', parameterEventsKeyExpr, (sample) => {
+    try {
+      const payload = sample.payload().toBytes()
+      const event = reader.readMessage(payload) as {
+        stamp: { sec: number; nanosec: number }
+        node: string
+        changed_parameters: Parameter[]
       }
-    },
-  })
+      if (!event.changed_parameters || event.changed_parameters.length === 0) return
 
-  return () => {
-    sub.undeclare()
-  }
+      const ts = event.stamp.sec + event.stamp.nanosec / NANOSECONDS_PER_SECOND
+      const updates = new Map<string, ParamState>()
+      for (const p of event.changed_parameters) {
+        const spec = cat.get(p.name)
+        if (!spec) continue
+        updates.set(p.name, {
+          value: extractParamValue(p.value, spec),
+          updatedAt: ts,
+        })
+      }
+      if (updates.size > 0) onEvent(updates)
+    } catch {
+      // Ignore deserialization errors on non-matching events
+    }
+  })
 }

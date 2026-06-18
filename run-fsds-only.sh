@@ -5,11 +5,12 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FSDS_PROJECT="${FSDS_PROJECT:-prism-demo-fsds}"
 VISUAL_OUTPUT=0
 NO_GPU=0
+REBUILD_SCOPE=""
 FSDS_STARTED=0
 
 usage() {
   cat <<'EOF'
-Usage: ./run-fsds-only.sh [--visual-output] [--no-gpu]
+Usage: ./run-fsds-only.sh [--visual-output] [--no-gpu] [--rebuild <scope>]
 
 Starts the FSDS simulator stack for use with a remote PRISM demo.
 Run this on the remote host before starting ./run-prism-demo.sh --remote-fsds <host>
@@ -18,6 +19,10 @@ on the local machine.
 Options:
   --visual-output  X11 simulator rendering (requires DISPLAY and NVIDIA GPU).
   --no-gpu         Force CPU-only headless mode.
+  --rebuild <scope>         Control FSDS image (re)building.
+                              none:  build nothing; require existing images.
+                              fsds:  rebuild FSDS images (delegates to
+                                     'simulator/run-fsds.sh build-images').
 EOF
 }
 
@@ -30,6 +35,14 @@ while [[ $# -gt 0 ]]; do
     --no-gpu)
       NO_GPU=1
       shift
+      ;;
+    --rebuild)
+      REBUILD_SCOPE="$2"
+      if [[ ! "$REBUILD_SCOPE" =~ ^(none|fsds)$ ]]; then
+        echo "Error: --rebuild must be 'none' or 'fsds'" >&2
+        exit 2
+      fi
+      shift 2
       ;;
     --help|-h)
       usage
@@ -172,7 +185,18 @@ echo ""
 
 export FSDS_NETWORK="${FSDS_NETWORK:-fsds-net}"
 
-require_fsds_images
+case "${REBUILD_SCOPE}" in
+  fsds)
+    echo "Rebuilding FSDS images (incremental, via run-fsds.sh build-images)..."
+    "${ROOT_DIR}/simulator/run-fsds.sh" build-images
+    ;;
+  none)
+    : # skip require_fsds_images
+    ;;
+  *)
+    require_fsds_images
+    ;;
+esac
 
 echo "Starting FSDS simulator stack..."
 FSDS_STARTED=1

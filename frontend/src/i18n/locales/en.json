@@ -124,6 +124,8 @@
     "editorModeSplitMerge": "Split/Merge Mode",
     "editorModeSelectEdit": "Select/Edit Mode",
     "viewerParamPanel": "Parameters",
+    "telemetryPanel": "Telemetry",
+    "noCarData": "Waiting for odometry data…",
     "segmentSaveFailed": "Failed to save segment definitions.",
     "segmentSaveUnavailable": "Cannot save segment definitions while Zenoh is disconnected.",
     "racelineOptimizer": "Optimize raceline",

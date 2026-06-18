@@ -9,17 +9,22 @@ import { useZenohSession } from '../../context/useZenohSession'
 import { TrackDataProvider } from '../../context/TrackDataContext'
 import { contractKeyExprs } from '../../lib/contractKeyExprs'
 import { getReader } from '../../zenoh/cdr'
-import { normalizeExtraInfo, normalizeOdometry } from '../../zenoh/normalize'
+import { normalizeControlCommand, normalizeExtraInfo, normalizeOdometry } from '../../zenoh/normalize'
 import { ThreeDScene } from './ThreeDScene'
 import type { ConeDatum } from './ConeModels'
 import type { Pose3D, Quat, Vec3 } from '../../zenoh/types'
+import { yawFromQuat } from '../../zenoh/types'
 import { FS_CONE_COLOR_UNKNOWN, THIRTY_FPS_FLUSH_INTERVAL_MS } from '../../constants'
 import { createTrackFingerprint, type TrackFingerprintCone } from '../../lib/trackFingerprint'
+import type { TelemetrySnapshot } from './TelemetryHUD'
 
 const ODOM_TOPIC = '/fsds/testing_only/odom'
 const TRACK_TOPIC = '/fsds/prism/testing_only/track'
 const EXTRA_INFO_TOPIC = '/fsds/prism/testing_only/extra_info'
 const LOADED_TRACK_TOPIC = '/fsds/prism/loaded_track'
+const CONTROL_CMD_TOPIC = '/fsds/control_command'
+const CLOCK_TOPIC = '/clock'
+const TELEMETRY_FLUSH_INTERVAL_MS = 66 // ~15 Hz
 type TrackSubscriber = Subscriber | null
 
 export function ThreeDVisualizationPage() {
@@ -36,6 +41,8 @@ export function ThreeDVisualizationPage() {
   const [trackFingerprint, setTrackFingerprint] = useState<string | null>(null)
   const [loadedTrackJson, setLoadedTrackJson] = useState<string | null>(null)
 
+  const [telemetry, setTelemetry] = useState<TelemetrySnapshot | null>(null)
+
   const subscribersRef = useRef<Map<string, TrackSubscriber>>(new Map())
   const pendingConesRef = useRef<ConeDatum[] | null>(null)
   const lastCenterlineRef = useRef<Vec3[] | null>(null)
@@ -43,6 +50,34 @@ export function ThreeDVisualizationPage() {
   const lastFlushRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const mountedRef = useRef(true)
+
+  // Telemetry flush — throttled to ~15 Hz so the HUD panel doesn't re-render at 250 Hz.
+  const pendingTelemetryRef = useRef<TelemetrySnapshot | null>(null)
+  const lastTelemetryFlushRef = useRef(0)
+  const telemetryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Latest control command — written on every message, merged into the next telemetry flush.
+  const controlCmdRef = useRef<{ steering: number; throttle: number; brake: number } | null>(null)
+  // Simulation clock time in seconds — updated on every /clock message.
+  const simTimeSecRef = useRef<number>(0)
+
+  const scheduleTelemetryFlush = useCallback(() => {
+    if (telemetryTimerRef.current !== undefined) return
+    const elapsed = Date.now() - lastTelemetryFlushRef.current
+    const delay = Math.max(0, TELEMETRY_FLUSH_INTERVAL_MS - elapsed)
+    telemetryTimerRef.current = setTimeout(() => {
+      telemetryTimerRef.current = undefined
+      lastTelemetryFlushRef.current = Date.now()
+      if (!mountedRef.current) {
+        pendingTelemetryRef.current = null
+        return
+      }
+      const snap = pendingTelemetryRef.current
+      if (snap !== null) {
+        pendingTelemetryRef.current = null
+        setTelemetry(snap)
+      }
+    }, delay)
+  }, [])
 
   // Throttled cone flush (~30 fps). Car pose bypasses the throttle.
   const scheduleFlush = useCallback(() => {
@@ -75,7 +110,12 @@ export function ThreeDVisualizationPage() {
         clearTimeout(timerRef.current)
         timerRef.current = undefined
       }
+      if (telemetryTimerRef.current !== undefined) {
+        clearTimeout(telemetryTimerRef.current)
+        telemetryTimerRef.current = undefined
+      }
       pendingConesRef.current = null
+      pendingTelemetryRef.current = null
 
       const subs = subscribersRef.current
       for (const [, subscriber] of subs) {
@@ -113,7 +153,22 @@ export function ThreeDVisualizationPage() {
               try {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
-                carPoseRef.current = normalizeOdometry(value).pose
+                const datum = normalizeOdometry(value)
+                carPoseRef.current = datum.pose
+                const cmd = controlCmdRef.current
+                const vx = datum.velocity.linear.x
+                const vy = datum.velocity.linear.y
+                pendingTelemetryRef.current = {
+                  speedMps: Math.hypot(vx, vy),
+                  yawDeg: (yawFromQuat(datum.pose.orientation) * 180) / Math.PI,
+                  yawRateDegPerS: (datum.velocity.angular.z * 180) / Math.PI,
+                  posX: datum.pose.position.x,
+                  posY: datum.pose.position.y,
+                  steeringNorm: cmd?.steering ?? null,
+                  throttle: cmd?.throttle ?? null,
+                  brake: cmd?.brake ?? null,
+                }
+                scheduleTelemetryFlush()
               } catch {
                 /* ignore */
               }
@@ -247,6 +302,75 @@ export function ThreeDVisualizationPage() {
           subs.delete(LOADED_TRACK_TOPIC)
         }
       }
+
+      // Control command — steering, throttle, brake. Optional: not all contracts expose it.
+      const controlCmdMeta = contract!.interfaces.topics[CONTROL_CMD_TOPIC]
+      if (controlCmdMeta && !subs.has(CONTROL_CMD_TOPIC)) {
+        subs.set(CONTROL_CMD_TOPIC, null)
+        try {
+          const reader = getReader('fs_msgs/ControlCommand')
+          const subscriber = await session!.declareSubscriber(controlCmdMeta.zenohKeyExpr, {
+            handler: (sample: Sample) => {
+              if (cancelled || !mountedRef.current) return
+              try {
+                const payload = sample.payload().toBytes()
+                const value = reader.readMessage(payload) as Record<string, unknown>
+                const cmd = normalizeControlCommand(value)
+                controlCmdRef.current = {
+                  steering: cmd.steering,
+                  throttle: cmd.throttle,
+                  brake: cmd.brake,
+                }
+              } catch {
+                /* ignore */
+              }
+            },
+          })
+          if (cancelled) {
+            void subscriber.undeclare()
+          } else {
+            subs.set(CONTROL_CMD_TOPIC, subscriber)
+          }
+        } catch {
+          subs.delete(CONTROL_CMD_TOPIC)
+        }
+      }
+
+      // Simulation clock — used by LapTimer for accurate pause-aware timing.
+      // Falls back to contract.zenoh.topics if not present in interfaces.topics.
+      const clockKeyExpr =
+        contract!.interfaces.topics[CLOCK_TOPIC]?.zenohKeyExpr ??
+        contract!.zenoh.topics[CLOCK_TOPIC]
+      if (clockKeyExpr && !subs.has(CLOCK_TOPIC)) {
+        subs.set(CLOCK_TOPIC, null)
+        try {
+          const reader = getReader('rosgraph_msgs/Clock')
+          const subscriber = await session!.declareSubscriber(clockKeyExpr, {
+            handler: (sample: Sample) => {
+              if (cancelled || !mountedRef.current) return
+              try {
+                const payload = sample.payload().toBytes()
+                const msg = reader.readMessage(payload) as {
+                  clock?: { sec?: number; nanosec?: number }
+                }
+                const stamp = msg.clock
+                if (stamp && typeof stamp.sec === 'number' && typeof stamp.nanosec === 'number') {
+                  simTimeSecRef.current = stamp.sec + stamp.nanosec / 1e9
+                }
+              } catch {
+                /* ignore */
+              }
+            },
+          })
+          if (cancelled) {
+            void subscriber.undeclare()
+          } else {
+            subs.set(CLOCK_TOPIC, subscriber)
+          }
+        } catch {
+          subs.delete(CLOCK_TOPIC)
+        }
+      }
     }
 
     void subscribeAll()
@@ -256,7 +380,7 @@ export function ThreeDVisualizationPage() {
       mountedRef.current = false
       teardownAll()
     }
-  }, [session, contract, hasSession, scheduleFlush, teardownAll])
+  }, [session, contract, hasSession, scheduleFlush, scheduleTelemetryFlush, teardownAll])
 
   if (!hasSession) {
     return (
@@ -302,6 +426,8 @@ export function ThreeDVisualizationPage() {
           laps={laps}
           trackFingerprint={trackFingerprint}
           loadedTrackJson={loadedTrackJson}
+          telemetry={telemetry}
+          simTimeSecRef={simTimeSecRef}
         />
       </TrackDataProvider>
     </Box>

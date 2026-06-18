@@ -29,7 +29,12 @@ const RESET_CONFIRM_MS = 3000
  *
  * Space bar toggles play/pause; ignored when focus is inside a text input.
  */
-export const SimControlHUD = memo(function SimControlHUD() {
+interface SimControlHUDProps {
+  /** Called synchronously when the user confirms a reset (second click). */
+  onReset?: () => void
+}
+
+export const SimControlHUD = memo(function SimControlHUD({ onReset }: SimControlHUDProps) {
   const { t } = useTranslation()
   const { session, contract, status } = useZenohSession()
   const simStatus = useSimStatus()
@@ -119,6 +124,7 @@ export const SimControlHUD = memo(function SimControlHUD() {
     }
 
     clearResetArm()
+    onReset?.()
     setResetBusy(true)
     void resetSimulation(session, keyExprs.resetSimulation).finally(() => setResetBusy(false))
   }, [session, keyExprs, resetArmed, clearResetArm])

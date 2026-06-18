@@ -33,6 +33,8 @@ import { SegmentListPanel } from './SegmentListPanel'
 import { SegmentParamPanel, type SegmentParamOverride } from './SegmentParamPanel'
 import { ViewerParamPanel } from './ViewerParamPanel'
 import { SimControlHUD } from './SimControlHUD'
+import { TelemetryHUD, type TelemetrySnapshot } from './TelemetryHUD'
+import { LapTimer } from './LapTimer'
 import {
   computeCumulativeLengths,
   createClosedLoopPoints,
@@ -77,6 +79,8 @@ interface ThreeDSceneProps {
   laps: number
   trackFingerprint: string | null
   loadedTrackJson: string | null
+  telemetry: TelemetrySnapshot | null
+  simTimeSecRef: MutableRefObject<number>
 }
 
 export function ThreeDScene({
@@ -86,6 +90,8 @@ export function ThreeDScene({
   laps,
   trackFingerprint: _trackFingerprint,
   loadedTrackJson: _loadedTrackJson,
+  telemetry,
+  simTimeSecRef,
 }: ThreeDSceneProps) {
   void _trackFingerprint
   void _loadedTrackJson
@@ -98,6 +104,7 @@ export function ThreeDScene({
   const isCurrentSplitValidRef = useRef(false)
   const closestBoundaryIndexRef = useRef<number | null>(null)
   const [mode, setMode] = useState<'viewer' | 'editor'>('viewer')
+  const [lapTimerResetKey, setLapTimerResetKey] = useState(0)
   const [editorSubMode, setEditorSubMode] = useState<'split-merge' | 'select-edit'>('split-merge')
   const { setMode: setTrackDataMode, refreshOptimizerStatus } = ctx
   useEffect(() => {
@@ -498,6 +505,7 @@ export function ThreeDScene({
         }}
         disabled={ctx.segmentOverridesSaving}
       />
+      {isViewer && <TelemetryHUD telemetry={telemetry} />}
       {isViewer && (
         <ViewerParamPanel
           segmentName={
@@ -619,7 +627,8 @@ export function ThreeDScene({
         message={ctx.optimizerToast?.message ?? ''}
         onClose={() => ctx.setOptimizerToast(null)}
       />
-      <SimControlHUD />
+      <SimControlHUD onReset={() => setLapTimerResetKey((k) => k + 1)} />
+      <LapTimer laps={laps} simTimeSecRef={simTimeSecRef} resetKey={lapTimerResetKey} />
     </Box>
   )
 }

@@ -102,7 +102,7 @@ export const GROUND_OFFSET_Y = -0.02
 export const GRID_DEFAULT_COLOR = '#9aa3b2'
 
 // Contact shadows
-export const SHADOW_RESOLUTION = 1024
+export const SHADOW_RESOLUTION = 512
 export const SHADOW_SCALE = 200
 export const SHADOW_FAR = 20
 export const SHADOW_BLUR = 2.5

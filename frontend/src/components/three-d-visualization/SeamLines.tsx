@@ -23,6 +23,12 @@ interface SeamLinesProps {
   color?: string
 }
 
+interface SeamData {
+  s: number
+  left: THREE.Vector3
+  right: THREE.Vector3
+}
+
 /**
  * Renders white perpendicular lines at each segment boundary (the "seams"
  * between adjacent segments). Boundaries are explicit user-created cuts only.
@@ -37,32 +43,39 @@ export const SeamLines = memo(function SeamLines({
   hiddenBoundaryS,
   color = '#ffffff',
 }: SeamLinesProps) {
-  const lines = useMemo(() => {
+  // All seam endpoints — does NOT depend on hiddenBoundaryS so mouse hover
+  // never triggers a geometry rebuild. Each SeamData holds Vector3 refs
+  // that remain stable across hover changes.
+  const allSeams = useMemo((): SeamData[] => {
     const pts = createClosedLoopPoints(centerlinePoints.map((p) => enuPositionToThree(p)))
-    if (pts.length < 2 || halfWidth <= 0) return [] as [THREE.Vector3, THREE.Vector3][]
+    if (pts.length < 2 || halfWidth <= 0) return []
 
     const cumulativeLengths = computeCumulativeLengths(pts)
     const totalLength = cumulativeLengths[cumulativeLengths.length - 1]
     const boundaries = getSeamBoundaries(splitBoundaries)
 
-    const result: [THREE.Vector3, THREE.Vector3][] = []
+    const result: SeamData[] = []
     for (const s of boundaries) {
-      if (s === hiddenBoundaryS) continue
       const pds = getPointAndDirectionAtS(pts, cumulativeLengths, totalLength, s)
       if (!pds) continue
       const { left, right } = computeCrossSectionEndpoints(pds.point, pds.direction, halfWidth)
-      result.push([left, right])
+      result.push({ s, left, right })
     }
     return result
-  }, [centerlinePoints, halfWidth, splitBoundaries, hiddenBoundaryS])
+  }, [centerlinePoints, halfWidth, splitBoundaries])
 
-  if (lines.length === 0) return null
+  // Pack visible endpoints into a flat array for a single draw call.
+  // drei's <Line segments> treats each consecutive pair as an independent segment.
+  const points = useMemo((): THREE.Vector3[] => {
+    const pts: THREE.Vector3[] = []
+    for (const { s, left, right } of allSeams) {
+      if (s === hiddenBoundaryS) continue
+      pts.push(left, right)
+    }
+    return pts
+  }, [allSeams, hiddenBoundaryS])
 
-  return (
-    <group>
-      {lines.map((seg, i) => (
-        <Line key={i} points={seg} color={color} lineWidth={SEAM_LINE_WIDTH} />
-      ))}
-    </group>
-  )
+  if (points.length < 2) return null
+
+  return <Line points={points} segments color={color} lineWidth={SEAM_LINE_WIDTH} />
 })

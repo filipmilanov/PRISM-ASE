@@ -407,9 +407,23 @@ export function ThreeDScene({
                     centerlinePoints={centerline}
                     halfWidth={halfWidth}
                     segments={segments}
-                    hoveredSegmentIndex={null}
+                    hoveredSegmentIndex={hoveredSegmentIndex}
                     selectedSegmentIndex={null}
                     activeSegmentIndex={segments.length <= 1 ? null : activeSegmentIndex}
+                  />
+                  {/* Read-only cross-section probe: reports hovered segment without
+                      drawing any split/merge UI. Drives the viewer param panel on hover. */}
+                  <EditorCrossSection
+                    centerlinePoints={centerline}
+                    halfWidth={halfWidth}
+                    segments={segments}
+                    splitBoundaries={ctx.splitBoundaries}
+                    onHoveredSegment={handleHoveredSegmentChange}
+                    onSplitValidityChange={handleSplitValidityChange}
+                    currentSRef={currentSRef}
+                    closestBoundaryIndexRef={closestBoundaryIndexRef}
+                    onHiddenSeamChange={handleHiddenSeamChange}
+                    readOnly
                   />
                 </>
               )}
@@ -484,10 +498,16 @@ export function ThreeDScene({
         }}
         disabled={ctx.segmentOverridesSaving}
       />
-      {isViewer && activeSegmentIndex !== null && (
+      {isViewer && (
         <ViewerParamPanel
-          segmentName={ctx.segmentNames[activeSegmentIndex]}
-          overrides={ctx.segmentOverrides[ctx.segmentNames[activeSegmentIndex]]}
+          segmentName={
+            ctx.segmentNames[hoveredSegmentIndex ?? activeSegmentIndex ?? 0] ?? null
+          }
+          overrides={
+            ctx.segmentOverrides[
+              ctx.segmentNames[hoveredSegmentIndex ?? activeSegmentIndex ?? 0]
+            ]
+          }
         />
       )}
       {!isViewer && !isSplitMerge && selectedSegmentIndex !== null && (

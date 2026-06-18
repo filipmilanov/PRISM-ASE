@@ -122,11 +122,12 @@ export const Shell = memo(function Shell() {
         onMouseEnter={() => setDrawerHovered(true)}
         onMouseLeave={() => setDrawerHovered(false)}
         sx={{
-          width: drawerHovered
-            ? 'var(--prism-shell-drawer-width)'
-            : 'var(--prism-shell-drawer-collapsed-width)',
+          // Keep the layout placeholder fixed at the collapsed width so the
+          // main content area never resizes — a resize triggers a WebGL
+          // framebuffer resize on pages with a Canvas, causing visible lag.
+          // The paper is position:fixed and expands visually over the content.
+          width: 'var(--prism-shell-drawer-collapsed-width)',
           flexShrink: 0,
-          transition: 'var(--prism-shell-drawer-transition)',
           '& .MuiDrawer-paper': {
             width: drawerHovered
               ? 'var(--prism-shell-drawer-width)'

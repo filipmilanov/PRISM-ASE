@@ -1,13 +1,3 @@
-/* Styling for the cone-map page. Theme colours are pulled from the MUI
-   palette CSS variables (theme.ts sets `cssVariables: true`).
-
-   A handful of classes use a doubled selector (e.g. `.editButton.editButton`)
-   to raise their specificity above MUI's own emotion-injected styles, which
-   would otherwise win on equal specificity depending on injection order.
-   Those are the classes that override a property MUI paints by default
-   (Paper background, IconButton background/hover, ToggleButton padding and
-   the h4 font weight). Layout-only classes on Box/Stack need no doubling. */
-
 .page {
   display: flex;
   flex-direction: column;
@@ -45,6 +35,15 @@
   padding-top: 2px;
   padding-bottom: 2px;
   text-transform: none;
+}
+
+.toggleButton.toggleButton:global(.Mui-selected) {
+  background-color: var(--mui-palette-primary-main);
+  color: var(--mui-palette-primary-contrastText);
+}
+
+.toggleButton.toggleButton:global(.Mui-selected):hover {
+  background-color: var(--mui-palette-primary-dark);
 }
 
 .canvasArea {
@@ -114,8 +113,6 @@
   max-width: 360px;
 }
 
-/* MUI `sm` breakpoint (600px): switch the popovers from a near-full-width
-   sheet to a fixed-width panel. */
 @media (min-width: 600px) {
   .editPopoverPaper.editPopoverPaper {
     width: 360px;

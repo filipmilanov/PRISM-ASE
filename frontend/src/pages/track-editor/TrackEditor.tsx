@@ -43,7 +43,11 @@ export default function TrackEditor() {
   const { t } = useTranslation()
   const { status, session } = useZenohSession()
   const [importedMode, setImportedMode] = useState(false)
-  const { cones: liveCones, track } = useZenohCones(importedMode ? null : (session ?? null))
+  const [fetchToken, setFetchToken] = useState(0)
+  const { cones: liveCones, track } = useZenohCones(
+    importedMode ? null : (session ?? null),
+    fetchToken,
+  )
 
   const initialConesRef = useRef<ConeData[] | null>(null)
   const initialTrackRef = useRef<TrackPoint[] | null>(null)
@@ -126,14 +130,18 @@ export default function TrackEditor() {
       const resetCones = initialConesRef.current ?? liveCones
       dispatch({ type: 'reset', cones: resetCones })
       liveConesInitializedRef.current = false
+      initialConesRef.current = null
       if (moveSelectedEnabled) setMoveSelectedEnabled()
       setEditAnchorEl(null)
       setDeleteOpen(false)
     }
 
     if (resetTrackEnabled && hasStreamedTrack) {
-      const resetTrack = initialTrackRef.current ?? track
-      setTrackOverride(resetTrack.length > 0 ? resetTrack : null)
+      setTrackOverride(null)
+      initialTrackRef.current = null
+    }
+    if (resetConesEnabled || resetTrackEnabled) {
+      setFetchToken((value) => value + 1)
     }
 
     if (resetCameraEnabled) {
@@ -171,6 +179,7 @@ export default function TrackEditor() {
     initialConesRef.current = null
     initialTrackRef.current = null
     dispatch({ type: 'reset', cones: [] })
+    setFetchToken((value) => value + 1)
   }
 
   const handleExport = () => {
@@ -290,9 +299,6 @@ export default function TrackEditor() {
           </Typography>
 
           <Stack direction="row" spacing={1} className={styles.sourceRow}>
-            <Typography variant="caption" className={styles.muted}>
-              {t('coneMap.type')}
-            </Typography>
             <ToggleButtonGroup
               size="small"
               exclusive

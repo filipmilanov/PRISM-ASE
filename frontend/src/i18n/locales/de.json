@@ -262,10 +262,9 @@
     "touchHint": "Touch: Ein Finger zum Verschieben, zwei Finger zum Drehen.",
     "connection": "Verbindung: {{status}}",
     "notConnected": "NICHT VERBUNDEN",
-    "type": "Typ",
     "source": {
-      "zenoh": "Gestreamt",
-      "imported": "Importierte"
+      "zenoh": "Gestreamte Daten",
+      "imported": "Importierte Daten"
     },
     "import": "Importieren",
     "export": "Exportieren",

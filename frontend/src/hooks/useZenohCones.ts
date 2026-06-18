@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Session, Sample } from '@eclipse-zenoh/zenoh-ts'
 import type { ConeColor, ConeData, TrackPoint } from '../components/cone-map/types'
 import { getReader } from '../zenoh/cdr'
@@ -19,13 +19,12 @@ type TrackMessage = {
 
 const trackReader = getReader('fs_msgs/Track')
 
-export function useZenohCones(session: Session | null) {
+type Subscriber = Awaited<ReturnType<Session['declareSubscriber']>>
+
+export function useZenohCones(session: Session | null, fetchToken = 0) {
   const { contract } = useZenohSession()
   const [cones, setCones] = useState<ConeData[]>([])
   const [track, setTrack] = useState<TrackPoint[]>([])
-  const trackSubRef = useRef<Awaited<ReturnType<Session['declareSubscriber']>> | undefined>(
-    undefined,
-  )
 
   useEffect(() => {
     if (!session || !contract) return
@@ -37,14 +36,24 @@ export function useZenohCones(session: Session | null) {
       return
     }
 
+    let cancelled = false
+    let subscriber: Subscriber | undefined
+    let received = false
+
+    const stop = () => {
+      subscriber?.undeclare()
+      subscriber = undefined
+    }
+
     session
       .declareSubscriber(trackMeta.zenohKeyExpr, {
         handler: (sample: Sample) => {
+          if (received) return
           try {
             const msg = trackReader.readMessage(sample.payload().toBytes()) as TrackMessage
 
             // Cones
-            setCones(normalizeTrackCones(msg))
+            const nextCones = normalizeTrackCones(msg)
 
             // Centerline from the same message
             const centerline = msg.centerline ?? []
@@ -52,22 +61,32 @@ export function useZenohCones(session: Session | null) {
               if (typeof p?.x !== 'number' || typeof p?.y !== 'number') return []
               return [{ x: p.x, y: p.y, z: p.z ?? 0 }]
             })
+            // Ignore empty heartbeat messages; wait for one that carries data.
+            if (nextCones.length === 0 && points.length === 0) return
+
+            setCones(nextCones)
             if (points.length > 0) setTrack(points)
+            received = true
+            stop()
           } catch (err) {
             console.error('[useZenohCones] Failed to decode Track', err)
           }
         },
       })
       .then((s) => {
-        trackSubRef.current = s
+        if (cancelled || received) {
+          s.undeclare()
+          return
+        }
+        subscriber = s
       })
       .catch((err) => console.error('[useZenohCones] Failed to subscribe to track', err))
 
     return () => {
-      trackSubRef.current?.undeclare()
-      trackSubRef.current = undefined
+      cancelled = true
+      stop()
     }
-  }, [session, contract])
+  }, [session, contract, fetchToken])
 
   return { cones, track }
 }

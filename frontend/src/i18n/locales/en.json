@@ -265,10 +265,9 @@
     "touchHint": "Touch: One finger pan, two fingers rotate.",
     "connection": "Connection: {{status}}",
     "notConnected": "NOT CONNECTED",
-    "type": "Type",
     "source": {
-      "zenoh": "Streamed",
-      "imported": "Imported"
+      "zenoh": "Streamed Data",
+      "imported": "Imported Data"
     },
     "import": "Import",
     "export": "Export",

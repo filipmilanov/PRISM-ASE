@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import VideocamIcon from '@mui/icons-material/Videocam'
-import ThreeDRotationIcon from '@mui/icons-material/ThreeDRotation'
+import VideocamOffIcon from '@mui/icons-material/VideocamOff'
 import type { CameraControllerHandle } from './CameraController'
 import { hudIconButtonSx } from './hudStyles'
 
@@ -47,7 +47,7 @@ export function CameraToggleHUD({ cameraRef, disabled = false, sxTop = 12 }: Cam
           ...(disabled ? {} : hudIconButtonSx),
         }}
       >
-        {isChase ? <VideocamIcon /> : <ThreeDRotationIcon />}
+        {isChase ? <VideocamOffIcon /> : <VideocamIcon />}
       </IconButton>
     </Tooltip>
   )

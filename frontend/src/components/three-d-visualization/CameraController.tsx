@@ -189,6 +189,11 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
             s.target.copy(controlsRef.current.target)
           }
           s.saved = true
+
+          // Always reset to the default top-down view when entering chase.
+          mouseStateRef.current.radius = CHASE_RADIUS_DEFAULT
+          mouseStateRef.current.theta = CHASE_THETA_DEFAULT
+          mouseStateRef.current.phi = 0
         } else if (next === 'free') {
           mouseStateRef.current.isDragging = false
 
@@ -568,6 +573,9 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         camera.up.set(0, 1, 0)
         camera.lookAt(carPos.x, carPos.y, carPos.z)
         ctrl.target.copy(carPos)
+        // Skip ctrl.update() — OrbitControls would recompute and overwrite
+        // the camera position from its own spherical state.
+        return
       }
 
       ctrl.update()

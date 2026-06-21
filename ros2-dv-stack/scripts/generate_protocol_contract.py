@@ -16,6 +16,7 @@ MESSAGE_TYPES = {
     "/fsds/prism/loaded_track": "std_msgs/String",
     "/fsds/prism/testing_only/extra_info": "fs_msgs/ExtraInfo",
     "/fsds/testing_only/controller_probe": "fs_msgs/ControllerProbe",
+    "/dv_path_follower/safety_stop_state": "std_msgs/Bool",
     "/clock": "rosgraph_msgs/Clock",
     "/fsds/prism/status": "std_msgs/String",
     "/parameter_events": "rcl_interfaces/msg/ParameterEvent",
@@ -28,6 +29,8 @@ MESSAGE_TYPES = {
 SERVICE_TYPES = {
     "/dv_path_follower/get_raceline": "fs_msgs/srv/GetRaceline",
     "/dv_path_follower/set_raceline": "fs_msgs/srv/SetRaceline",
+    "/dv_path_follower/get_safety_stop": "fs_msgs/srv/GetSafetyStop",
+    "/dv_path_follower/set_safety_stop": "fs_msgs/srv/SetSafetyStop",
     "/dv_raceline_optimizer/get_status": "fs_msgs/srv/GetRacelineOptimizerStatus",
     "/dv_raceline_optimizer/optimize_raceline": "fs_msgs/srv/OptimizeRaceline",
     "/dv_path_follower/get_parameters": "rcl_interfaces/srv/GetParameters",

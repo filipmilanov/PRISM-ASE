@@ -10,9 +10,12 @@
             <service>~/describe_parameters</service>
             <service>~/get_raceline</service>
             <service>~/set_raceline</service>
+            <service>~/get_safety_stop</service>
+            <service>~/set_safety_stop</service>
           </services>
           <topics publish="ALLOW">
             <topic>/fsds/control_command</topic>
+            <topic>/dv_path_follower/safety_stop_state</topic>
             <topic>/fsds/testing_only/controller_debug</topic>
             <topic>/rosout</topic>
             <topic>/parameter_events</topic>

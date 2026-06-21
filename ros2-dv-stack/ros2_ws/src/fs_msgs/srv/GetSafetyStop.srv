@@ -1,0 +1,4 @@
+---
+bool successful
+string reason
+bool engaged

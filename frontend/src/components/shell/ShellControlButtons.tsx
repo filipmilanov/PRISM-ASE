@@ -27,8 +27,7 @@ type SafetyStopSnapshot = {
 
 export const ShellControlButtons = memo(function ShellControlButtons() {
   const { t } = useTranslation()
-  const { contract, controlSession, controlStatus, incrementResetGeneration } =
-    useZenohSession()
+  const { contract, controlSession, controlStatus, incrementResetGeneration } = useZenohSession()
   const keyExprs = useMemo(() => contractKeyExprs(contract), [contract])
   const connected = controlStatus === 'connected' && Boolean(controlSession)
 

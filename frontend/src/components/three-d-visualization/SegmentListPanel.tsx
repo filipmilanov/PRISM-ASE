@@ -6,7 +6,7 @@ import ListItemText from '@mui/material/ListItemText'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useTranslation } from 'react-i18next'
-import { MAX_SEGMENT_LABEL_DISPLAY_LENGTH } from './trackSegments'
+import { MAX_SEGMENT_LABEL_DISPLAY_LENGTH, displaySegmentName } from './trackSegments'
 import { overlayPanelSx } from './hudStyles'
 
 interface SegmentListPanelProps {
@@ -126,6 +126,8 @@ const SegmentListItem = memo(function SegmentListItem({
     onStopEditing()
   }, [editValue, name, index, onRename, onStopEditing])
 
+  const displayName = displaySegmentName(name)
+
   if (isEditing) {
     return (
       <TextField
@@ -181,9 +183,9 @@ const SegmentListItem = memo(function SegmentListItem({
     >
       <ListItemText
         primary={
-          name.length > MAX_SEGMENT_LABEL_DISPLAY_LENGTH
-            ? name.slice(0, MAX_SEGMENT_LABEL_DISPLAY_LENGTH) + '…'
-            : name
+          displayName.length > MAX_SEGMENT_LABEL_DISPLAY_LENGTH
+            ? displayName.slice(0, MAX_SEGMENT_LABEL_DISPLAY_LENGTH) + '…'
+            : displayName
         }
         slotProps={{
           primary: {

@@ -34,15 +34,41 @@ export const CarModel = memo(function CarModel({ carPoseRef }: CarModelProps) {
   // Mutate the live object through a ref each frame (not the memoized value).
   const objectRef = useRef<THREE.Object3D | null>(null)
 
+  // Remember the last valid pose so the car stays at its previous location
+  // during brief gaps in the odometry stream (e.g. sim reset).  The bridge
+  // may emit a zero-position odometry message during the AirSim reset
+  // sequence — the non-null payload bypasses the null check above, so we
+  // also reject precise-origin poses when a credible last location exists.
+  const lastPoseRef = useRef<Pose3D | null>(null)
+
   // Requires Canvas frameloop="always".
   useFrame(() => {
     const obj = objectRef.current
     if (!obj) return
-    const pose = carPoseRef.current
+
+    let pose: Pose3D | null = carPoseRef.current
+
+    // If the live ref is null (subscription tearing down), keep the last
+    // position so the car stays put instead of hiding.
+    if (!pose) {
+      pose = lastPoseRef.current
+    } else if (
+      lastPoseRef.current !== null &&
+      pose.position.x === 0 &&
+      pose.position.y === 0 &&
+      pose.position.z === 0
+    ) {
+      // Transient zero-odom artefact during sim reset — ignore and hold the
+      // previous pose for one tick.  The next frame (or the one after) will
+      // carry the true reset position and the car snaps there seamlessly.
+      pose = lastPoseRef.current
+    }
+
     if (!pose) {
       obj.visible = false
       return
     }
+    lastPoseRef.current = pose
     enuPositionToThreeInto(pose.position, obj.position)
     enuQuatToThreeInto(pose.orientation, obj.quaternion)
     obj.visible = true

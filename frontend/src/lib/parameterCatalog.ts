@@ -305,9 +305,7 @@ export const PARAMETER_CATALOG: ParamSpec[] = [
 
 /** "Target speed, m/s" — label with optional unit suffix, ready for the left-hand column. */
 export function displayParamLabel(spec: ParamSpec): string {
-  const name =
-    spec.label ??
-    spec.name.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+  const name = spec.label ?? spec.name.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
   return spec.unit ? `${name}, ${spec.unit}` : name
 }
 

@@ -510,13 +510,9 @@ export function ThreeDScene({
       {isViewer && <TelemetryHUD telemetry={telemetry} />}
       {isViewer && (
         <ViewerParamPanel
-          segmentName={
-            ctx.segmentNames[hoveredSegmentIndex ?? activeSegmentIndex ?? 0] ?? null
-          }
+          segmentName={ctx.segmentNames[hoveredSegmentIndex ?? activeSegmentIndex ?? 0] ?? null}
           overrides={
-            ctx.segmentOverrides[
-              ctx.segmentNames[hoveredSegmentIndex ?? activeSegmentIndex ?? 0]
-            ]
+            ctx.segmentOverrides[ctx.segmentNames[hoveredSegmentIndex ?? activeSegmentIndex ?? 0]]
           }
         />
       )}

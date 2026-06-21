@@ -8,7 +8,12 @@ import Tooltip from '@mui/material/Tooltip'
 import Box from '@mui/material/Box'
 import CircularProgress from '@mui/material/CircularProgress'
 import { useParameterState } from '../../context/ParameterStateContext'
-import { PARAMETER_GROUPS, catalogByName, displayParamLabel, type ParamSpec } from '../../lib/parameterCatalog'
+import {
+  PARAMETER_GROUPS,
+  catalogByName,
+  displayParamLabel,
+  type ParamSpec,
+} from '../../lib/parameterCatalog'
 import { SEGMENT_OVERRIDE_SAFE_PARAM_SET } from '../../constants'
 import { overlayPanelSx } from './hudStyles'
 import { displaySegmentName } from './trackSegments'

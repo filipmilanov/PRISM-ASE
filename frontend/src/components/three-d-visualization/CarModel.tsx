@@ -34,10 +34,6 @@ interface CarModelProps {
 export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: CarModelProps) {
   const { scene } = useGLTF('/models/tuwr_edge.glb')
 
-  // Refs to the steering pivot groups — updated when useMemo recreates the scene.
-  const steerPivotLFRef = useRef<THREE.Group | null>(null)
-  const steerPivotRFRef = useRef<THREE.Group | null>(null)
-
   // Clone to avoid mutating the cached original. Hidden until the first
   // odometry message sets a valid pose.
   //
@@ -48,7 +44,12 @@ export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: Ca
   // were derived from the GLB bounding boxes:
   //   center_scaled = bbox_center * node_scale + node_translation
   //   LF: (0.629, 0, 0.320)   RF: (-0.628, 0, 0.315)   (Y=0, rotating about vertical)
-  const clonedScene = useMemo(() => {
+  // Refs to the steering pivot groups — written after render via useEffect so
+  // useFrame can mutate them without violating react-hooks/immutability.
+  const steerPivotLFRef = useRef<THREE.Group | null>(null)
+  const steerPivotRFRef = useRef<THREE.Group | null>(null)
+
+  const { clonedScene, steerPivotLF, steerPivotRF } = useMemo(() => {
     const cloned = scene.clone()
     cloned.visible = false
 
@@ -83,17 +84,17 @@ export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: Ca
       return pivot
     }
 
-    steerPivotLFRef.current = buildSteerPivot(
-      new THREE.Vector3(0.629, 0, 0.320),
-      [wheelLF, suspLF],
-    )
-    steerPivotRFRef.current = buildSteerPivot(
-      new THREE.Vector3(-0.628, 0, 0.315),
-      [wheelRF, suspRF],
-    )
-
-    return cloned
+    return {
+      clonedScene: cloned,
+      steerPivotLF: buildSteerPivot(new THREE.Vector3(0.629, 0, 0.320), [wheelLF, suspLF]),
+      steerPivotRF: buildSteerPivot(new THREE.Vector3(-0.628, 0, 0.315), [wheelRF, suspRF]),
+    }
   }, [scene])
+
+  useEffect(() => {
+    steerPivotLFRef.current = steerPivotLF
+    steerPivotRFRef.current = steerPivotRF
+  }, [steerPivotLF, steerPivotRF])
 
   // Mutate the live object through a ref each frame (not the memoized value).
   const objectRef = useRef<THREE.Object3D | null>(null)

@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect, memo } from 'react'
+import { useState, useRef, useCallback, useEffect, useLayoutEffect, memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
@@ -45,9 +45,11 @@ export const SimControlHUD = memo(function SimControlHUD({ onReset }: SimControl
   // Refs so stable callbacks always read the current value without
   // being re-created on every render.
   const pausedRef = useRef(paused)
-  pausedRef.current = paused
   const connectedRef = useRef(connected)
-  connectedRef.current = connected
+  useLayoutEffect(() => {
+    pausedRef.current = paused
+    connectedRef.current = connected
+  }, [paused, connected])
 
   const keyExprs = contractKeyExprs(contract)
 
@@ -58,7 +60,9 @@ export const SimControlHUD = memo(function SimControlHUD({ onReset }: SimControl
   // synchronously (React state is async and would still show the old value
   // on a fast second click).
   const optimisticPausedRef = useRef<boolean | null>(null)
-  optimisticPausedRef.current = optimisticPaused
+  useLayoutEffect(() => {
+    optimisticPausedRef.current = optimisticPaused
+  }, [optimisticPaused])
   const displayPaused = optimisticPaused ?? paused
 
   // Synchronous in-flight guard — prevents a second pauseSimulation RPC from
@@ -74,6 +78,7 @@ export const SimControlHUD = memo(function SimControlHUD({ onReset }: SimControl
   // Once the server subscription confirms the new state, drop the optimistic value.
   useEffect(() => {
     if (optimisticPaused !== null && paused === optimisticPaused) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setOptimisticPaused(null)
     }
   }, [paused, optimisticPaused])
@@ -87,6 +92,7 @@ export const SimControlHUD = memo(function SimControlHUD({ onReset }: SimControl
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!connected) clearResetArm()
   }, [connected, clearResetArm])
 
@@ -127,7 +133,7 @@ export const SimControlHUD = memo(function SimControlHUD({ onReset }: SimControl
     onReset?.()
     setResetBusy(true)
     void resetSimulation(session, keyExprs.resetSimulation).finally(() => setResetBusy(false))
-  }, [session, keyExprs, resetArmed, clearResetArm])
+  }, [session, keyExprs, resetArmed, clearResetArm, onReset])
 
   // Space bar → play/pause. Skipped when focus is inside any text-entry element.
   // handlePauseToggle self-guards via pauseInFlightRef, so no extra check needed here.

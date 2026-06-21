@@ -421,6 +421,7 @@ export function ThreeDVisualizationPage() {
       >
         <ThreeDScene
           carPoseRef={carPoseRef}
+          controlCmdRef={controlCmdRef}
           cones={cones}
           centerline={centerline}
           laps={laps}

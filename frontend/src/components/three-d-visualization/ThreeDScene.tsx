@@ -74,6 +74,7 @@ const halfWidthCache = new WeakMap<Vec3[], number>()
 
 interface ThreeDSceneProps {
   carPoseRef: MutableRefObject<Pose3D | null>
+  controlCmdRef: MutableRefObject<{ steering: number; throttle: number; brake: number } | null>
   cones: ConeDatum[]
   centerline: Vec3[]
   laps: number
@@ -85,6 +86,7 @@ interface ThreeDSceneProps {
 
 export function ThreeDScene({
   carPoseRef,
+  controlCmdRef,
   cones,
   centerline,
   laps,
@@ -395,7 +397,7 @@ export function ThreeDScene({
           {isViewer && (
             <>
               <ConeModels cones={cones} />
-              <CarModel carPoseRef={carPoseRef} />
+              <CarModel carPoseRef={carPoseRef} controlCmdRef={controlCmdRef} />
               {centerline.length >= 2 && (
                 <>
                   <TrackLines

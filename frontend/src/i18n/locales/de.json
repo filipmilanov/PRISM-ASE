@@ -121,7 +121,7 @@
     "editorModeSplitMerge": "Teilen/Zusammenführen",
     "editorModeSelectEdit": "Auswählen/Bearbeiten",
     "viewerParamPanel": "Parameter",
-    "telemetryPanel": "Telemetrie",
+    "telemetryPanel": "Steuerung",
     "noCarData": "Warte auf Odometriedaten…",
     "segmentSaveFailed": "Segmentdefinitionen konnten nicht gespeichert werden.",
     "segmentSaveUnavailable": "Segmentdefinitionen können nicht gespeichert werden, solange Zenoh getrennt ist.",

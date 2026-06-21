@@ -469,7 +469,7 @@ export function ThreeDScene({
                 centerlinePoints={centerline}
                 halfWidth={halfWidth}
                 segments={segments}
-                hoveredSegmentIndex={isSplitMerge ? null : effectiveHoveredIndex}
+                hoveredSegmentIndex={null}
                 selectedSegmentIndex={isSplitMerge ? null : ctx.selectedSegmentIndex}
                 activeSegmentIndex={null}
               />
@@ -510,10 +510,8 @@ export function ThreeDScene({
       {isViewer && <TelemetryHUD telemetry={telemetry} />}
       {isViewer && (
         <ViewerParamPanel
-          segmentName={ctx.segmentNames[hoveredSegmentIndex ?? activeSegmentIndex ?? 0] ?? null}
-          overrides={
-            ctx.segmentOverrides[ctx.segmentNames[hoveredSegmentIndex ?? activeSegmentIndex ?? 0]]
-          }
+          segmentName={ctx.segmentNames[activeSegmentIndex ?? 0] ?? null}
+          overrides={ctx.segmentOverrides[ctx.segmentNames[activeSegmentIndex ?? 0]]}
         />
       )}
       {!isViewer && !isSplitMerge && selectedSegmentIndex !== null && (

@@ -27,6 +27,9 @@ export interface TelemetrySnapshot {
   brake: number | null
 }
 
+/** Max steering angle used by CarModel — keep in sync with MAX_STEER_RAD there. */
+const MAX_STEER_DEG = 30
+
 interface TelemetryHUDProps {
   telemetry: TelemetrySnapshot | null
 }
@@ -71,32 +74,9 @@ function Row({ label, value }: { label: string; value: string }) {
   )
 }
 
-function SectionLabel({ label }: { label: string }) {
-  return (
-    <Typography
-      variant="caption"
-      sx={{
-        display: 'block',
-        px: 2,
-        py: 0.25,
-        color: 'grey.600',
-        fontSize: '0.6rem',
-        textTransform: 'uppercase',
-        letterSpacing: '0.05em',
-      }}
-    >
-      {label}
-    </Typography>
-  )
-}
-
 export const TelemetryHUD = memo(function TelemetryHUD({ telemetry }: TelemetryHUDProps) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
-
-  const hasControl =
-    telemetry !== null &&
-    (telemetry.steeringNorm !== null || telemetry.throttle !== null || telemetry.brake !== null)
 
   return (
     <Paper
@@ -164,23 +144,17 @@ export const TelemetryHUD = memo(function TelemetryHUD({ telemetry }: TelemetryH
             </Typography>
           ) : (
             <Box sx={{ pb: 1 }}>
-              <SectionLabel label="Motion" />
               <Row label="Speed, m/s" value={fmt(telemetry.speedMps, 2)} />
-              <Row label="Yaw, °" value={fmt(telemetry.yawDeg, 1)} />
-              <Row label="Yaw rate, °/s" value={fmt(telemetry.yawRateDegPerS, 1)} />
-
-              <SectionLabel label="Position" />
-              <Row label="X, m" value={fmt(telemetry.posX, 1)} />
-              <Row label="Y, m" value={fmt(telemetry.posY, 1)} />
-
-              {hasControl && (
-                <>
-                  <SectionLabel label="Control" />
-                  <Row label="Steering" value={fmt(telemetry.steeringNorm, 3)} />
-                  <Row label="Throttle" value={fmt(telemetry.throttle, 2)} />
-                  <Row label="Brake" value={fmt(telemetry.brake, 2)} />
-                </>
-              )}
+              <Row
+                label="Steering, °"
+                value={
+                  telemetry.steeringNorm !== null
+                    ? fmt(telemetry.steeringNorm * MAX_STEER_DEG, 1)
+                    : '—'
+                }
+              />
+              <Row label="Throttle" value={fmt(telemetry.throttle, 2)} />
+              <Row label="Brake" value={fmt(telemetry.brake, 2)} />
             </Box>
           )}
         </Box>

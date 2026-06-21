@@ -27,7 +27,8 @@ type SafetyStopSnapshot = {
 
 export const ShellControlButtons = memo(function ShellControlButtons() {
   const { t } = useTranslation()
-  const { contract, controlSession, controlStatus } = useZenohSession()
+  const { contract, controlSession, controlStatus, incrementResetGeneration } =
+    useZenohSession()
   const keyExprs = useMemo(() => contractKeyExprs(contract), [contract])
   const connected = controlStatus === 'connected' && Boolean(controlSession)
 
@@ -190,10 +191,11 @@ export const ShellControlButtons = memo(function ShellControlButtons() {
     }
     setResetArmed(false)
     setResetBusy(true)
-    void resetSimulation(controlSession, keyExprs.resetSimulation).finally(() =>
-      setResetBusy(false),
-    )
-  }, [controlSession, keyExprs, connected, resetBusy, showResetArmed])
+    void resetSimulation(controlSession, keyExprs.resetSimulation).finally(() => {
+      setResetBusy(false)
+      incrementResetGeneration()
+    })
+  }, [controlSession, keyExprs, connected, resetBusy, showResetArmed, incrementResetGeneration])
 
   if (!keyExprs) return null
 

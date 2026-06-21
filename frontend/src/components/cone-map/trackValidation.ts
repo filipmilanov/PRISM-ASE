@@ -12,10 +12,7 @@ function segmentsCross(p1: Point, p2: Point, p3: Point, p4: Point): boolean {
   const d2 = cross(p3, p4, p2)
   const d3 = cross(p1, p2, p3)
   const d4 = cross(p1, p2, p4)
-  return (
-    ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
-    ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
-  )
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
 }
 
 function boundaryFromCones(cones: ConeData[], track: TrackPoint[]): Point[] {

@@ -34,24 +34,23 @@ interface CarModelProps {
 export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: CarModelProps) {
   const { scene } = useGLTF('/models/tuwr_edge.glb')
 
-  // Clone to avoid mutating the cached original. Hidden until the first
-  // odometry message sets a valid pose.
-  //
-  // Front wheel nodes (WHEEL_LF, SUSP_LF, WHEEL_RF, SUSP_RF) are direct
-  // children of the scene root in the GLB with their pivot at the scene
-  // origin. To steer them, each pair is re-parented under a Group whose
-  // origin sits on the wheel's steering (kingpin) axis. Pivot positions
-  // were derived from the GLB bounding boxes:
-  //   center_scaled = bbox_center * node_scale + node_translation
-  //   LF: (0.629, 0, 0.320)   RF: (-0.628, 0, 0.315)   (Y=0, rotating about vertical)
   // Refs to the steering pivot groups — written after render via useEffect so
   // useFrame can mutate them without violating react-hooks/immutability.
   const steerPivotLFRef = useRef<THREE.Group | null>(null)
   const steerPivotRFRef = useRef<THREE.Group | null>(null)
 
+  // Clone to avoid mutating the cached original. Hidden until the first
+  // odometry message sets a valid pose.
+  //
+  // Front wheel nodes (WHEEL_LF/SUSP_LF, WHEEL_RF/SUSP_RF) are re-parented
+  // under steering pivot Groups. The pivot origin is placed at the wheel's
+  // bounding-box center in the scene root's local space — that's the kingpin
+  // axis. attach() is used instead of add() so the world transform is
+  // preserved regardless of where the node sits in the GLB hierarchy.
   const { clonedScene, steerPivotLF, steerPivotRF } = useMemo(() => {
     const cloned = scene.clone()
     cloned.visible = false
+    cloned.updateWorldMatrix(true, true)
 
     let wheelLF: THREE.Object3D | null = null
     let suspLF: THREE.Object3D | null = null
@@ -75,18 +74,18 @@ export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: Ca
       }
     })
 
-    function buildSteerPivot(
-      pivotPos: THREE.Vector3,
-      nodes: Array<THREE.Object3D | null>,
-    ): THREE.Group {
+    function buildSteerPivot(nodes: Array<THREE.Object3D | null>): THREE.Group {
+      const anchor = nodes.find((n): n is THREE.Object3D => n !== null)
+      const pivotPos = new THREE.Vector3()
+      if (anchor) {
+        new THREE.Box3().setFromObject(anchor).getCenter(pivotPos)
+        cloned.worldToLocal(pivotPos)
+      }
       const pivot = new THREE.Group()
       pivot.position.copy(pivotPos)
       for (const node of nodes) {
         if (!node) continue
-        cloned.remove(node)
-        // Shift the node's local origin so it stays in place relative to the new parent.
-        node.position.sub(pivotPos)
-        pivot.add(node)
+        pivot.attach(node)
       }
       cloned.add(pivot)
       return pivot
@@ -94,8 +93,8 @@ export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: Ca
 
     return {
       clonedScene: cloned,
-      steerPivotLF: buildSteerPivot(new THREE.Vector3(0.629, 0, 0.32), [wheelLF, suspLF]),
-      steerPivotRF: buildSteerPivot(new THREE.Vector3(-0.628, 0, 0.315), [wheelRF, suspRF]),
+      steerPivotLF: buildSteerPivot([wheelLF, suspLF]),
+      steerPivotRF: buildSteerPivot([wheelRF, suspRF]),
     }
   }, [scene])
 
@@ -120,9 +119,9 @@ export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: Ca
     enuQuatToThreeInto(pose.orientation, obj.quaternion)
     obj.visible = true
 
-    const steeringAngle = (controlCmdRef.current?.steering ?? 0) * MAX_STEER_RAD
-    if (steerPivotLFRef.current) steerPivotLFRef.current.rotation.y = steeringAngle
-    if (steerPivotRFRef.current) steerPivotRFRef.current.rotation.y = steeringAngle
+    const steeringAngle = -(controlCmdRef.current?.steering ?? 0) * MAX_STEER_RAD
+    if (steerPivotLFRef.current) steerPivotLFRef.current.rotation.z = steeringAngle
+    if (steerPivotRFRef.current) steerPivotRFRef.current.rotation.z = steeringAngle
   })
 
   // Dispose the cloned scene on unmount.

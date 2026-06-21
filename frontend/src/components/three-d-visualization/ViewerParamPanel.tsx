@@ -8,7 +8,12 @@ import CircularProgress from '@mui/material/CircularProgress'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import { useParameterState } from '../../context/ParameterStateContext'
-import { catalogByName, displayParamLabel, PARAMETER_GROUPS, type ParamSpec } from '../../lib/parameterCatalog'
+import {
+  catalogByName,
+  displayParamLabel,
+  PARAMETER_GROUPS,
+  type ParamSpec,
+} from '../../lib/parameterCatalog'
 import { SEGMENT_OVERRIDE_SAFE_PARAM_SET } from '../../constants'
 import { overlayPanelSx } from './hudStyles'
 import { displaySegmentName } from './trackSegments'
@@ -66,7 +71,13 @@ export const ViewerParamPanel = memo(function ViewerParamPanel({
           <Typography
             variant="caption"
             noWrap
-            sx={{ color: 'grey.600', fontSize: '0.6rem', fontFamily: 'monospace', flex: 1, minWidth: 0 }}
+            sx={{
+              color: 'grey.600',
+              fontSize: '0.6rem',
+              fontFamily: 'monospace',
+              flex: 1,
+              minWidth: 0,
+            }}
           >
             {displaySegmentName(segmentName)}
           </Typography>
@@ -77,7 +88,11 @@ export const ViewerParamPanel = memo(function ViewerParamPanel({
           onClick={() => setExpanded((v) => !v)}
           sx={{ ml: 'auto', flexShrink: 0, color: 'grey.600', p: 0.25 }}
         >
-          {expanded ? <ExpandLessIcon sx={{ fontSize: 16 }} /> : <ExpandMoreIcon sx={{ fontSize: 16 }} />}
+          {expanded ? (
+            <ExpandLessIcon sx={{ fontSize: 16 }} />
+          ) : (
+            <ExpandMoreIcon sx={{ fontSize: 16 }} />
+          )}
         </IconButton>
       </Box>
 
@@ -90,55 +105,55 @@ export const ViewerParamPanel = memo(function ViewerParamPanel({
           overflow: 'hidden',
         }}
       >
-      <Box sx={{ minHeight: 0 }}>
-        {!segmentName ? (
-          <Typography
-            variant="caption"
-            sx={{ display: 'block', px: 2, pb: 1.5, color: 'grey.600', fontSize: '0.65rem' }}
-          >
-            {t('threeDVisualization.noSegmentSelected')}
-          </Typography>
-        ) : (
-          <Box sx={{ pb: 1 }}>
-            {PARAMETER_GROUPS.map((group) => {
-              const filtered = group.params.filter((name) =>
-                SEGMENT_OVERRIDE_SAFE_PARAM_SET.has(name),
-              )
-              if (filtered.length === 0) return null
-              return (
-                <Box key={group.label} sx={{ mb: 0.5 }}>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      display: 'block',
-                      px: 2,
-                      py: 0.25,
-                      color: 'grey.600',
-                      fontSize: '0.6rem',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    {group.label}
-                  </Typography>
-                  {filtered.map((paramName) => {
-                    const spec = specByName.get(paramName)
-                    if (!spec) return null
-                    return (
-                      <ParamRow
-                        key={paramName}
-                        spec={spec}
-                        liveValue={paramStates.get(paramName)?.value}
-                        override={overrides?.[paramName]}
-                      />
-                    )
-                  })}
-                </Box>
-              )
-            })}
-          </Box>
-        )}
-      </Box>
+        <Box sx={{ minHeight: 0 }}>
+          {!segmentName ? (
+            <Typography
+              variant="caption"
+              sx={{ display: 'block', px: 2, pb: 1.5, color: 'grey.600', fontSize: '0.65rem' }}
+            >
+              {t('threeDVisualization.noSegmentSelected')}
+            </Typography>
+          ) : (
+            <Box sx={{ pb: 1 }}>
+              {PARAMETER_GROUPS.map((group) => {
+                const filtered = group.params.filter((name) =>
+                  SEGMENT_OVERRIDE_SAFE_PARAM_SET.has(name),
+                )
+                if (filtered.length === 0) return null
+                return (
+                  <Box key={group.label} sx={{ mb: 0.5 }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        display: 'block',
+                        px: 2,
+                        py: 0.25,
+                        color: 'grey.600',
+                        fontSize: '0.6rem',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      {group.label}
+                    </Typography>
+                    {filtered.map((paramName) => {
+                      const spec = specByName.get(paramName)
+                      if (!spec) return null
+                      return (
+                        <ParamRow
+                          key={paramName}
+                          spec={spec}
+                          liveValue={paramStates.get(paramName)?.value}
+                          override={overrides?.[paramName]}
+                        />
+                      )
+                    })}
+                  </Box>
+                )
+              })}
+            </Box>
+          )}
+        </Box>
       </Box>
     </Paper>
   )

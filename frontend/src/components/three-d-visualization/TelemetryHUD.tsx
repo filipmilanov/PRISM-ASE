@@ -96,9 +96,7 @@ export const TelemetryHUD = memo(function TelemetryHUD({ telemetry }: TelemetryH
 
   const hasControl =
     telemetry !== null &&
-    (telemetry.steeringNorm !== null ||
-      telemetry.throttle !== null ||
-      telemetry.brake !== null)
+    (telemetry.steeringNorm !== null || telemetry.throttle !== null || telemetry.brake !== null)
 
   return (
     <Paper

@@ -60,10 +60,18 @@ export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: Ca
 
     cloned.traverse((obj) => {
       switch (obj.name) {
-        case 'WHEEL_LF': wheelLF = obj; break
-        case 'SUSP_LF':  suspLF  = obj; break
-        case 'WHEEL_RF': wheelRF = obj; break
-        case 'SUSP_RF':  suspRF  = obj; break
+        case 'WHEEL_LF':
+          wheelLF = obj
+          break
+        case 'SUSP_LF':
+          suspLF = obj
+          break
+        case 'WHEEL_RF':
+          wheelRF = obj
+          break
+        case 'SUSP_RF':
+          suspRF = obj
+          break
       }
     })
 
@@ -86,7 +94,7 @@ export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: Ca
 
     return {
       clonedScene: cloned,
-      steerPivotLF: buildSteerPivot(new THREE.Vector3(0.629, 0, 0.320), [wheelLF, suspLF]),
+      steerPivotLF: buildSteerPivot(new THREE.Vector3(0.629, 0, 0.32), [wheelLF, suspLF]),
       steerPivotRF: buildSteerPivot(new THREE.Vector3(-0.628, 0, 0.315), [wheelRF, suspRF]),
     }
   }, [scene])

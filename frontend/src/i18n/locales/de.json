@@ -297,6 +297,7 @@
     },
     "toast": {
       "exportSuccess": "Export erfolgreich abgeschlossen.",
+      "trackOutsideCones": "Export nicht möglich: Die Streckenlinie kreuzt die Pylonengrenze. Halten Sie sie innerhalb der Pylonen.",
       "missingTrack": "Ungültige Importdatei. Streckendaten fehlen.",
       "invalidFile": "Ungültige Importdatei.",
       "importedConesAndTrack": "{{cones}} Pylonen und {{points}} Streckenpunkte importiert.",

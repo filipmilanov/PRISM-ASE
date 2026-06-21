@@ -300,6 +300,7 @@
     },
     "toast": {
       "exportSuccess": "Export completed successfully.",
+      "trackOutsideCones": "Cannot export: the track line crosses the cone boundary. Keep it inside the cones.",
       "missingTrack": "Invalid import file. Missing track data.",
       "invalidFile": "Invalid import file.",
       "importedConesAndTrack": "Imported {{cones}} cones and {{points}} track points.",

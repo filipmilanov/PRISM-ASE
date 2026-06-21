@@ -23,7 +23,7 @@ import {
   undo,
 } from '../../components/cone-map/editorReducer'
 import type { EditorCommand, HistoryState } from '../../components/cone-map/editorReducer'
-import type { ConeColor, ConeData, TrackPoint } from '../../components/cone-map/types'
+import type { ConeData, TrackPoint } from '../../components/cone-map/types'
 import { TrackEditorScene } from '../../components/cone-map/track-editor/TrackEditorScene'
 import { DeleteConeDialog } from '../../components/cone-map/DeleteConeDialog'
 import { Toast } from '../../components/alert/Toast'
@@ -31,6 +31,16 @@ import { useTranslation } from 'react-i18next'
 
 import { useZenohCones } from '../../hooks/useZenohCones.ts'
 import { useZenohSession } from '../../context/useZenohSession.ts'
+import {
+  loadImportedData,
+  loadSourceMode,
+  parseImportedCones,
+  parseImportedTrack,
+  saveImportedData,
+  saveSourceMode,
+} from '../../components/cone-map/trackStorage'
+import type { ImportedTrackData } from '../../components/cone-map/trackStorage'
+import { trackCrossesConeBoundary } from '../../components/cone-map/trackValidation'
 import styles from './TrackEditor.module.css'
 
 type HistoryAction =
@@ -42,7 +52,10 @@ type HistoryAction =
 export default function TrackEditor() {
   const { t } = useTranslation()
   const { status, session } = useZenohSession()
-  const [importedMode, setImportedMode] = useState(false)
+  const [importedMode, setImportedMode] = useState(() => loadSourceMode() === 'imported')
+  const [importedData, setImportedData] = useState<ImportedTrackData | null>(() =>
+    loadImportedData(),
+  )
   const [fetchToken, setFetchToken] = useState(0)
   const { cones: liveCones, track } = useZenohCones(
     importedMode ? null : (session ?? null),
@@ -85,10 +98,27 @@ export default function TrackEditor() {
     }
   }, [track])
 
+  useEffect(() => {
+    saveSourceMode(importedMode ? 'imported' : 'zenoh')
+  }, [importedMode])
+
+  const restoredRef = useRef(false)
+  useEffect(() => {
+    if (restoredRef.current) return
+    if (!importedMode || !importedData) return
+    restoredRef.current = true
+    dispatch({ type: 'reset', cones: importedData.cones })
+    setTrackOverride(importedData.track)
+  }, [importedMode, importedData])
+
   const present = history.present
   const hasConeData = present.cones.length > 0
   const hasStreamedCones = !importedMode && liveCones.length > 0
   const hasStreamedTrack = !importedMode && track.length > 0
+  const hasImportedCones = importedMode && (importedData?.cones.length ?? 0) > 0
+  const hasImportedTrack = importedMode && (importedData?.track.length ?? 0) > 0
+  const canResetCones = hasStreamedCones || hasImportedCones
+  const canResetTrack = hasStreamedTrack || hasImportedTrack
   const statusLabel = importedMode ? t('coneMap.notConnected') : status.toUpperCase()
   const isImportedEmpty = importedMode && present.cones.length === 0 && renderedTrack.length === 0
   const hasInputData =
@@ -107,16 +137,17 @@ export default function TrackEditor() {
   const [importError, setImportError] = useState<string | null>(null)
   const [importSuccess, setImportSuccess] = useState<string | null>(null)
   const [exportSuccess, setExportSuccess] = useState<string | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
   const editOpen = Boolean(editAnchorEl)
   const resetOpen = Boolean(resetAnchorEl)
 
   useEffect(() => {
     setResetOptions((prev) => ({
-      cones: hasStreamedCones ? prev.cones : false,
-      track: hasStreamedTrack ? prev.track : false,
+      cones: canResetCones ? prev.cones : false,
+      track: canResetTrack ? prev.track : false,
       camera: prev.camera,
     }))
-  }, [hasStreamedCones, hasStreamedTrack])
+  }, [canResetCones, canResetTrack])
 
   const handleResetApply = () => {
     const {
@@ -126,21 +157,29 @@ export default function TrackEditor() {
     } = resetOptions
     if (!resetConesEnabled && !resetTrackEnabled && !resetCameraEnabled) return
 
-    if (resetConesEnabled && hasStreamedCones) {
-      const resetCones = initialConesRef.current ?? liveCones
-      dispatch({ type: 'reset', cones: resetCones })
-      liveConesInitializedRef.current = false
-      initialConesRef.current = null
+    if (resetConesEnabled && canResetCones) {
+      if (importedMode) {
+        dispatch({ type: 'reset', cones: importedData?.cones ?? [] })
+      } else {
+        const resetCones = initialConesRef.current ?? liveCones
+        dispatch({ type: 'reset', cones: resetCones })
+        liveConesInitializedRef.current = false
+        initialConesRef.current = null
+      }
       if (moveSelectedEnabled) setMoveSelectedEnabled()
       setEditAnchorEl(null)
       setDeleteOpen(false)
     }
 
-    if (resetTrackEnabled && hasStreamedTrack) {
-      setTrackOverride(null)
-      initialTrackRef.current = null
+    if (resetTrackEnabled && canResetTrack) {
+      if (importedMode) {
+        setTrackOverride(importedData?.track ?? [])
+      } else {
+        setTrackOverride(null)
+        initialTrackRef.current = null
+      }
     }
-    if (resetConesEnabled || resetTrackEnabled) {
+    if ((resetConesEnabled || resetTrackEnabled) && !importedMode) {
       setFetchToken((value) => value + 1)
     }
 
@@ -152,6 +191,7 @@ export default function TrackEditor() {
   }
 
   const handleResetOpen = (event: MouseEvent<HTMLElement>) => {
+    setResetOptions({ cones: false, track: false, camera: false })
     setResetAnchorEl(event.currentTarget)
   }
 
@@ -183,6 +223,10 @@ export default function TrackEditor() {
   }
 
   const handleExport = () => {
+    if (trackCrossesConeBoundary(renderedTrack, present.cones)) {
+      setExportError(t('coneMap.toast.trackOutsideCones'))
+      return
+    }
     const payload = {
       cones: present.cones,
       track: renderedTrack,
@@ -203,37 +247,20 @@ export default function TrackEditor() {
     importInputRef.current?.click()
   }
 
-  const parseImportedCones = (value: unknown): ConeData[] | null => {
-    if (!Array.isArray(value)) return null
-    const cones: ConeData[] = []
-    for (const item of value) {
-      if (!item || typeof item !== 'object') return null
-      const record = item as Record<string, unknown>
-      if (typeof record.id !== 'string') return null
-      if (typeof record.x !== 'number' || typeof record.y !== 'number') return null
-      if (typeof record.color !== 'number') return null
-      if (typeof record.source !== 'string') return null
-      cones.push({
-        id: record.id,
-        x: record.x,
-        y: record.y,
-        color: record.color as ConeColor,
-        source: record.source,
-      } as ConeData)
+  const handleSelectImported = () => {
+    if (!importedData) {
+      handleImportClick()
+      return
     }
-    return cones
-  }
-
-  const parseImportedTrack = (value: unknown): TrackPoint[] | null => {
-    if (!Array.isArray(value)) return null
-    const points: TrackPoint[] = []
-    for (const item of value) {
-      if (!item || typeof item !== 'object') return null
-      const record = item as Record<string, unknown>
-      if (typeof record.x !== 'number' || typeof record.y !== 'number') return null
-      points.push({ x: record.x, y: record.y })
-    }
-    return points
+    restoredRef.current = true
+    setImportedMode(true)
+    dispatch({ type: 'reset', cones: importedData.cones })
+    dispatch({ type: 'select', id: null })
+    setTrackOverride(importedData.track)
+    if (moveSelectedEnabled) setMoveSelectedEnabled()
+    setEditAnchorEl(null)
+    setDeleteOpen(false)
+    setResetToken((value) => value + 1)
   }
 
   const handleImportChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -256,12 +283,14 @@ export default function TrackEditor() {
       setEditAnchorEl(null)
       setDeleteOpen(false)
 
+      let importedCones: ConeData[] = []
       if (conesProvided) {
         const cones = parseImportedCones(parsed.cones)
         if (!cones) {
           setImportError(t('coneMap.toast.invalidFile'))
           return
         }
+        importedCones = cones
         dispatch({ type: 'reset', cones })
         setImportSuccess(
           t('coneMap.toast.importedConesAndTrack', {
@@ -275,6 +304,11 @@ export default function TrackEditor() {
       setTrackOverride(trackPoints)
       setResetToken((value) => value + 1)
       setImportedMode(true)
+
+      const persisted: ImportedTrackData = { cones: importedCones, track: trackPoints }
+      saveImportedData(persisted)
+      setImportedData(persisted)
+      restoredRef.current = true
     } catch (error) {
       console.error('Failed to import track map JSON', error)
       setImportError(t('coneMap.toast.importFailed'))
@@ -305,7 +339,7 @@ export default function TrackEditor() {
               value={importedMode ? 'imported' : 'zenoh'}
               onChange={(_e, value) => {
                 if (value === 'zenoh') handleRefreshConnection()
-                else if (value === 'imported') handleImportClick()
+                else if (value === 'imported') handleSelectImported()
               }}
             >
               <ToggleButton value="zenoh" className={styles.toggleButton}>
@@ -508,7 +542,7 @@ export default function TrackEditor() {
           <Stack spacing={2}>
             <Typography variant="subtitle1">{t('coneMap.reset')}</Typography>
             <FormGroup>
-              {hasStreamedCones && (
+              {canResetCones && (
                 <FormControlLabel
                   control={
                     <Checkbox
@@ -521,7 +555,7 @@ export default function TrackEditor() {
                   label={t('coneMap.resetOptions.cones')}
                 />
               )}
-              {hasStreamedTrack && (
+              {canResetTrack && (
                 <FormControlLabel
                   control={
                     <Checkbox
@@ -586,6 +620,14 @@ export default function TrackEditor() {
           message={exportSuccess ?? ''}
           autoHideDuration={4000}
           onClose={() => setExportSuccess(null)}
+        />
+
+        <Toast
+          open={Boolean(exportError)}
+          severity="error"
+          message={exportError ?? ''}
+          autoHideDuration={6000}
+          onClose={() => setExportError(null)}
         />
       </Box>
     </Box>

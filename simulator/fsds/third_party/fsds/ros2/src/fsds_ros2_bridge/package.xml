@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>fsds_ros2_bridge</name>
+  <version>0.0.1</version>
+  <description>FSDS ROS2 bridge connecting an autonomous system to the simulated world</description>
+
+  <maintainer email="autonomy@fsteamdelft.nl">David Oort Alonso</maintainer>
+
+  <license>GPLv2</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_auto</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>fs_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>cv_bridge</depend>
+  <depend>image_transport</depend>
+  <depend>tf2</depend>
+  <depend>tf2_ros</depend>
+  <depend>tf2_geometry_msgs</depend>
+  <depend>tf2_sensor_msgs</depend>
+  <depend>pcl_conversions</depend>
+  <depend>pcl_ros</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

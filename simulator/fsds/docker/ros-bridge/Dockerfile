@@ -33,7 +33,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     ros-${ROS_DISTRO}-tf2-sensor-msgs \
     ros-${ROS_DISTRO}-demo-nodes-cpp \
     && rm -rf /var/lib/apt/lists/*
-COPY third_party/fsds/AirSim /opt/fsds/AirSim
+COPY third_party/fsds-lfs-assets/AirSim /opt/fsds/AirSim
 WORKDIR /opt/fsds/ros_ws
 COPY third_party/fsds/ros2/src/fs_msgs src/fs_msgs
 COPY third_party/fsds/ros2/src/fsds_ros2_bridge src/fsds_ros2_bridge

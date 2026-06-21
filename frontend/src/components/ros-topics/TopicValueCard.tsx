@@ -34,11 +34,10 @@ export const TopicValueCard = memo(function TopicValueCard({
 }: TopicValueCardProps) {
   const { t } = useTranslation()
 
+  const ageSecs = sample !== null && now !== 0 ? (now - sample.receivedAtMs) / 1000 : null
   const ageLabel =
-    sample !== null && now !== 0
-      ? t('rosTopics.updatedAgo', {
-          age: Math.round((now - sample.receivedAtMs) / 100) / 10,
-        })
+    ageSecs !== null && ageSecs >= 5
+      ? t('rosTopics.updatedAgo', { age: Math.round(ageSecs) })
       : null
 
   return (

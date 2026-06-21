@@ -25,7 +25,8 @@
     "connecting": "Connecting",
     "error": "Error",
     "errorReason": "Error: {{reason}}",
-    "disconnected": "Disconnected"
+    "disconnected": "Disconnected",
+    "controlUnavailable": "Control link unavailable"
   },
   "parameterPanel": {
     "columnParameter": "Parameter",
@@ -62,6 +63,7 @@
     "notRecordingDescription": "Browse and replay recorded segments using the Rerun Sources panel. Click Record to capture a new segment.",
     "connectionStatus": "Connection Status",
     "zenoh": "Zenoh",
+    "control": "Control",
     "rerun": "Rerun",
     "layout": "Layout",
     "customizeLayout": "Customize visualization panels",
@@ -108,7 +110,9 @@
     "connectToSubscribe": "Zenoh not connected — connect to subscribe.",
     "subscriberError": "Subscription error: {{message}}",
     "deserializationError": "Deserialization error: {{message}}",
-    "fsdsTopicsOnly": "Only /fsds/* topics are shown here."
+    "fsdsTopicsOnly": "Only /fsds/* topics are shown here.",
+    "browserConnecting": "Connecting to the topic stream…",
+    "browserError": "Topic stream connection failed — retrying…"
   },
   "threeDVisualization": {
     "waitingForConnection": "Waiting for Zenoh connection...",
@@ -133,6 +137,7 @@
     "racelineOptimizerUnavailable": "Raceline optimizer is unavailable.",
     "racelineOptimizerNoTrack": "Load a track before optimizing the raceline.",
     "racelineOptimizationFailed": "Raceline optimization failed.",
+    "racelineOptimizationTimedOut": "Raceline optimization timed out.",
     "racelineApplyFailed": "Failed to apply optimized raceline.",
     "racelineResetFailed": "Failed to reset raceline to centerline.",
     "racelineResetApplied": "Raceline reset to centerline.",

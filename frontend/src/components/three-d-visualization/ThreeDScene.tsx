@@ -74,20 +74,9 @@ interface ThreeDSceneProps {
   cones: ConeDatum[]
   centerline: Vec3[]
   laps: number
-  trackFingerprint: string | null
-  loadedTrackJson: string | null
 }
 
-export function ThreeDScene({
-  carPoseRef,
-  cones,
-  centerline,
-  laps,
-  trackFingerprint: _trackFingerprint,
-  loadedTrackJson: _loadedTrackJson,
-}: ThreeDSceneProps) {
-  void _trackFingerprint
-  void _loadedTrackJson
+export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDSceneProps) {
   const { t } = useTranslation()
   const ctx = useTrackData()
 
@@ -348,6 +337,7 @@ export function ThreeDScene({
       }}
     >
       <Canvas
+        frameloop="always"
         gl={{
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: TONE_MAPPING_EXPOSURE,

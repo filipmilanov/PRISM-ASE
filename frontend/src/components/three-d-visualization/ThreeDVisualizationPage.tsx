@@ -10,12 +10,17 @@ import { TrackDataProvider } from '../../context/TrackDataContext'
 import { contractKeyExprs } from '../../lib/contractKeyExprs'
 import { getReader } from '../../zenoh/cdr'
 import { decodeInWorker } from '../../lib/cdr-worker-client'
-import { normalizeExtraInfo, normalizeOdometry } from '../../zenoh/normalize'
+import {
+  normalizeControlCommand,
+  normalizeExtraInfo,
+  normalizeOdometry,
+} from '../../zenoh/normalize'
 import { useThrottledState } from '../../hooks/useThrottledState'
 import { useZenohChannel } from '../../hooks/useZenohChannel'
 import { ThreeDScene } from './ThreeDScene'
 import type { ConeDatum } from './ConeModels'
 import type { Pose3D, Quat, Vec3 } from '../../zenoh/types'
+import { yawFromQuat } from '../../zenoh/types'
 import {
   FS_CONE_COLOR_BLUE,
   FS_CONE_COLOR_ORANGE_BIG,
@@ -25,11 +30,14 @@ import {
 } from '../../constants'
 import { createTrackFingerprint, type TrackFingerprintCone } from '../../lib/trackFingerprint'
 import { createSubscriptionScope } from '../../lib/zenoh-subscription'
+import type { TelemetrySnapshot } from './TelemetryHUD'
 
 const ODOM_TOPIC = '/fsds/testing_only/odom'
 const TRACK_TOPIC = '/fsds/prism/testing_only/track'
 const EXTRA_INFO_TOPIC = '/fsds/prism/testing_only/extra_info'
 const LOADED_TRACK_TOPIC = '/fsds/prism/loaded_track'
+const CONTROL_CMD_TOPIC = '/fsds/control_command'
+const CLOCK_TOPIC = '/clock'
 
 const TRACK_STATE_STORAGE_KEY = 'prism.track-state'
 // Stored separately to avoid parsing the bulk track JSON on each update.
@@ -123,12 +131,73 @@ export function ThreeDVisualizationPage() {
   )
   const carPoseRef = odomRef
 
+  // Populated from CONTROL_CMD_TOPIC, used by CarModel and TelemetryHUD.
+  const controlCmdRef = useRef<{ steering: number; throttle: number; brake: number } | null>(null)
+
+  // Updated on every /clock message.
+  const simTimeSecRef = useRef<number>(0)
+
   const [cones, setConesBatched] = useThrottledState<ConeDatum[]>(
     () => initialTrackState?.cones ?? [],
   )
   const [centerline, setCenterline] = useState<Vec3[]>(() => initialTrackState?.centerline ?? [])
   const [laps, setLaps] = useState<number>(-1)
-  const handleSimulationReset = useCallback(() => setLaps(-1), [])
+  const handleSimulationReset = useCallback(() => {
+    setLaps(-1)
+  }, [])
+
+  const [telemetry, setTelemetry] = useState<TelemetrySnapshot | null>(null)
+
+  // Compute telemetry from latest pose + control command at ~15 Hz via rAF.
+  useEffect(() => {
+    if (!hasSession) return
+
+    let rafId: number
+    let prevPose: Pose3D | null = null
+    let prevTime = 0
+    let lastFlush = 0
+
+    function poll(now: number) {
+      const pose = carPoseRef.current
+      const cmd = controlCmdRef.current
+
+      if (pose !== null && prevPose !== null && prevTime > 0) {
+        const dt = (now - prevTime) / 1000
+        if (dt > 0.001) {
+          const dx = pose.position.x - prevPose.position.x
+          const dy = pose.position.y - prevPose.position.y
+          const speedMps = Math.hypot(dx, dy) / dt
+          const yawDeg = (yawFromQuat(pose.orientation) * 180) / Math.PI
+          const prevYawDeg = (yawFromQuat(prevPose.orientation) * 180) / Math.PI
+          let yawRateDegPerS = (yawDeg - prevYawDeg) / dt
+          // Unwrap angle delta around ±180°
+          if (yawRateDegPerS > 300) yawRateDegPerS -= 360 / dt
+          if (yawRateDegPerS < -300) yawRateDegPerS += 360 / dt
+
+          if (now - lastFlush >= 66) {
+            // ~15 Hz flush
+            lastFlush = now
+            setTelemetry({
+              speedMps,
+              yawDeg,
+              yawRateDegPerS,
+              posX: pose.position.x,
+              posY: pose.position.y,
+              steeringNorm: cmd?.steering ?? null,
+              throttle: cmd?.throttle ?? null,
+              brake: cmd?.brake ?? null,
+            })
+          }
+        }
+      }
+      prevPose = pose
+      prevTime = now
+      rafId = requestAnimationFrame(poll)
+    }
+    rafId = requestAnimationFrame(poll)
+
+    return () => cancelAnimationFrame(rafId)
+  }, [hasSession, carPoseRef, controlCmdRef])
 
   // Restore car pose from sessionStorage on mount (visible before first odom message).
   useEffect(() => {
@@ -312,6 +381,62 @@ export function ThreeDVisualizationPage() {
           /* ignore */
         }
       }
+
+      // Control command — steering, throttle, brake.
+      const controlCmdMeta = contract!.interfaces.topics[CONTROL_CMD_TOPIC]
+      if (controlCmdMeta) {
+        try {
+          const reader = getReader('fs_msgs/ControlCommand')
+          void scope
+            .declare(`3d:${CONTROL_CMD_TOPIC}`, controlCmdMeta.zenohKeyExpr, (sample: Sample) => {
+              if (!mountedRef.current || streamGeneration !== streamGenerationRef.current) return
+              try {
+                const payload = sample.payload().toBytes()
+                const value = reader.readMessage(payload) as Record<string, unknown>
+                const cmd = normalizeControlCommand(value)
+                controlCmdRef.current = {
+                  steering: cmd.steering,
+                  throttle: cmd.throttle,
+                  brake: cmd.brake,
+                }
+              } catch {
+                /* ignore */
+              }
+            })
+            .catch(() => {})
+        } catch {
+          /* ignore */
+        }
+      }
+
+      // Simulation clock — used by LapTimer for accurate pause-aware timing.
+      const clockKeyExpr =
+        contract!.interfaces.topics[CLOCK_TOPIC]?.zenohKeyExpr ??
+        contract!.zenoh.topics[CLOCK_TOPIC]
+      if (clockKeyExpr) {
+        try {
+          const reader = getReader('rosgraph_msgs/Clock')
+          void scope
+            .declare(`3d:${CLOCK_TOPIC}`, clockKeyExpr, (sample: Sample) => {
+              if (!mountedRef.current || streamGeneration !== streamGenerationRef.current) return
+              try {
+                const payload = sample.payload().toBytes()
+                const msg = reader.readMessage(payload) as {
+                  clock?: { sec?: number; nanosec?: number }
+                }
+                const stamp = msg.clock
+                if (stamp && typeof stamp.sec === 'number' && typeof stamp.nanosec === 'number') {
+                  simTimeSecRef.current = stamp.sec + stamp.nanosec / 1e9
+                }
+              } catch {
+                /* ignore */
+              }
+            })
+            .catch(() => {})
+        } catch {
+          /* ignore */
+        }
+      }
     }
 
     subscribeAll()
@@ -400,10 +525,15 @@ export function ThreeDVisualizationPage() {
       >
         <ThreeDScene
           carPoseRef={carPoseRef}
+          controlCmdRef={controlCmdRef}
           cones={cones}
           centerline={centerline}
           laps={laps}
           onSimulationReset={handleSimulationReset}
+          trackFingerprint={trackFingerprint}
+          loadedTrackJson={loadedTrackJson}
+          telemetry={telemetry}
+          simTimeSecRef={simTimeSecRef}
         />
       </TrackDataProvider>
     </Box>

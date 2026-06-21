@@ -6,8 +6,8 @@ import type { Plugin, ViteDevServer } from 'vite'
 const GLB_SOURCE_DIR = 'public/models'
 const GLB_OUTPUT_DIR = 'dist/models'
 
-/** Default gltfpack CLI flags — only EXT_meshopt_compression, no quantization. */
-const DEFAULT_FLAGS = ['-cc']
+/** Default gltfpack CLI flags — Disable quantization entirely — lossless, largest file. */
+const DEFAULT_FLAGS = ['-noq']
 
 /**
  * Per-file flag overrides; the first matching rule wins, otherwise
@@ -19,6 +19,11 @@ const FLAG_RULES: { match: (file: string) => boolean; flags: string[] }[] = [
   {
     match: (f) => f.startsWith('traffic-cone-'),
     flags: [], // empty → fall through to use plain file copy below
+  },
+  // Car model: preserve named nodes so wheel steering pivot re-parenting works.
+  {
+    match: (f) => f === 'tuwr_edge.glb',
+    flags: ['-cc', '-kn', '-vp 16', '-vt 16', '-vn 12', '-vc 12'],
   },
 ]
 

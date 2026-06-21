@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect, memo } from 'react'
+import { useState, useRef, useCallback, useEffect, useLayoutEffect, memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
@@ -27,11 +27,14 @@ const RESET_CONFIRM_MS = 3000
  *
  * Space bar toggles play/pause; ignored when focus is inside a text input.
  */
+interface SimControlHUDProps {
+  /** Called synchronously when the user confirms a reset (second click). */
+  onSimulationReset?: () => void
+}
+
 export const SimControlHUD = memo(function SimControlHUD({
   onSimulationReset,
-}: {
-  onSimulationReset?: () => void
-}) {
+}: SimControlHUDProps) {
   const { t } = useTranslation()
   const { contract, status, controlSession, controlStatus } = useZenohSession()
   const simStatus = useSimStatus()
@@ -43,12 +46,10 @@ export const SimControlHUD = memo(function SimControlHUD({
   // being re-created on every render.
   const pausedRef = useRef(paused)
   const connectedRef = useRef(connected)
-  useEffect(() => {
+  useLayoutEffect(() => {
     pausedRef.current = paused
-  })
-  useEffect(() => {
     connectedRef.current = connected
-  })
+  }, [paused, connected])
 
   const keyExprs = contractKeyExprs(contract)
 
@@ -58,9 +59,9 @@ export const SimControlHUD = memo(function SimControlHUD({
   // currently displayed value, so a stale optimisticPaused is harmless.
   const [optimisticPaused, setOptimisticPaused] = useState<boolean | null>(null)
   const optimisticPausedRef = useRef<boolean | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     optimisticPausedRef.current = optimisticPaused
-  })
+  }, [optimisticPaused])
   const displayPaused = optimisticPaused ?? paused
 
   // Synchronous in-flight guard — prevents a second pauseSimulation RPC from
@@ -76,14 +77,35 @@ export const SimControlHUD = memo(function SimControlHUD({
   // flag avoids the need for an effect that calls setState on disconnect.
   const showArmed = resetArmed && connected
 
-  // Clear the reset-arm timer on unmount (no setState needed — just the timer).
+  // Optimistic value is cleared on RPC failure via .catch().  No need to
+  // clear it when the server confirms — the display derivation
+  // (optimisticPaused ?? paused) already produces the correct icon, and a
+  // stale optimistic value is overwritten on the next user click.
+
+  const clearResetArm = useCallback(() => {
+    if (resetTimerRef.current !== null) {
+      clearTimeout(resetTimerRef.current)
+      resetTimerRef.current = null
+    }
+    setResetArmed(false)
+  }, [])
+
+  // Clear the reset-arm timer on unmount.
   useEffect(() => {
-    return () => {
+    return () => clearResetArm()
+  }, [clearResetArm])
+
+  // Disarm reset on disconnect.
+  useEffect(() => {
+    if (!connected) {
       if (resetTimerRef.current !== null) {
         clearTimeout(resetTimerRef.current)
+        resetTimerRef.current = null
       }
+      const raf = requestAnimationFrame(() => setResetArmed(false))
+      return () => cancelAnimationFrame(raf)
     }
-  }, [])
+  }, [connected])
 
   const handlePauseToggle = useCallback(() => {
     if (!controlSession || !keyExprs || !connectedRef.current || pauseInFlightRef.current) return
@@ -116,15 +138,13 @@ export const SimControlHUD = memo(function SimControlHUD({
     }
 
     // Armed + clicked → confirm reset.
-    if (resetTimerRef.current !== null) {
-      clearTimeout(resetTimerRef.current)
-      resetTimerRef.current = null
-    }
-    setResetArmed(false)
-    setResetBusy(true)
+    clearResetArm()
     onSimulationReset?.()
-    void resetSimulation(controlSession!, keyExprs.resetSimulation).finally(() => setResetBusy(false))
-  }, [controlSession, keyExprs, connected, showArmed, onSimulationReset])
+    setResetBusy(true)
+    void resetSimulation(controlSession!, keyExprs.resetSimulation).finally(() =>
+      setResetBusy(false),
+    )
+  }, [controlSession, keyExprs, connected, showArmed, onSimulationReset, clearResetArm])
 
   // Space bar → play/pause. Skipped when focus is inside any text-entry element.
   useEffect(() => {

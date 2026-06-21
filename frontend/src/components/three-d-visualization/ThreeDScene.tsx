@@ -33,6 +33,8 @@ import { SegmentListPanel } from './SegmentListPanel'
 import { SegmentParamPanel, type SegmentParamOverride } from './SegmentParamPanel'
 import { ViewerParamPanel } from './ViewerParamPanel'
 import { SimControlHUD } from './SimControlHUD'
+import { TelemetryHUD, type TelemetrySnapshot } from './TelemetryHUD'
+import { LapTimer } from './LapTimer'
 import {
   computeCumulativeLengths,
   createClosedLoopPoints,
@@ -72,13 +74,31 @@ const halfWidthCache = new WeakMap<Vec3[], number>()
 
 interface ThreeDSceneProps {
   carPoseRef: MutableRefObject<Pose3D | null>
+  controlCmdRef: MutableRefObject<{ steering: number; throttle: number; brake: number } | null>
   cones: ConeDatum[]
   centerline: Vec3[]
   laps: number
   onSimulationReset?: () => void
+  trackFingerprint: string | null
+  loadedTrackJson: string | null
+  telemetry: TelemetrySnapshot | null
+  simTimeSecRef: MutableRefObject<number>
 }
 
-export function ThreeDScene({ carPoseRef, cones, centerline, laps, onSimulationReset }: ThreeDSceneProps) {
+export function ThreeDScene({
+  carPoseRef,
+  controlCmdRef,
+  cones,
+  centerline,
+  laps,
+  onSimulationReset,
+  trackFingerprint: _trackFingerprint,
+  loadedTrackJson: _loadedTrackJson,
+  telemetry,
+  simTimeSecRef,
+}: ThreeDSceneProps) {
+  void _trackFingerprint
+  void _loadedTrackJson
   const { t } = useTranslation()
   const ctx = useTrackData()
 
@@ -384,7 +404,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps, onSimulationR
           {isViewer && (
             <>
               <ConeModels cones={cones} />
-              <CarModel carPoseRef={carPoseRef} />
+              <CarModel carPoseRef={carPoseRef} controlCmdRef={controlCmdRef} />
               {centerline.length >= 2 && (
                 <>
                   <TrackLines
@@ -480,6 +500,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps, onSimulationR
         }}
         disabled={ctx.segmentOverridesSaving}
       />
+      {isViewer && <TelemetryHUD telemetry={telemetry} />}
       {isViewer && (
         <ViewerParamPanel
           segmentName={ctx.segmentNames[hoveredSegmentIndex ?? activeSegmentIndex ?? 0] ?? null}
@@ -598,6 +619,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps, onSimulationR
         onClose={() => ctx.setOptimizerToast(null)}
       />
       <SimControlHUD onSimulationReset={onSimulationReset} />
+      <LapTimer laps={laps} simTimeSecRef={simTimeSecRef} resetKey={0} />
     </Box>
   )
 }

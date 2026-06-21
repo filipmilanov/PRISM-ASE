@@ -9,10 +9,9 @@ import {
 } from 'react'
 import type { MutableRefObject } from 'react'
 import * as THREE from 'three'
-import { DEFAULT_CAMERA_POSITION } from '../../constants'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { enuPositionToThree, forwardDirectionInThree } from './coords'
+import { enuPositionToThree } from './coords'
 import { computeTrackBordersInThree } from './trackBorders'
 import type { Pose3D, Vec3 } from '../../zenoh/types'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
@@ -55,22 +54,14 @@ interface CameraControllerProps {
   halfWidth?: number
 }
 
-const CHASE_OFFSET_BEHIND = 8 // meters
-const CHASE_OFFSET_UP = 4 // meters
-// Chase smoothing as an exponential-decay rate (1/s), applied frame-rate
-// independently via 1 - exp(-rate · dt). Higher = tighter follow.
-// ~14/s settles in ~0.2-0.3 s.
-const CHASE_RESPONSIVENESS = 14
-const FREE_RESTORE_LERP = 0.12
+// Rate (1/s) for the animated restore from chase back to free-camera view.
+const FREE_RESTORE_RATE = 8
 
-const MOUSE_SENSITIVITY = 0.005 // radians per CSS pixel
-const SCROLL_SENSITIVITY = 0.001 // multiplier per deltaY unit
-const DISTANCE_SCALE_MIN = 0.2
-const DISTANCE_SCALE_MAX = 5.0
-// phi offsets the default elevation angle (≈26.6°). phi<0 → lower, phi>0 → higher.
-// Clamped so the camera stays between ground level and directly overhead.
-const PHI_MIN = -Math.atan2(CHASE_OFFSET_UP, CHASE_OFFSET_BEHIND)
-const PHI_MAX = Math.PI / 2 - Math.atan2(CHASE_OFFSET_UP, CHASE_OFFSET_BEHIND)
+// Chase camera spherical defaults (radius in metres, theta = polar from top, phi = azimuth).
+const CHASE_RADIUS_DEFAULT = 30
+const CHASE_THETA_DEFAULT = 0.1 // slightly off top-down to avoid degenerate lookAt
+const CHASE_RADIUS_MIN = 3
+const CHASE_RADIUS_MAX = 150
 
 // OrbitControls distance limits, shared between the auto-framing solver's
 // distance clamp and the <OrbitControls> props below.
@@ -88,14 +79,6 @@ const FIT_JACOBIAN_MIN_DET = 1e-12 // |det(J)| below which the Newton step is sk
 // Framing offset from the centerline, in units of half-width: 1·halfWidth
 // border + 1·halfWidth buffer = 2·halfWidth.
 const FIT_OUTLINE_BUFFER_FACTOR = 2
-
-const _targetPos = new THREE.Vector3()
-const _cameraPos = new THREE.Vector3()
-const _lerpTargetPos = new THREE.Vector3()
-const _lerpCameraPos = new THREE.Vector3()
-
-// Reusable temp vectors.
-const _fwdLocal = new THREE.Vector3()
 
 export const CameraController = forwardRef<CameraControllerHandle, CameraControllerProps>(
   function CameraController(
@@ -125,17 +108,6 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
     useEffect(() => {
       onModeChangeRef.current?.(mode)
     }, [mode])
-
-    // Smoothed chase-camera position across frames.
-    const chaseStateRef = useRef<{
-      cameraPos: THREE.Vector3
-      target: THREE.Vector3
-      initialized: boolean
-    }>({
-      cameraPos: new THREE.Vector3(...DEFAULT_CAMERA_POSITION),
-      target: new THREE.Vector3(0, 0, 0),
-      initialized: false,
-    })
 
     // Saved free-camera state, restored when switching back from chase.
     const savedFreeCameraRef = useRef<{
@@ -167,14 +139,14 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       currentTarget: new THREE.Vector3(),
     })
 
-    // User mouse adjustments (drag to orbit, scroll to zoom).
+    // Chase camera spherical state: radius, polar angle (theta), azimuth (phi).
     const mouseStateRef = useRef({
       isDragging: false,
       lastX: 0,
       lastY: 0,
-      theta: 0,
+      radius: CHASE_RADIUS_DEFAULT,
+      theta: CHASE_THETA_DEFAULT,
       phi: 0,
-      distanceScale: 1.0,
     })
 
     // Avoid stale closure in event handlers.
@@ -193,10 +165,6 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         // Transitioning into forced-free (editor mode). Switch out of chase
         // without moving the camera: preserve the current position, orientation
         // and orbit target so toggling Viewer↔Editor never transforms the view.
-        // (Resetting the chase-only mouse offsets is inert in free mode.)
-        mouseStateRef.current.theta = 0
-        mouseStateRef.current.phi = 0
-        mouseStateRef.current.distanceScale = 1.0
         mouseStateRef.current.isDragging = false
 
         // Re-derive OrbitControls' internal spherical from the unchanged
@@ -221,21 +189,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
             s.target.copy(controlsRef.current.target)
           }
           s.saved = true
-
-          // Seed from current camera for a seamless transition.
-          const cs = chaseStateRef.current
-          cs.cameraPos.copy(camera.position)
-          if (controlsRef.current) {
-            cs.target.copy(controlsRef.current.target)
-          } else {
-            cs.target.set(0, 0, 0)
-          }
-          cs.initialized = true
         } else if (next === 'free') {
-          // Reset mouse adjustments.
-          mouseStateRef.current.theta = 0
-          mouseStateRef.current.phi = 0
-          mouseStateRef.current.distanceScale = 1.0
           mouseStateRef.current.isDragging = false
 
           // Animate smoothly from current chase camera to saved free-camera view.
@@ -543,10 +497,8 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         const dy = e.clientY - m.lastY
         m.lastX = e.clientX
         m.lastY = e.clientY
-        m.theta -= dx * MOUSE_SENSITIVITY
-        m.phi += dy * MOUSE_SENSITIVITY
-        if (m.phi < PHI_MIN) m.phi = PHI_MIN
-        if (m.phi > PHI_MAX) m.phi = PHI_MAX
+        m.phi -= dx * 0.005
+        m.theta = Math.max(0.01, Math.min(Math.PI / 2, m.theta - dy * 0.005))
       }
 
       const releasePointer = (e: PointerEvent) => {
@@ -558,9 +510,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         if (!isChaseRef.current) return
         e.preventDefault()
         const m = mouseStateRef.current
-        m.distanceScale *= 1 + e.deltaY * SCROLL_SENSITIVITY
-        if (m.distanceScale < DISTANCE_SCALE_MIN) m.distanceScale = DISTANCE_SCALE_MIN
-        if (m.distanceScale > DISTANCE_SCALE_MAX) m.distanceScale = DISTANCE_SCALE_MAX
+        m.radius = Math.max(CHASE_RADIUS_MIN, Math.min(CHASE_RADIUS_MAX, m.radius + e.deltaY * 0.1))
       }
 
       canvas.addEventListener('pointerdown', onPointerDown)
@@ -585,8 +535,9 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       // Animated transition from chase back to the saved free-camera view.
       const t = freeRestoreRef.current
       if (t.active) {
-        t.currentPos.lerpVectors(t.currentPos, t.toPos, FREE_RESTORE_LERP)
-        t.currentTarget.lerpVectors(t.currentTarget, t.toTarget, FREE_RESTORE_LERP)
+        const ra = 1 - Math.exp(-FREE_RESTORE_RATE * dt)
+        t.currentPos.lerpVectors(t.currentPos, t.toPos, ra)
+        t.currentTarget.lerpVectors(t.currentTarget, t.toTarget, ra)
         camera.position.copy(t.currentPos)
         ctrl.target.copy(t.currentTarget)
 
@@ -607,72 +558,16 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
 
       const carPose = active ? carPoseRef.current : null
       if (isChase && carPose) {
-        const cs = chaseStateRef.current
-
         const carPos = enuPositionToThree(carPose.position)
-        const forward = forwardDirectionInThree(carPose.orientation)
-
-        // Camera looks at the car.
-        _targetPos.copy(carPos)
-
-        // Default position: behind and above the car.
-        _cameraPos.copy(carPos).addScaledVector(forward, -CHASE_OFFSET_BEHIND)
-        _cameraPos.y += CHASE_OFFSET_UP
-
-        // Apply user spherical adjustments (theta, phi, distanceScale).
-        const m = mouseStateRef.current
-        if (m.theta !== 0 || m.phi !== 0 || m.distanceScale !== 1.0) {
-          _fwdLocal.copy(forward)
-          _fwdLocal.y = 0
-          if (_fwdLocal.length() > 0.001) {
-            _fwdLocal.normalize()
-
-            const baseDist = Math.sqrt(
-              CHASE_OFFSET_BEHIND * CHASE_OFFSET_BEHIND + CHASE_OFFSET_UP * CHASE_OFFSET_UP,
-            )
-            const baseElevation = Math.atan2(CHASE_OFFSET_UP, CHASE_OFFSET_BEHIND)
-
-            const dist = baseDist * m.distanceScale
-            let elevation = baseElevation + m.phi
-            // Ground level … bird's-eye.
-            if (elevation < 0) elevation = 0
-            if (elevation > Math.PI / 2) elevation = Math.PI / 2
-
-            const horizontalDist = dist * Math.cos(elevation)
-            const verticalOffset = dist * Math.sin(elevation)
-
-            // Rotate the behind-direction around world Y by theta.
-            const cosT = Math.cos(m.theta)
-            const sinT = Math.sin(m.theta)
-            const hx = -_fwdLocal.x * cosT - _fwdLocal.z * sinT
-            const hz = _fwdLocal.x * sinT - _fwdLocal.z * cosT
-
-            _cameraPos.set(
-              carPos.x + hx * horizontalDist,
-              carPos.y + verticalOffset,
-              carPos.z + hz * horizontalDist,
-            )
-          }
-        }
-
-        // Lerp toward the target for smooth following. Frame-rate independent:
-        // the blend factor is derived from dt so the settle time is constant
-        // regardless of refresh rate.
-        if (cs.initialized) {
-          const a = 1 - Math.exp(-CHASE_RESPONSIVENESS * dt)
-          _lerpCameraPos.lerpVectors(cs.cameraPos, _cameraPos, a)
-          _lerpTargetPos.lerpVectors(cs.target, _targetPos, a)
-        } else {
-          _lerpCameraPos.copy(_cameraPos)
-          _lerpTargetPos.copy(_targetPos)
-          cs.initialized = true
-        }
-
-        cs.cameraPos.copy(_lerpCameraPos)
-        cs.target.copy(_lerpTargetPos)
-
-        camera.position.copy(cs.cameraPos)
-        ctrl.target.copy(cs.target)
+        const { radius, theta, phi } = mouseStateRef.current
+        camera.position.set(
+          carPos.x + radius * Math.sin(theta) * Math.sin(phi),
+          carPos.y + radius * Math.cos(theta),
+          carPos.z + radius * Math.sin(theta) * Math.cos(phi),
+        )
+        camera.up.set(0, 1, 0)
+        camera.lookAt(carPos.x, carPos.y, carPos.z)
+        ctrl.target.copy(carPos)
       }
 
       ctrl.update()

@@ -1,0 +1,242 @@
+import { useState, useEffect, useRef, memo } from 'react'
+import type { MutableRefObject } from 'react'
+import Box from '@mui/material/Box'
+import Typography from '@mui/material/Typography'
+import { useSimStatus } from '../../context/useZenohSession'
+
+interface LapTimerProps {
+  /** Raw laps float from extra_info: integer part = completed laps,
+   *  fractional part = progress within the current lap. -1 when no data. */
+  laps: number
+  /** Simulation clock in seconds, updated on every /clock message. */
+  simTimeSecRef: MutableRefObject<number>
+  /** Increment to trigger an immediate full reset (e.g. on sim reset button press). */
+  resetKey?: number
+}
+
+function formatTime(seconds: number): string {
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return `${m}:${s.toFixed(1).padStart(4, '0')}`
+}
+
+const PILL_SX = {
+  display: 'flex',
+  alignItems: 'center',
+  bgcolor: 'rgba(20,20,20,0.82)',
+  backdropFilter: 'blur(6px)',
+  border: '1px solid rgba(255,255,255,0.08)',
+  borderRadius: '999px',
+  px: 2,
+  py: 0.75,
+  userSelect: 'none',
+} as const
+
+const DIVIDER_SX = {
+  width: '1px',
+  height: 20,
+  bgcolor: 'rgba(255,255,255,0.1)',
+  mx: 1.5,
+  flexShrink: 0,
+} as const
+
+function Field({
+  label,
+  value,
+  accent = false,
+  dim = false,
+}: {
+  label: string
+  value: string
+  accent?: boolean
+  dim?: boolean
+}) {
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 68 }}>
+      <Typography
+        variant="caption"
+        sx={{
+          color: 'grey.600',
+          fontSize: '0.5rem',
+          textTransform: 'uppercase',
+          letterSpacing: '0.08em',
+          lineHeight: 1.2,
+        }}
+      >
+        {label}
+      </Typography>
+      <Typography
+        variant="caption"
+        sx={{
+          color: accent ? 'primary.main' : dim ? 'grey.600' : 'grey.200',
+          fontSize: '0.8rem',
+          fontFamily: 'monospace',
+          fontWeight: 600,
+          lineHeight: 1.4,
+          letterSpacing: '0.04em',
+        }}
+      >
+        {value}
+      </Typography>
+    </Box>
+  )
+}
+
+export const LapTimer = memo(function LapTimer({ laps, simTimeSecRef, resetKey }: LapTimerProps) {
+  const simStatus = useSimStatus()
+  // Only freeze when we know for certain the sim is paused.
+  const isPaused = simStatus?.paused === true
+
+  // Sim-clock seconds accumulated in this lap before the current running period.
+  const simAccumulatedRef = useRef(0)
+  // Sim-clock value when the current running period started; null when paused / not started.
+  const simRunStartRef = useRef<number | null>(null)
+  // True once the first valid laps sample is received.
+  const timingActiveRef = useRef(false)
+  // Last seen floor (−2 = uninitialised).
+  const prevFloorRef = useRef(-2)
+  // Ref mirror of isPaused so startLap() always reads the current value without
+  // needing to be inside an effect.
+  const isPausedRef = useRef(isPaused)
+  isPausedRef.current = isPaused
+
+  const [currentSec, setCurrentSec] = useState(0)
+  const [completedTimes, setCompletedTimes] = useState<number[]>([])
+
+  /** Elapsed sim-clock seconds in the current lap at this instant. */
+  function getElapsedSec(): number {
+    const start = simRunStartRef.current
+    return simAccumulatedRef.current + (start !== null ? simTimeSecRef.current - start : 0)
+  }
+
+  /** Begin a new lap: zero accumulators, start clock if not paused. */
+  function startLap() {
+    simAccumulatedRef.current = 0
+    simRunStartRef.current = isPausedRef.current ? null : simTimeSecRef.current
+    timingActiveRef.current = true
+  }
+
+  // Immediate full reset when the sim reset button is confirmed.
+  useEffect(() => {
+    if (resetKey === undefined || resetKey === 0) return
+    simAccumulatedRef.current = 0
+    simRunStartRef.current = null
+    timingActiveRef.current = false
+    prevFloorRef.current = -2
+    setCurrentSec(0)
+    setCompletedTimes([])
+  }, [resetKey])
+
+  // Detect lap crossings and resets from the laps float.
+  useEffect(() => {
+    if (laps < 0) {
+      // Full data-absent reset (sim not yet started / reconnect).
+      simAccumulatedRef.current = 0
+      simRunStartRef.current = null
+      timingActiveRef.current = false
+      prevFloorRef.current = -2
+      setCurrentSec(0)
+      setCompletedTimes([])
+      return
+    }
+
+    const floor = Math.floor(laps)
+    const prev = prevFloorRef.current
+
+    if (prev === -2) {
+      // First valid sample: begin timing lap 1.
+      startLap()
+      prevFloorRef.current = floor
+      return
+    }
+
+    if (floor < prev) {
+      // Floor decreased → simulation was reset to an earlier lap.
+      setCurrentSec(0)
+      setCompletedTimes([])
+      startLap()
+      prevFloorRef.current = floor
+      return
+    }
+
+    if (floor > prev) {
+      // Lap boundary crossed.
+      const elapsed = getElapsedSec()
+      setCompletedTimes((t) => [...t, elapsed])
+      // New lap: lap crossing can only happen while running, so start clock immediately.
+      simAccumulatedRef.current = 0
+      simRunStartRef.current = simTimeSecRef.current
+      prevFloorRef.current = floor
+    }
+    // simTimeSecRef is a stable ref — intentionally omitted from deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [laps])
+
+  // Freeze / resume the sim-clock accumulator when pause state changes.
+  // The FSDS /clock topic may continue publishing even when the sim is
+  // paused, so we cannot rely on the clock stopping on its own.
+  useEffect(() => {
+    if (!timingActiveRef.current) return
+
+    if (isPaused) {
+      // Snapshot elapsed sim time into the accumulator and stop the clock.
+      if (simRunStartRef.current !== null) {
+        simAccumulatedRef.current += simTimeSecRef.current - simRunStartRef.current
+        simRunStartRef.current = null
+      }
+    } else {
+      // Resume: restart the clock from the current sim time.
+      if (simRunStartRef.current === null) {
+        simRunStartRef.current = simTimeSecRef.current
+      }
+    }
+    // simTimeSecRef is a stable ref — intentionally omitted from deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPaused])
+
+  // Refresh the display at ~15 Hz.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (timingActiveRef.current) {
+        setCurrentSec(getElapsedSec())
+      }
+    }, 67)
+    return () => clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const lapNumber = laps >= 0 ? Math.floor(laps) + 1 : null
+  const hasData = laps >= 0
+  const lastSec = completedTimes.length > 0 ? completedTimes[completedTimes.length - 1] : null
+  const bestSec = completedTimes.length > 0 ? Math.min(...completedTimes) : null
+
+  return (
+    <Box
+      sx={{
+        position: 'absolute',
+        bottom: 'var(--prism-overlay-panel-gap)',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: 'var(--prism-overlay-panel-z-index)',
+      }}
+    >
+      <Box sx={PILL_SX}>
+        <Field label="Lap" value={lapNumber !== null ? String(lapNumber) : '—'} dim={!hasData} />
+        <Box sx={DIVIDER_SX} />
+        <Field label="Current" value={hasData ? formatTime(currentSec) : '—'} dim={!hasData} />
+        <Box sx={DIVIDER_SX} />
+        <Field
+          label="Last"
+          value={lastSec !== null ? formatTime(lastSec) : '—'}
+          dim={lastSec === null}
+        />
+        <Box sx={DIVIDER_SX} />
+        <Field
+          label="Best"
+          value={bestSec !== null ? formatTime(bestSec) : '—'}
+          accent={bestSec !== null}
+        />
+      </Box>
+    </Box>
+  )
+})

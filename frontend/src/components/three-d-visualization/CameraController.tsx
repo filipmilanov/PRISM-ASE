@@ -11,7 +11,7 @@ import type { MutableRefObject } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { enuPositionToThree } from './coords'
+import { enuPositionToThree, forwardDirectionInThree } from './coords'
 import { computeTrackBordersInThree } from './trackBorders'
 import type { Pose3D, Vec3 } from '../../zenoh/types'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
@@ -564,11 +564,17 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       const carPose = active ? carPoseRef.current : null
       if (isChase && carPose) {
         const carPos = enuPositionToThree(carPose.position)
-        const { radius, theta, phi } = mouseStateRef.current
+        const { radius, theta, phi: userPhi } = mouseStateRef.current
+
+        // phi is stored as a car-heading-relative offset (0 = directly behind).
+        // Add the car's current heading angle so the camera rotates with the car.
+        const fwd = forwardDirectionInThree(carPose.orientation)
+        const effectivePhi = Math.atan2(-fwd.x, -fwd.z) + userPhi
+
         camera.position.set(
-          carPos.x + radius * Math.sin(theta) * Math.sin(phi),
+          carPos.x + radius * Math.sin(theta) * Math.sin(effectivePhi),
           carPos.y + radius * Math.cos(theta),
-          carPos.z + radius * Math.sin(theta) * Math.cos(phi),
+          carPos.z + radius * Math.sin(theta) * Math.cos(effectivePhi),
         )
         camera.up.set(0, 1, 0)
         camera.lookAt(carPos.x, carPos.y, carPos.z)

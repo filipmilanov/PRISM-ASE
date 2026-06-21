@@ -6,9 +6,23 @@ export { MAX_SEGMENT_LABEL_DISPLAY_LENGTH } from '../../constants'
 
 /**
  * Format a segment counter into a zero-padded name: segment_001, segment_002, etc.
+ * The raw name is used as a backend key — never change this format.
  */
 export function formatSegmentName(counter: number): string {
   return `segment_${String(counter).padStart(SEGMENT_NAME_ZERO_PAD_WIDTH, '0')}`
+}
+
+/**
+ * Human-readable display label for a segment name.
+ * - Underscores → spaces
+ * - Leading zeros stripped from embedded numbers (segment_001 → "Segment 1")
+ * - First letter capitalised
+ */
+export function displaySegmentName(name: string): string {
+  return name
+    .replace(/_/g, ' ')
+    .replace(/\b(\d+)\b/g, (m) => String(parseInt(m, 10)))
+    .replace(/^\w/, (c) => c.toUpperCase())
 }
 
 /** A track segment defined by normalized centerline positions [s0, s1]. */

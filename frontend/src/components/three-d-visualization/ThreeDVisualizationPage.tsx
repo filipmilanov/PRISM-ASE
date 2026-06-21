@@ -128,6 +128,7 @@ export function ThreeDVisualizationPage() {
   )
   const [centerline, setCenterline] = useState<Vec3[]>(() => initialTrackState?.centerline ?? [])
   const [laps, setLaps] = useState<number>(-1)
+  const handleSimulationReset = useCallback(() => setLaps(-1), [])
 
   // Restore car pose from sessionStorage on mount (visible before first odom message).
   useEffect(() => {
@@ -397,7 +398,13 @@ export function ThreeDVisualizationPage() {
         serviceCallActiveRef={serviceCallActiveRef}
         bumpServiceCallTick={bumpServiceCallTick}
       >
-        <ThreeDScene carPoseRef={carPoseRef} cones={cones} centerline={centerline} laps={laps} />
+        <ThreeDScene
+          carPoseRef={carPoseRef}
+          cones={cones}
+          centerline={centerline}
+          laps={laps}
+          onSimulationReset={handleSimulationReset}
+        />
       </TrackDataProvider>
     </Box>
   )

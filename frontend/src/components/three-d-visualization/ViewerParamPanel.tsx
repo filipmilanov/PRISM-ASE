@@ -1,13 +1,22 @@
-import { useMemo, memo } from 'react'
+import { useState, useMemo, memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
 import Box from '@mui/material/Box'
+import IconButton from '@mui/material/IconButton'
 import CircularProgress from '@mui/material/CircularProgress'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import { useParameterState } from '../../context/ParameterStateContext'
-import { catalogByName, PARAMETER_GROUPS, type ParamSpec } from '../../lib/parameterCatalog'
+import {
+  catalogByName,
+  displayParamLabel,
+  PARAMETER_GROUPS,
+  type ParamSpec,
+} from '../../lib/parameterCatalog'
 import { SEGMENT_OVERRIDE_SAFE_PARAM_SET } from '../../constants'
 import { overlayPanelSx } from './hudStyles'
+import { displaySegmentName } from './trackSegments'
 import type { SegmentOverrides } from './SegmentParamPanel'
 
 interface ViewerParamPanelProps {
@@ -22,6 +31,7 @@ export const ViewerParamPanel = memo(function ViewerParamPanel({
   const { t } = useTranslation()
   const { paramStates, busy } = useParameterState()
   const specByName = useMemo(() => catalogByName(), [])
+  const [expanded, setExpanded] = useState(false)
 
   return (
     <Paper
@@ -34,14 +44,15 @@ export const ViewerParamPanel = memo(function ViewerParamPanel({
         maxHeight: 'calc(100% - var(--prism-overlay-panel-top) - var(--prism-overlay-panel-gap))',
       }}
     >
+      {/* Header row — always visible */}
       <Box
         sx={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
           px: 2,
           pt: 1.5,
-          pb: 0.5,
+          pb: 1,
+          gap: 1,
         }}
       >
         <Typography
@@ -51,6 +62,7 @@ export const ViewerParamPanel = memo(function ViewerParamPanel({
             textTransform: 'uppercase',
             letterSpacing: '0.05em',
             fontSize: '0.7rem',
+            flexShrink: 0,
           }}
         >
           {t('threeDVisualization.viewerParamPanel')}
@@ -58,61 +70,91 @@ export const ViewerParamPanel = memo(function ViewerParamPanel({
         {segmentName && (
           <Typography
             variant="caption"
-            sx={{ color: 'grey.600', fontSize: '0.6rem', fontFamily: 'monospace' }}
+            noWrap
+            sx={{
+              color: 'grey.600',
+              fontSize: '0.6rem',
+              fontFamily: 'monospace',
+              flex: 1,
+              minWidth: 0,
+            }}
           >
-            {segmentName}
+            {displaySegmentName(segmentName)}
           </Typography>
         )}
-        {busy && <CircularProgress size={12} sx={{ color: 'grey.500' }} />}
+        {busy && <CircularProgress size={12} sx={{ color: 'grey.500', flexShrink: 0 }} />}
+        <IconButton
+          size="small"
+          onClick={() => setExpanded((v) => !v)}
+          sx={{ ml: 'auto', flexShrink: 0, color: 'grey.600', p: 0.25 }}
+        >
+          {expanded ? (
+            <ExpandLessIcon sx={{ fontSize: 16 }} />
+          ) : (
+            <ExpandMoreIcon sx={{ fontSize: 16 }} />
+          )}
+        </IconButton>
       </Box>
 
-      {!segmentName ? (
-        <Typography
-          variant="caption"
-          sx={{ display: 'block', px: 2, pb: 1.5, color: 'grey.600', fontSize: '0.65rem' }}
-        >
-          {t('threeDVisualization.noSegmentSelected')}
-        </Typography>
-      ) : (
-        <Box sx={{ pb: 1 }}>
-          {PARAMETER_GROUPS.map((group) => {
-            const filtered = group.params.filter((name) =>
-              SEGMENT_OVERRIDE_SAFE_PARAM_SET.has(name),
-            )
-            if (filtered.length === 0) return null
-            return (
-              <Box key={group.label} sx={{ mb: 0.5 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    display: 'block',
-                    px: 2,
-                    py: 0.25,
-                    color: 'grey.600',
-                    fontSize: '0.6rem',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                  }}
-                >
-                  {group.label}
-                </Typography>
-                {filtered.map((paramName) => {
-                  const spec = specByName.get(paramName)
-                  if (!spec) return null
-                  return (
-                    <ParamRow
-                      key={paramName}
-                      spec={spec}
-                      liveValue={paramStates.get(paramName)?.value}
-                      override={overrides?.[paramName]}
-                    />
-                  )
-                })}
-              </Box>
-            )
-          })}
+      {/* Collapsible content — grid 1fr/0fr avoids height reflow, runs on compositor */}
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateRows: expanded ? '1fr' : '0fr',
+          transition: 'grid-template-rows 150ms ease',
+          overflow: 'hidden',
+        }}
+      >
+        <Box sx={{ minHeight: 0 }}>
+          {!segmentName ? (
+            <Typography
+              variant="caption"
+              sx={{ display: 'block', px: 2, pb: 1.5, color: 'grey.600', fontSize: '0.65rem' }}
+            >
+              {t('threeDVisualization.noSegmentSelected')}
+            </Typography>
+          ) : (
+            <Box sx={{ pb: 1 }}>
+              {PARAMETER_GROUPS.map((group) => {
+                const filtered = group.params.filter((name) =>
+                  SEGMENT_OVERRIDE_SAFE_PARAM_SET.has(name),
+                )
+                if (filtered.length === 0) return null
+                return (
+                  <Box key={group.label} sx={{ mb: 0.5 }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        display: 'block',
+                        px: 2,
+                        py: 0.25,
+                        color: 'grey.600',
+                        fontSize: '0.6rem',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      {group.label}
+                    </Typography>
+                    {filtered.map((paramName) => {
+                      const spec = specByName.get(paramName)
+                      if (!spec) return null
+                      return (
+                        <ParamRow
+                          key={paramName}
+                          spec={spec}
+                          liveValue={paramStates.get(paramName)?.value}
+                          override={overrides?.[paramName]}
+                        />
+                      )
+                    })}
+                  </Box>
+                )
+              })}
+            </Box>
+          )}
         </Box>
-      )}
+      </Box>
     </Paper>
   )
 })
@@ -150,7 +192,7 @@ function ParamRow({
           lineHeight: 1.3,
         }}
       >
-        {spec.name}
+        {displayParamLabel(spec)}
       </Typography>
       <Typography
         variant="caption"

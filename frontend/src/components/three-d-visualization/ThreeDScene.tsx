@@ -32,6 +32,7 @@ import { hudIconButtonSx } from './hudStyles'
 import { SegmentListPanel } from './SegmentListPanel'
 import { SegmentParamPanel, type SegmentParamOverride } from './SegmentParamPanel'
 import { ViewerParamPanel } from './ViewerParamPanel'
+import { SimControlHUD } from './SimControlHUD'
 import {
   computeCumulativeLengths,
   createClosedLoopPoints,
@@ -74,9 +75,10 @@ interface ThreeDSceneProps {
   cones: ConeDatum[]
   centerline: Vec3[]
   laps: number
+  onSimulationReset?: () => void
 }
 
-export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDSceneProps) {
+export function ThreeDScene({ carPoseRef, cones, centerline, laps, onSimulationReset }: ThreeDSceneProps) {
   const { t } = useTranslation()
   const ctx = useTrackData()
 
@@ -148,7 +150,12 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     ? t('threeDVisualization.racelineOptimizationInProgress')
     : t('threeDVisualization.racelineOptimizerUnavailable')
 
-  const lapProgress = laps >= 0 ? laps - Math.floor(laps) : -1
+  // Before the first start-finish crossing the car waits in the staging area
+  // behind the line, so the backend reports laps < 0 (≈ -0.02), and "no telemetry
+  // yet" is the -1 sentinel. In both cases treat the car as being at the start of
+  // the first sector (s = 0): that sector's overridden parameters are the ones
+  // active as the car sets off, so it is the right one to highlight.
+  const lapProgress = laps >= 0 ? laps - Math.floor(laps) : 0
 
   const activeSegmentIndex = useMemo(() => {
     if (lapProgress < 0 || segments.length === 0) return null
@@ -473,10 +480,12 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         }}
         disabled={ctx.segmentOverridesSaving}
       />
-      {isViewer && activeSegmentIndex !== null && (
+      {isViewer && (
         <ViewerParamPanel
-          segmentName={ctx.segmentNames[activeSegmentIndex]}
-          overrides={ctx.segmentOverrides[ctx.segmentNames[activeSegmentIndex]]}
+          segmentName={ctx.segmentNames[hoveredSegmentIndex ?? activeSegmentIndex ?? 0] ?? null}
+          overrides={
+            ctx.segmentOverrides[ctx.segmentNames[hoveredSegmentIndex ?? activeSegmentIndex ?? 0]]
+          }
         />
       )}
       {!isViewer && !isSplitMerge && selectedSegmentIndex !== null && (
@@ -588,6 +597,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         message={ctx.optimizerToast?.message ?? ''}
         onClose={() => ctx.setOptimizerToast(null)}
       />
+      <SimControlHUD onSimulationReset={onSimulationReset} />
     </Box>
   )
 }

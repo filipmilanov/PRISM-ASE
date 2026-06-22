@@ -21,8 +21,10 @@ set(msg_files
 set(srv_files
   srv/GetRaceline.srv
   srv/GetRacelineOptimizerStatus.srv
+  srv/GetSafetyStop.srv
   srv/OptimizeRaceline.srv
   srv/Reset.srv
+  srv/SetSafetyStop.srv
   srv/SetRaceline.srv
 )
 

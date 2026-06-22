@@ -12,8 +12,14 @@ export type SimControlKeyExpressions = {
   pauseSimulation: string
   resetSimulation: string
   loadRandomTrack: string
+  getSafetyStop?: string
+  setSafetyStop?: string
+  safetyStopState?: string
 }
 
+type GetSafetyStopResponse = { successful: boolean; reason: string; engaged: boolean }
+type SetSafetyStopRequest = { engage: boolean }
+type SetSafetyStopResponse = { successful: boolean; reason: string; engaged: boolean }
 type PauseRequest = { pause: boolean }
 type PauseResponse = { success: boolean; message: string }
 type ResetRequest = Record<string, never>
@@ -43,6 +49,33 @@ export async function pauseSimulation(
     'sim_control/PauseSimulation_Request',
     'sim_control/PauseSimulation_Response',
     { pause },
+  )
+}
+
+export async function getSafetyStop(
+  session: Session,
+  keyExpr: string,
+): Promise<GetSafetyStopResponse> {
+  return callSimControl<Record<string, never>, GetSafetyStopResponse>(
+    session,
+    keyExpr,
+    'fs_msgs/GetSafetyStop_Request',
+    'fs_msgs/GetSafetyStop_Response',
+    {},
+  )
+}
+
+export async function setSafetyStop(
+  session: Session,
+  keyExpr: string,
+  engage: boolean,
+): Promise<SetSafetyStopResponse> {
+  return callSimControl<SetSafetyStopRequest, SetSafetyStopResponse>(
+    session,
+    keyExpr,
+    'fs_msgs/SetSafetyStop_Request',
+    'fs_msgs/SetSafetyStop_Response',
+    { engage },
   )
 }
 
@@ -77,6 +110,10 @@ export type SimStatus = {
   paused: boolean | null
 }
 
+export type SafetyStopState = {
+  engaged: boolean
+}
+
 export async function subscribeSimStatus(
   scope: SubscriptionScope,
   keyExpr: string,
@@ -93,6 +130,25 @@ export async function subscribeSimStatus(
       onStatus(status)
     } catch {
       // Ignore malformed status messages
+    }
+  })
+}
+
+export async function subscribeSafetyStopState(
+  scope: SubscriptionScope,
+  keyExpr: string,
+  onState: (state: SafetyStopState) => void,
+): Promise<void> {
+  const wildcardKeyExpr = `${keyExpr}/**`
+  const reader = getReader('std_msgs/Bool')
+
+  await scope.declare('safety-stop-state', wildcardKeyExpr, (sample: Sample) => {
+    try {
+      const payload = sample.payload().toBytes()
+      const msg = reader.readMessage(payload) as { data: boolean }
+      onState({ engaged: msg.data })
+    } catch {
+      // Ignore malformed state messages.
     }
   })
 }

@@ -204,6 +204,23 @@ DvPathFollowerNode::DvPathFollowerNode(const rclcpp::NodeOptions & options)
       std::shared_ptr<fs_msgs::srv::GetRaceline::Response> response) {
       get_raceline_callback(request, response);
     });
+  auto safety_stop_qos = rclcpp::QoS(rclcpp::KeepLast(1)).reliable().durability_volatile();
+  set_safety_stop_srv_ = this->create_service<fs_msgs::srv::SetSafetyStop>(
+    "~/set_safety_stop",
+    [this](
+      const std::shared_ptr<fs_msgs::srv::SetSafetyStop::Request> request,
+      std::shared_ptr<fs_msgs::srv::SetSafetyStop::Response> response) {
+      set_safety_stop_callback(request, response);
+    },
+    safety_stop_qos);
+  get_safety_stop_srv_ = this->create_service<fs_msgs::srv::GetSafetyStop>(
+    "~/get_safety_stop",
+    [this](
+      const std::shared_ptr<fs_msgs::srv::GetSafetyStop::Request> request,
+      std::shared_ptr<fs_msgs::srv::GetSafetyStop::Response> response) {
+      get_safety_stop_callback(request, response);
+    },
+    safety_stop_qos);
 
   // --- Limited-laps mode (max_laps > 0) ---
   if (max_laps_ > 0) {
@@ -223,6 +240,9 @@ DvPathFollowerNode::DvPathFollowerNode(const rclcpp::NodeOptions & options)
     "/fsds/control_command", rclcpp::QoS(1).reliable());
   controller_probe_pub_ = this->create_publisher<fs_msgs::msg::ControllerProbe>(
     "/fsds/testing_only/controller_probe", rclcpp::QoS(1).reliable());
+  safety_stop_state_pub_ = this->create_publisher<std_msgs::msg::Bool>(
+    "~/safety_stop_state", rclcpp::QoS(1).reliable().transient_local());
+  publish_safety_stop_state();
 
   // --- Control timer ---
   recreate_control_timer();
@@ -333,6 +353,51 @@ void DvPathFollowerNode::get_raceline_callback(
   response->metadata_json = raceline_metadata_json_;
 }
 
+void DvPathFollowerNode::set_safety_stop_callback(
+  const std::shared_ptr<fs_msgs::srv::SetSafetyStop::Request> request,
+  std::shared_ptr<fs_msgs::srv::SetSafetyStop::Response> response)
+{
+  manual_safety_stop_engaged_.store(request->engage);
+  publish_safety_stop_state();
+
+  response->successful = true;
+  response->reason = "";
+  response->engaged = request->engage;
+
+  if (request->engage) {
+    double steering_cmd = 0.0;
+    {
+      std::lock_guard<std::mutex> lock(state_mutex_);
+      steering_cmd = last_steering_;
+    }
+    publish_safe_stop(4, steering_cmd, 0.0);  // SAFE_STOP_MANUAL
+  }
+
+  RCLCPP_WARN_STREAM(this->get_logger(),
+    "Manual safety stop " << (request->engage ? "engaged" : "disengaged"));
+}
+
+void DvPathFollowerNode::get_safety_stop_callback(
+  const std::shared_ptr<fs_msgs::srv::GetSafetyStop::Request> request,
+  std::shared_ptr<fs_msgs::srv::GetSafetyStop::Response> response)
+{
+  (void)request;
+
+  response->successful = true;
+  response->reason = "";
+  response->engaged = manual_safety_stop_engaged_.load();
+}
+
+void DvPathFollowerNode::publish_safety_stop_state()
+{
+  if (!safety_stop_state_pub_) {
+    return;
+  }
+  std_msgs::msg::Bool msg;
+  msg.data = manual_safety_stop_engaged_.load();
+  safety_stop_state_pub_->publish(msg);
+}
+
 void DvPathFollowerNode::extra_info_callback(fs_msgs::msg::ExtraInfo::SharedPtr msg)
 {
   if (msg->doo_counter > 0) {
@@ -358,6 +423,17 @@ void DvPathFollowerNode::extra_info_callback(fs_msgs::msg::ExtraInfo::SharedPtr 
 
 void DvPathFollowerNode::control_timer_callback()
 {
+  // --- Manual safety stop service latch ---
+  if (manual_safety_stop_engaged_.load()) {
+    double steering_cmd = 0.0;
+    {
+      std::lock_guard<std::mutex> lock(state_mutex_);
+      steering_cmd = last_steering_;
+    }
+    publish_safe_stop(4, steering_cmd, 0.0);  // SAFE_STOP_MANUAL
+    return;
+  }
+
   // --- One-lap completed latch (test-only) ---
   if (max_laps_reached_.load()) {
     publish_safe_stop(2);  // SAFE_STOP_MAX_LAPS
@@ -762,11 +838,19 @@ void DvPathFollowerNode::publish_safe_stop(uint8_t controller_mode)
   longitudinal_.reset();
   last_steering_ = 0.0;
 
+  publish_safe_stop(controller_mode, 0.0, target_speed_mps_);
+}
+
+void DvPathFollowerNode::publish_safe_stop(
+  uint8_t controller_mode, double steering_cmd, double target_speed_mps)
+{
+  longitudinal_.reset();
+
   fs_msgs::msg::ControlCommand cmd_msg;
   cmd_msg.header.stamp = this->now();
   cmd_msg.header.frame_id = "fsds/FSCar";
   cmd_msg.throttle = 0.0;
-  cmd_msg.steering = 0.0;
+  cmd_msg.steering = steering_cmd;
   cmd_msg.brake = 1.0;
 
   control_pub_->publish(cmd_msg);
@@ -783,8 +867,8 @@ void DvPathFollowerNode::publish_safe_stop(uint8_t controller_mode)
     probe_msg.path_curvature = pure_pursuit_.getLastPathCurvature();
     probe_msg.arc_length_position = pure_pursuit_.getLastArcLengthPosition();
     probe_msg.current_speed_mps = 0.0;
-    probe_msg.target_speed_mps = target_speed_mps_;
-    probe_msg.steering_cmd = 0.0;
+    probe_msg.target_speed_mps = target_speed_mps;
+    probe_msg.steering_cmd = steering_cmd;
     probe_msg.steering_raw_rad = 0.0;
     probe_msg.throttle_cmd = 0.0;
     probe_msg.brake_cmd = 1.0;

@@ -175,7 +175,9 @@ DvPathFollowerNode::DvPathFollowerNode(const rclcpp::NodeOptions & options)
     });
 
   // --- Subscribers ---
-  auto odom_qos = rclcpp::QoS(10).reliable().durability_volatile();
+  // BEST_EFFORT matches the bridge publisher: drops stale odometry samples
+  // on a congested link.
+  auto odom_qos = rclcpp::QoS(10).best_effort().durability_volatile();
   odom_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
     "/fsds/testing_only/odom", odom_qos,
     [this](nav_msgs::msg::Odometry::SharedPtr msg) { odom_callback(std::move(msg)); });

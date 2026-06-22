@@ -2,7 +2,15 @@ export const ZENOH_DEFAULT_PORT = 10000
 export const ZENOH_CONNECTION_TIMEOUT_MS = 5000
 export const ZENOH_RETRY_DELAY_MS = 5000
 export const ZENOH_REMOTE_API_RESPONSE_TIMEOUT_MS = 30000
-export const ZENOH_SERVICE_CALL_TIMEOUT_MS = 10000
+export const ZENOH_SERVICE_CALL_TIMEOUT_MS = 30000
+// Buffer for QueryResponseFinal drain over congested TCP link (see ZenohQueryTransport).
+export const ZENOH_QUERY_CLIENT_TIMEOUT_BUFFER_MS = 30000
+// Per-call client timeout.
+export const ZENOH_QUERY_CLIENT_TIMEOUT_MS =
+  ZENOH_SERVICE_CALL_TIMEOUT_MS + ZENOH_QUERY_CLIENT_TIMEOUT_BUFFER_MS
+// UI backstop: upper bound for multi-call workflows (reset = 6 calls, optimize = 7 calls).
+export const ZENOH_RESET_WORKFLOW_TIMEOUT_MS = 6 * ZENOH_QUERY_CLIENT_TIMEOUT_MS
+export const ZENOH_OPTIMIZE_WORKFLOW_TIMEOUT_MS = 7 * ZENOH_QUERY_CLIENT_TIMEOUT_MS
 export const ZENOH_CLIENT_GID_BYTES = 16
 export const ZENOH_QUERY_ATTACHMENT_BYTES = 33
 export const ZENOH_QUERY_SEQ_OFFSET = 0

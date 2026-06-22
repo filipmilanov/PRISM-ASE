@@ -26,6 +26,9 @@ export function useZenohCones(session: Session | null) {
   const trackSubRef = useRef<Awaited<ReturnType<Session['declareSubscriber']>> | undefined>(
     undefined,
   )
+  // Capture only the first sample to avoid feeding live updates into the editor
+  // and preventing React Router navigation transitions from completing.
+  const capturedRef = useRef(false)
 
   useEffect(() => {
     if (!session || !contract) return
@@ -37,34 +40,50 @@ export function useZenohCones(session: Session | null) {
       return
     }
 
+    capturedRef.current = false
+
     session
       .declareSubscriber(trackMeta.zenohKeyExpr, {
         handler: (sample: Sample) => {
+          if (capturedRef.current) return
           try {
             const msg = trackReader.readMessage(sample.payload().toBytes()) as TrackMessage
 
-            // Cones
-            setCones(normalizeTrackCones(msg))
+            const nextCones = normalizeTrackCones(msg)
 
-            // Centerline from the same message
             const centerline = msg.centerline ?? []
             const points: TrackPoint[] = centerline.flatMap((p) => {
               if (typeof p?.x !== 'number' || typeof p?.y !== 'number') return []
               return [{ x: p.x, y: p.y, z: p.z ?? 0 }]
             })
+
+            // Skip empty samples; wait for actual track data.
+            if (nextCones.length === 0 && points.length === 0) return
+
+            capturedRef.current = true
+            setCones(nextCones)
             if (points.length > 0) setTrack(points)
+
+            // Snapshot captured; drop subscription.
+            void trackSubRef.current?.undeclare().catch(() => {})
+            trackSubRef.current = undefined
           } catch (err) {
             console.error('[useZenohCones] Failed to decode Track', err)
           }
         },
       })
       .then((s) => {
+        // First sample may have arrived before declaration resolved.
+        if (capturedRef.current) {
+          void s.undeclare().catch(() => {})
+          return
+        }
         trackSubRef.current = s
       })
       .catch((err) => console.error('[useZenohCones] Failed to subscribe to track', err))
 
     return () => {
-      trackSubRef.current?.undeclare()
+      void trackSubRef.current?.undeclare().catch(() => {})
       trackSubRef.current = undefined
     }
   }, [session, contract])

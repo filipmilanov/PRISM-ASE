@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { type Sample } from '@eclipse-zenoh/zenoh-ts'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
@@ -14,28 +15,39 @@ import { SceneState, type SceneSnapshot } from './domain/sceneState'
 import { RerunPanel, type RerunPanelHandle } from './rerun/RerunPanel'
 import type { RerunSinkStatus } from './rerun/RerunSink'
 import { nextSegmentName } from './rerun/segmentNaming'
-import { loadBrowserContract } from '../../zenoh/browserContract'
-import { LiveStream } from '../../zenoh/liveStream'
 import { rerunEpochMsFromLocation } from '../../zenoh/config'
 import { useRecordingGuard } from '../../context/RecordingGuardContext'
-import { useZenohSession } from '../../context/useZenohSession'
-import { NANOSECONDS_PER_MILLISECOND } from '../../constants'
+import { useZenohSession, useSimStatus } from '../../context/useZenohSession'
+import { decodeInWorker } from '../../lib/cdr-worker-client'
+import {
+  normalizeControlCommand,
+  normalizeControllerProbe,
+  normalizeExtraInfo,
+  normalizeOdometry,
+  normalizeWheelStates,
+} from '../../zenoh/normalize'
+import { topicKeyForKeyExpr, wildcardForTopics } from '../../zenoh/liveStream'
+import { NANOSECONDS_PER_MILLISECOND, NANOSECONDS_PER_SECOND } from '../../constants'
 import '../../styles.css'
 
 export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
   const { t } = useTranslation()
   const { isRecordingRef, stopRecordingRef } = useRecordingGuard()
-  const { routerUrl } = useZenohSession()
-  const zenohUrl = routerUrl
+  const {
+    session,
+    contract: contextContract,
+    status: zenohStatus,
+    error: zenohError,
+    controlStatus,
+    controlError,
+  } = useZenohSession()
+  const simStatus = useSimStatus()
   const rerunEpochMs = useMemo(() => rerunEpochMsFromLocation(window.location), [])
   const sceneStateRef = useRef(new SceneState())
   const rerunPanelRef = useRef<RerunPanelHandle>(null)
   const recordingSinkRef = useRef<VisualizationSink | null>(null)
-  const streamRef = useRef<LiveStream | null>(null)
   const isVisibleRef = useRef(isVisible)
-  const latestSnapshotRef = useRef<SceneSnapshot>(new SceneState().getSnapshot())
-  const frameScheduledRef = useRef(false)
-  const [snapshot, setSnapshot] = useState<SceneSnapshot>(new SceneState().getSnapshot())
+  const pausedRef = useRef(false)
   const [rerunStatus, setRerunStatus] = useState<RerunSinkStatus>({
     state: 'ready',
     message: t('telemetryView.startingRerunViewer'),
@@ -45,30 +57,59 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
   const [rerunEpochStartedAtMs, setRerunEpochStartedAtMs] = useState<number | null>(null)
   const [transitionFrame, setTransitionFrame] = useState<string | null>(null)
 
-  const scheduleUpdate = useCallback((nextSnapshot: SceneSnapshot) => {
-    latestSnapshotRef.current = nextSnapshot
-    if (!frameScheduledRef.current) {
-      frameScheduledRef.current = true
-      requestAnimationFrame(() => {
-        frameScheduledRef.current = false
-        setSnapshot(latestSnapshotRef.current)
-      })
+  const connectionState: ConnectionStatusType =
+    zenohStatus === 'connected'
+      ? 'connected'
+      : zenohStatus === 'connecting'
+        ? 'connecting'
+        : 'error'
+
+  const controlConnectionState: ConnectionStatusType =
+    controlStatus === 'connected'
+      ? 'connected'
+      : controlStatus === 'connecting'
+        ? 'connecting'
+        : 'error'
+
+  // Buffer recording events in a rAF loop to decouple from subscriber callbacks.
+  const recordingBufferRef = useRef<SceneEvent[]>([])
+  const recordingFlushScheduledRef = useRef(false)
+
+  const flushRecordingBuffer = useCallback(() => {
+    recordingFlushScheduledRef.current = false
+    const sink = recordingSinkRef.current
+    if (!sink) {
+      recordingBufferRef.current.length = 0
+      return
+    }
+    const batch = recordingBufferRef.current.splice(0)
+    for (const event of batch) {
+      try {
+        sink.handleEvent(event)
+      } catch {
+        /* ignore encoding errors during flush */
+      }
     }
   }, [])
+
+  const scheduleRecordingFlush = useCallback(() => {
+    if (recordingFlushScheduledRef.current) return
+    recordingFlushScheduledRef.current = true
+    requestAnimationFrame(() => flushRecordingBuffer())
+  }, [flushRecordingBuffer])
 
   const handleSceneEvent = useCallback(
     (event: SceneEvent) => {
       if (!isVisibleRef.current) {
         return
       }
-      const { snapshot: nextSnapshot, changed } = sceneStateRef.current.apply(event)
-      if (changed) {
-        scheduleUpdate(nextSnapshot)
+      sceneStateRef.current.apply(event)
+      if (recordingSinkRef.current) {
+        recordingBufferRef.current.push(event)
+        scheduleRecordingFlush()
       }
-      // Only forward to recording sink when a recording is active
-      void recordingSinkRef.current?.handleEvent(event)
     },
-    [scheduleUpdate],
+    [scheduleRecordingFlush],
   )
 
   const handleRerunStatus = useCallback((status: RerunSinkStatus) => {
@@ -84,6 +125,18 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
     if (!isRecordingRef.current) {
       return
     }
+    // Flush pending events before disposing the sink.
+    if (recordingBufferRef.current.length > 0) {
+      const sink = recordingSinkRef.current
+      const batch = recordingBufferRef.current.splice(0)
+      for (const event of batch) {
+        try {
+          sink?.handleEvent(event)
+        } catch {
+          /* ignore */
+        }
+      }
+    }
     recordingSinkRef.current?.dispose?.()
     recordingSinkRef.current = null
     isRecordingRef.current = false
@@ -93,6 +146,10 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
   useEffect(() => {
     isVisibleRef.current = isVisible
   }, [isVisible])
+
+  useEffect(() => {
+    pausedRef.current = simStatus?.paused ?? false
+  }, [simStatus?.paused])
 
   useEffect(() => {
     stopRecordingRef.current = stopRecording
@@ -138,66 +195,163 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
   }, [rerunEpochMs, rerunEpochStartedAtMs, rotateRerunEpoch])
 
   useEffect(() => {
-    if (!isVisible) {
-      void streamRef.current?.stop()
-      streamRef.current = null
-      return
-    }
+    const state =
+      zenohStatus === 'connected'
+        ? 'connected'
+        : zenohStatus === 'connecting'
+          ? 'connecting'
+          : 'error'
+    const message =
+      state === 'connected'
+        ? 'Connected'
+        : state === 'connecting'
+          ? 'Connecting...'
+          : (zenohError ?? 'Disconnected')
+    handleSceneEvent({ type: 'status', state, message, receivedAtMs: Date.now() })
+  }, [zenohStatus, zenohError, handleSceneEvent])
 
-    let stream: LiveStream | null = null
+  // Shared-session subscriptions (wildcard, worker-decoded)
+  useEffect(() => {
+    if (!isVisible || !session || !contextContract) return
+
     let cancelled = false
 
-    async function startStream() {
-      try {
-        const contract = await loadBrowserContract()
-        if (cancelled) {
-          return
-        }
-        stream = new LiveStream(zenohUrl, contract, {
-          onEvent: handleSceneEvent,
-          onStatus: (state, message) => {
-            handleSceneEvent({ type: 'status', state, message, receivedAtMs: Date.now() })
-          },
-        })
-        await stream.start()
-        if (cancelled) {
-          await stream.stop()
-        } else {
-          streamRef.current = stream
-        }
-      } catch (error) {
-        if (cancelled) return
-        const message = error instanceof Error ? error.message : String(error)
-        handleSceneEvent({ type: 'status', state: 'error', message, receivedAtMs: Date.now() })
+    // Generation counters per topic: drop stale when not recording; lossless when recording.
+    const latestGenByTopic = new Map<string, number>()
+
+    const zenohTopics: Record<string, string> = {}
+    for (const [rosPath, meta] of Object.entries(contextContract.interfaces.topics)) {
+      if (meta.zenohKeyExpr) {
+        zenohTopics[rosPath] = meta.zenohKeyExpr
       }
     }
+    const wildcardExpr = wildcardForTopics(zenohTopics)
 
-    void startStream()
+    const topicSchemas: Record<string, string> = {
+      '/fsds/testing_only/odom': 'nav_msgs/Odometry',
+      '/fsds/control_command': 'fs_msgs/ControlCommand',
+      '/fsds/prism/testing_only/extra_info': 'fs_msgs/ExtraInfo',
+      '/fsds/testing_only/controller_probe': 'fs_msgs/ControllerProbe',
+      '/fsds/wheel_states': 'fs_msgs/WheelStates',
+      '/clock': 'rosgraph_msgs/Clock',
+    }
+
+    void session
+      .declareSubscriber(wildcardExpr, {
+        handler: (sample: Sample) => {
+          if (cancelled || pausedRef.current) return
+          try {
+            const keyExpr = sample.keyexpr().toString()
+            const rosPath = topicKeyForKeyExpr(zenohTopics, keyExpr)
+            const schemaName = rosPath ? topicSchemas[rosPath] : undefined
+            if (!rosPath || !schemaName) return
+
+            const bytes = sample.payload().toBytes()
+            const buffer = (bytes.buffer as ArrayBuffer).slice(
+              bytes.byteOffset,
+              bytes.byteOffset + bytes.byteLength,
+            )
+            const gen = (latestGenByTopic.get(rosPath) ?? 0) + 1
+            latestGenByTopic.set(rosPath, gen)
+
+            void decodeInWorker(schemaName, buffer)
+              .then((raw) => {
+                if (cancelled) return
+                // Drop stale when not recording (newer sample dispatched).
+                if (!recordingSinkRef.current && latestGenByTopic.get(rosPath) !== gen) return
+                const value = raw as Record<string, unknown>
+                let sceneEvent: SceneEvent | null = null
+                switch (rosPath) {
+                  case '/fsds/testing_only/odom': {
+                    const car = normalizeOdometry(value)
+                    sceneEvent = { type: 'car', car }
+                    break
+                  }
+                  case '/fsds/control_command': {
+                    const cmd = normalizeControlCommand(value)
+                    sceneEvent = {
+                      type: 'controlCommand',
+                      throttle: cmd.throttle,
+                      steering: cmd.steering,
+                      brake: cmd.brake,
+                      stampNs: cmd.stampNs,
+                    }
+                    break
+                  }
+                  case '/fsds/prism/testing_only/extra_info': {
+                    const info = normalizeExtraInfo(value)
+                    sceneEvent = {
+                      type: 'extraInfo',
+                      dooCounter: info.dooCounter,
+                      laps: info.laps,
+                      stampNs: null,
+                    }
+                    break
+                  }
+                  case '/fsds/testing_only/controller_probe': {
+                    const probe = normalizeControllerProbe(value)
+                    sceneEvent = { type: 'controllerProbe', probe }
+                    break
+                  }
+                  case '/fsds/wheel_states': {
+                    const wheelStates = normalizeWheelStates(value)
+                    sceneEvent = { type: 'wheelStates', wheelStates }
+                    break
+                  }
+                  case '/clock': {
+                    const msg = value as { clock?: { sec: number; nanosec: number } }
+                    const stamp = msg.clock
+                    if (
+                      stamp &&
+                      typeof stamp.sec === 'number' &&
+                      typeof stamp.nanosec === 'number'
+                    ) {
+                      const simTimeSec = stamp.sec + stamp.nanosec / NANOSECONDS_PER_SECOND
+                      const stampNs =
+                        BigInt(Math.trunc(stamp.sec)) * BigInt(NANOSECONDS_PER_SECOND) +
+                        BigInt(Math.trunc(stamp.nanosec))
+                      sceneEvent = { type: 'simClock', simTimeSec, stampNs }
+                    }
+                    break
+                  }
+                }
+                if (sceneEvent) handleSceneEvent(sceneEvent)
+              })
+              .catch(() => {
+                /* skip decode errors */
+              })
+          } catch {
+            /* ignore malformed samples */
+          }
+        },
+      })
+      .catch(() => {})
+
     return () => {
       cancelled = true
-      void stream?.stop()
-      recordingSinkRef.current?.dispose?.()
-      recordingSinkRef.current = null
-      streamRef.current = null
     }
-  }, [handleSceneEvent, isVisible, zenohUrl])
+  }, [isVisible, session, contextContract, handleSceneEvent])
 
   return (
     <Box sx={{ height: 'calc(100vh - var(--prism-app-bar-height))', p: 3 }}>
       <Box sx={{ display: 'flex', height: '100%', gap: 2 }}>
         <Box sx={{ flex: 1, position: 'relative', minWidth: 0, overflow: 'auto' }}>
-          <RerunPanel
-            ref={rerunPanelRef}
-            rotationToken={rerunEpochId}
-            onSinkReady={handleSinkReady}
-            onStatus={handleRerunStatus}
-            onTransitionFrame={setTransitionFrame}
-          />
-          {transitionFrame !== null ? (
-            <div className="rerun-transition-overlay">
-              <img alt="" className="rerun-transition-frame" src={transitionFrame} />
-            </div>
-          ) : null}
+          {isVisible && (
+            <>
+              <RerunPanel
+                ref={rerunPanelRef}
+                rotationToken={rerunEpochId}
+                onSinkReady={handleSinkReady}
+                onStatus={handleRerunStatus}
+                onTransitionFrame={setTransitionFrame}
+              />
+              {transitionFrame !== null && (
+                <div className="rerun-transition-overlay">
+                  <img alt="" className="rerun-transition-frame" src={transitionFrame} />
+                </div>
+              )}
+            </>
+          )}
         </Box>
         <Box
           sx={{
@@ -234,8 +388,25 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
             </Typography>
             <ConnectionStatusBadge
               label={t('telemetryView.zenoh')}
-              status={snapshot.connection.state as ConnectionStatusType}
-              message={snapshot.connection.message}
+              status={connectionState}
+              message={
+                connectionState === 'connected'
+                  ? 'Connected'
+                  : connectionState === 'connecting'
+                    ? 'Connecting...'
+                    : (zenohError ?? 'Disconnected')
+              }
+            />
+            <ConnectionStatusBadge
+              label={t('telemetryView.control')}
+              status={controlConnectionState}
+              message={
+                controlConnectionState === 'connected'
+                  ? 'Connected'
+                  : controlConnectionState === 'connecting'
+                    ? 'Connecting...'
+                    : (controlError ?? 'Disconnected')
+              }
             />
             <ConnectionStatusBadge
               label={t('telemetryView.rerun')}

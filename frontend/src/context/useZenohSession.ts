@@ -7,9 +7,13 @@ import type { ProtocolContract } from '../zenoh/protocol'
 export interface ZenohSessionState {
   status: ConnectionStatus
   error: string | null
+  controlStatus: ConnectionStatus
+  controlError: string | null
   routerUrl: string
   setRouterUrl: (url: string) => void
   session: Session | null
+  /** Dedicated session for service calls (separate TCP connection). */
+  controlSession: Session | null
   contract: ProtocolContract | null
 }
 

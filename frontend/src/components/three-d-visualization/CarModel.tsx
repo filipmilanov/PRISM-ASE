@@ -10,6 +10,8 @@ interface CarModelProps {
   carPoseRef: MutableRefObject<Pose3D | null>
 }
 
+const MODEL_PATH = '/models/tuwr_edge.min.glb'
+
 /**
  * Renders the TUW Racing Edge GLB at the car's live ENU odometry pose.
  * The ENU→three conversion (coords.ts) aligns the Blender Z-up model.
@@ -19,7 +21,7 @@ interface CarModelProps {
  * odometry (~250 Hz) never triggers React re-renders.
  */
 export const CarModel = memo(function CarModel({ carPoseRef }: CarModelProps) {
-  const { scene } = useGLTF('/models/tuwr_edge.glb')
+  const { scene } = useGLTF(MODEL_PATH)
 
   // Clone to avoid mutating the cached original. Hidden until the first
   // odometry message sets a valid pose.

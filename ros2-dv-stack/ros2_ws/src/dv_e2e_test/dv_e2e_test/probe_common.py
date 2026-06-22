@@ -49,8 +49,17 @@ class FullLapProbe(Node):
             self.create_subscription(
                 Track, topic, lambda m: self._seen.__setitem__("track", m), track_qos
             )
+        odom_qos = QoSProfile(
+            history=HistoryPolicy.KEEP_LAST,
+            depth=10,
+            reliability=ReliabilityPolicy.BEST_EFFORT,
+            durability=DurabilityPolicy.VOLATILE,
+        )
         self.create_subscription(
-            Odometry, "/fsds/testing_only/odom", lambda m: self._seen["odom"].append((time.time(), m)), 10
+            Odometry,
+            "/fsds/testing_only/odom",
+            lambda m: self._seen["odom"].append((time.time(), m)),
+            odom_qos,
         )
         for topic in ("/fsds/prism/testing_only/extra_info", "/fsds/testing_only/extra_info"):
             self.create_subscription(

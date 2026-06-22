@@ -16,6 +16,12 @@ export type AllKeyExpressions = {
   getRaceline?: string
   /** Path follower service: replace the active raceline */
   setRaceline?: string
+  /** Path follower service: fetch current manual safety-stop state */
+  getSafetyStop?: string
+  /** Path follower service: engage or disengage manual safety stop */
+  setSafetyStop?: string
+  /** Topic: authoritative manual safety-stop state */
+  safetyStopState?: string
   /** Topic: ROS 2 parameter events for live parameter-change notifications */
   parameterEvents: string
   /** Topic: current simulator track definition JSON */
@@ -58,6 +64,9 @@ export function contractKeyExprs(contract: ProtocolContract | null): AllKeyExpre
     setParameters: req(services['/dv_path_follower/set_parameters'], 'setParameters'),
     getRaceline: services['/dv_path_follower/get_raceline'],
     setRaceline: services['/dv_path_follower/set_raceline'],
+    getSafetyStop: services['/dv_path_follower/get_safety_stop'],
+    setSafetyStop: services['/dv_path_follower/set_safety_stop'],
+    safetyStopState: topics['/dv_path_follower/safety_stop_state'],
     parameterEvents: req(topics['/parameter_events'], 'parameterEvents'),
     loadedTrack: topics['/fsds/prism/loaded_track'],
     getRacelineOptimizerStatus: services['/dv_raceline_optimizer/get_status'],

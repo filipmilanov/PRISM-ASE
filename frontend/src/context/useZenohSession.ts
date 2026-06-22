@@ -15,6 +15,9 @@ export interface ZenohSessionState {
   /** Dedicated session for service calls (separate TCP connection). */
   controlSession: Session | null
   contract: ProtocolContract | null
+  /** Incremented each time the simulation is reset. Consumers watch this to clear derived state. */
+  resetGeneration: number
+  incrementResetGeneration: () => void
 }
 
 export const ZenohSessionContext = createContext<ZenohSessionState | null>(null)

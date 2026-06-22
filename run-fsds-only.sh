@@ -6,6 +6,7 @@ FSDS_PROJECT="${FSDS_PROJECT:-prism-demo-fsds}"
 VISUAL_OUTPUT=0
 NO_GPU=0
 REBUILD_SCOPE=""
+START_UNPAUSED=0
 FSDS_STARTED=0
 
 usage() {
@@ -19,6 +20,7 @@ on the local machine.
 Options:
   --visual-output  X11 simulator rendering (requires DISPLAY and NVIDIA GPU).
   --no-gpu         Force CPU-only headless mode.
+  --start-unpaused  Start simulation running instead of paused (default: paused).
   --rebuild <scope>         Control FSDS image (re)building.
                               none:  build nothing; require existing images.
                               fsds:  rebuild FSDS images (delegates to
@@ -34,6 +36,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --no-gpu)
       NO_GPU=1
+      shift
+      ;;
+    --start-unpaused)
+      START_UNPAUSED=1
       shift
       ;;
     --rebuild)
@@ -208,38 +214,43 @@ wait_for_service_container "${FSDS_PROJECT}" "fsds-bridge" || exit 1
 
 sleep 3
 
-# --- Pause simulation ---
-echo ""
-echo "Pausing simulation (resume from frontend)..."
-CONTROL_CONTAINER="$(container_for_service "${FSDS_PROJECT}" "fsds-control")"
-if [[ -n "${CONTROL_CONTAINER}" ]]; then
-  echo -n "  Waiting for pause_simulation service "
-  deadline=$((SECONDS + 60))
-  while [[ "${SECONDS}" -lt "${deadline}" ]]; do
-    if docker exec "${CONTROL_CONTAINER}" bash -lc \
-      "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
-       source /opt/fsds/ros_ws/install/setup.bash && \
-       ros2 service list 2>/dev/null | grep -q '/fsds/prism/pause_simulation'" \
-      >/dev/null 2>&1; then
-      echo " found"
+if [[ "${START_UNPAUSED}" != "1" ]]; then
+  # --- Pause simulation ---
+  echo ""
+  echo "Pausing simulation (resume from frontend)..."
+  CONTROL_CONTAINER="$(container_for_service "${FSDS_PROJECT}" "fsds-control")"
+  if [[ -n "${CONTROL_CONTAINER}" ]]; then
+    echo -n "  Waiting for pause_simulation service "
+    deadline=$((SECONDS + 60))
+    while [[ "${SECONDS}" -lt "${deadline}" ]]; do
       if docker exec "${CONTROL_CONTAINER}" bash -lc \
         "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
          source /opt/fsds/ros_ws/install/setup.bash && \
-         timeout 10 ros2 service call /fsds/prism/pause_simulation sim_control/srv/PauseSimulation '{pause: true}'" \
+         ros2 service list 2>/dev/null | grep -q '/fsds/prism/pause_simulation'" \
         >/dev/null 2>&1; then
-        echo "  Simulation paused."
-        break
-      else
-        echo "  Warning: service call failed." >&2
-        break
+        echo " found"
+        if docker exec "${CONTROL_CONTAINER}" bash -lc \
+          "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
+           source /opt/fsds/ros_ws/install/setup.bash && \
+           timeout 10 ros2 service call /fsds/prism/pause_simulation sim_control/srv/PauseSimulation '{pause: true}'" \
+          >/dev/null 2>&1; then
+          echo "  Simulation paused."
+          break
+        else
+          echo "  Warning: service call failed." >&2
+          break
+        fi
       fi
+      sleep 2
+      echo -n "."
+    done
+    if [[ "${SECONDS}" -ge "${deadline}" ]]; then
+      echo " timed out" >&2
     fi
-    sleep 2
-    echo -n "."
-  done
-  if [[ "${SECONDS}" -ge "${deadline}" ]]; then
-    echo " timed out" >&2
   fi
+else
+  echo ""
+  echo "Simulation running (--start-unpaused)."
 fi
 
 echo ""

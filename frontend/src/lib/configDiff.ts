@@ -7,6 +7,7 @@
  *   { version: 1, timestamp: ISOString, parameters: { name: value, ... } }
  */
 
+import type { TFunction } from 'i18next'
 import { PARAMETER_CATALOG, catalogByName } from './parameterCatalog'
 
 export type ConfigValue = string | number | boolean
@@ -47,7 +48,8 @@ export function parseConfigFile(text: string, fileName: string): ParseResult {
     parsed === null ||
     !('parameters' in parsed) ||
     typeof (parsed as { parameters: unknown }).parameters !== 'object' ||
-    (parsed as { parameters: unknown }).parameters === null
+    (parsed as { parameters: unknown }).parameters === null ||
+    Array.isArray((parsed as { parameters: unknown }).parameters)
   ) {
     return { config: null, errorKey: 'configDiff.errors.invalidFile' }
   }
@@ -81,21 +83,28 @@ export function parseConfigFile(text: string, fileName: string): ParseResult {
  * in the editor state. Missing values fall back to the catalog default so the
  * snapshot always covers every known parameter.
  */
-export function buildCurrentConfig(
-  currentValues: Map<string, ConfigValue>,
-  label: string,
-): LoadedConfig {
+export function buildCurrentConfig(currentValues: Map<string, ConfigValue>): LoadedConfig {
   const parameters: Record<string, ConfigValue> = {}
   for (const spec of PARAMETER_CATALOG) {
     const value = currentValues.get(spec.name)
     parameters[spec.name] = value ?? spec.default
   }
   return {
+    // The display label is resolved live via configLabel(); the 'current'
+    // source is what identifies this snapshot, not a stored string.
     source: 'current',
-    label,
+    label: '',
     timestamp: new Date().toISOString(),
     parameters,
   }
+}
+
+/**
+ * Display label for a config. The "current parameters" snapshot is translated
+ * live (rather than baked in at capture time) so it follows language changes.
+ */
+export function configLabel(config: LoadedConfig, t: TFunction): string {
+  return config.source === 'current' ? t('configDiff.zone.currentLabel') : config.label
 }
 
 export type DiffStatus = 'same' | 'changed' | 'onlyA' | 'onlyB'

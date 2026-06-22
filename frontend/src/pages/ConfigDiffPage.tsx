@@ -4,6 +4,7 @@ import { useParameterState } from '../context/ParameterStateContext'
 import { buildCurrentConfig, type ConfigValue, type LoadedConfig } from '../lib/configDiff'
 import { ConfigDropZone } from '../components/config-diff/ConfigDropZone'
 import { ConfigDiffView } from '../components/config-diff/ConfigDiffView'
+import { Toast } from '../components/alert/Toast'
 import styles from '../components/config-diff/ConfigDiff.module.css'
 
 export function ConfigDiffPage() {
@@ -12,6 +13,7 @@ export function ConfigDiffPage() {
 
   const [configA, setConfigA] = useState<LoadedConfig | null>(null)
   const [configB, setConfigB] = useState<LoadedConfig | null>(null)
+  const [errorToast, setErrorToast] = useState<string | null>(null)
 
   const currentValues = useMemo<Map<string, ConfigValue>>(() => {
     const map = new Map<string, ConfigValue>()
@@ -20,14 +22,14 @@ export function ConfigDiffPage() {
   }, [paramStates])
 
   const loadCurrentIntoA = useCallback(() => {
-    setConfigA(buildCurrentConfig(currentValues, t('configDiff.zone.currentLabel')))
+    setConfigA(buildCurrentConfig(currentValues))
     setConfigB((prev) => (prev?.source === 'current' ? null : prev))
-  }, [currentValues, t])
+  }, [currentValues])
 
   const loadCurrentIntoB = useCallback(() => {
-    setConfigB(buildCurrentConfig(currentValues, t('configDiff.zone.currentLabel')))
+    setConfigB(buildCurrentConfig(currentValues))
     setConfigA((prev) => (prev?.source === 'current' ? null : prev))
-  }, [currentValues, t])
+  }, [currentValues])
 
   return (
     <div className={styles.shell}>
@@ -45,6 +47,7 @@ export function ConfigDiffPage() {
             config={configA}
             onLoad={setConfigA}
             onClear={() => setConfigA(null)}
+            onError={setErrorToast}
             onUseCurrent={loadCurrentIntoA}
             currentCount={currentValues.size}
             currentUsedElsewhere={configB?.source === 'current'}
@@ -54,6 +57,7 @@ export function ConfigDiffPage() {
             config={configB}
             onLoad={setConfigB}
             onClear={() => setConfigB(null)}
+            onError={setErrorToast}
             onUseCurrent={loadCurrentIntoB}
             currentCount={currentValues.size}
             currentUsedElsewhere={configA?.source === 'current'}
@@ -62,6 +66,13 @@ export function ConfigDiffPage() {
 
         <ConfigDiffView configA={configA} configB={configB} />
       </div>
+
+      <Toast
+        open={errorToast !== null}
+        severity="error"
+        message={errorToast ?? ''}
+        onClose={() => setErrorToast(null)}
+      />
     </div>
   )
 }

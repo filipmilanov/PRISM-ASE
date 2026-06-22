@@ -13,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
+  configLabel,
   diffConfigs,
   summarizeDiff,
   type ConfigValue,
@@ -28,7 +29,8 @@ export interface ConfigDiffViewProps {
 
 function formatValue(value: ConfigValue | undefined, t: TFunction): string {
   if (value === undefined) return '—'
-  if (typeof value === 'boolean') return value ? t('configDiff.value.on') : t('configDiff.value.off')
+  if (typeof value === 'boolean')
+    return value ? t('configDiff.value.on') : t('configDiff.value.off')
   return String(value)
 }
 
@@ -62,18 +64,22 @@ export function ConfigDiffView({ configA, configB }: ConfigDiffViewProps) {
             size="small"
             label={t('configDiff.summary.changed', { count: summary.changed })}
           />
-          <Chip
-            color="error"
-            variant="outlined"
-            size="small"
-            label={t('configDiff.summary.onlyA', { count: summary.onlyA })}
-          />
-          <Chip
-            color="success"
-            variant="outlined"
-            size="small"
-            label={t('configDiff.summary.onlyB', { count: summary.onlyB })}
-          />
+          {summary.onlyA + summary.onlyB > 0 && (
+            <>
+              <Chip
+                color="error"
+                variant="outlined"
+                size="small"
+                label={t('configDiff.summary.onlyA', { count: summary.onlyA })}
+              />
+              <Chip
+                color="success"
+                variant="outlined"
+                size="small"
+                label={t('configDiff.summary.onlyB', { count: summary.onlyB })}
+              />
+            </>
+          )}
           <Chip
             variant="outlined"
             size="small"
@@ -97,8 +103,8 @@ export function ConfigDiffView({ configA, configB }: ConfigDiffViewProps) {
           <TableHead>
             <TableRow>
               <TableCell>{t('configDiff.diff.parameter')}</TableCell>
-              <TableCell className={styles.headerValueCell}>{configA.label}</TableCell>
-              <TableCell className={styles.headerValueCell}>{configB.label}</TableCell>
+              <TableCell className={styles.headerValueCell}>{configLabel(configA, t)}</TableCell>
+              <TableCell className={styles.headerValueCell}>{configLabel(configB, t)}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>

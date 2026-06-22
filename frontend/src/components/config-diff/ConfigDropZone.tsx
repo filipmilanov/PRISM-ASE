@@ -5,7 +5,7 @@ import DescriptionIcon from '@mui/icons-material/Description'
 import BoltIcon from '@mui/icons-material/Bolt'
 import CloseIcon from '@mui/icons-material/Close'
 import { useTranslation } from 'react-i18next'
-import { parseConfigFile, type LoadedConfig } from '../../lib/configDiff'
+import { configLabel, parseConfigFile, type LoadedConfig } from '../../lib/configDiff'
 import styles from './ConfigDropZone.module.css'
 
 export interface ConfigDropZoneProps {
@@ -15,6 +15,8 @@ export interface ConfigDropZoneProps {
   config: LoadedConfig | null
   onLoad: (config: LoadedConfig) => void
   onClear: () => void
+  /** Report a load/parse failure so the page can surface it (e.g. via a toast). */
+  onError: (message: string) => void
   /** Load the live editor parameters into this side. */
   onUseCurrent: () => void
   /** Number of live parameters available, used to enable the "use current" action. */
@@ -28,6 +30,7 @@ export function ConfigDropZone({
   config,
   onLoad,
   onClear,
+  onError,
   onUseCurrent,
   currentCount,
   currentUsedElsewhere,
@@ -35,10 +38,8 @@ export function ConfigDropZone({
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   const readFile = (file: File) => {
-    setError(null)
     const reader = new FileReader()
     reader.onload = (e) => {
       const { config: parsed, errorKey } = parseConfigFile(
@@ -46,9 +47,9 @@ export function ConfigDropZone({
         file.name,
       )
       if (parsed) onLoad(parsed)
-      else if (errorKey) setError(t(errorKey))
+      else if (errorKey) onError(t(errorKey))
     }
-    reader.onerror = () => setError(t('configDiff.errors.parseFailed'))
+    reader.onerror = () => onError(t('configDiff.errors.parseFailed'))
     reader.readAsText(file)
   }
 
@@ -82,7 +83,7 @@ export function ConfigDropZone({
               <DescriptionIcon className={styles.cardIcon} />
             )}
             <div className={styles.cardInfo}>
-              <p className={styles.label}>{config.label}</p>
+              <p className={styles.label}>{configLabel(config, t)}</p>
               <span className={styles.source}>
                 {config.source === 'current'
                   ? t('configDiff.zone.currentSource')
@@ -148,8 +149,6 @@ export function ConfigDropZone({
           </Button>
         </div>
       )}
-
-      {error && <p className={styles.error}>{error}</p>}
 
       <input
         ref={inputRef}

@@ -25,6 +25,9 @@ dist-ssr
 *.sln
 *.sw?
 
+# Compressed 3D models (build artifacts)
+*.min.glb
+
 # Lock files
 yarn.lock
 pnpm-lock.yaml

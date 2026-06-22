@@ -238,21 +238,25 @@ void AirsimROSWrapper::create_ros_pubs_from_settings_json()
         set_nans_to_zeros_in_pose(*vehicle_setting);
 
         vehicle_name = curr_vehicle_name;
-        clock_pub = nh_->create_publisher<rosgraph_msgs::msg::Clock>("/clock", 10);
+        // /clock: ClockQoS (KeepLast(1) + BEST_EFFORT) matches rclcpp's internal
+        // sim-time subscriber — only the latest value is needed.
+        clock_pub = nh_->create_publisher<rosgraph_msgs::msg::Clock>("/clock", rclcpp::ClockQoS());
 
+        // Sensor streams: SensorDataQoS (BEST_EFFORT) drops stale samples
+        // on a constrained link instead of retransmitting.
         if(enabled_sensors.gps){
-            global_gps_pub = nh_->create_publisher<sensor_msgs::msg::NavSatFix>("gps", 10);
+            global_gps_pub = nh_->create_publisher<sensor_msgs::msg::NavSatFix>("gps", rclcpp::SensorDataQoS());
         }
-        
+
         if(enabled_sensors.imu){
-            imu_pub = nh_->create_publisher<sensor_msgs::msg::Imu>("imu", 10);
+            imu_pub = nh_->create_publisher<sensor_msgs::msg::Imu>("imu", rclcpp::SensorDataQoS());
         }
 
         if(enabled_sensors.gss){
-            gss_pub = nh_->create_publisher<geometry_msgs::msg::TwistWithCovarianceStamped>("gss", 10);
+            gss_pub = nh_->create_publisher<geometry_msgs::msg::TwistWithCovarianceStamped>("gss", rclcpp::SensorDataQoS());
         }
 
-        wheel_states_pub = nh_->create_publisher<fs_msgs::msg::WheelStates>("wheel_states", 10);
+        wheel_states_pub = nh_->create_publisher<fs_msgs::msg::WheelStates>("wheel_states", rclcpp::SensorDataQoS());
 
         bool UDP_control;
         nh_->get_parameter("UDP_control", UDP_control);
@@ -264,7 +268,10 @@ void AirsimROSWrapper::create_ros_pubs_from_settings_json()
         }
 
         if(!competition_mode_) {
-            odom_pub = nh_->create_publisher<nav_msgs::msg::Odometry>("testing_only/odom", 10);
+            // BEST_EFFORT: drops stale odometry samples on a congested link.
+            // Subscribers must use BEST_EFFORT to match.
+            auto odom_qos = rclcpp::QoS(rclcpp::KeepLast(10)).best_effort();
+            odom_pub = nh_->create_publisher<nav_msgs::msg::Odometry>("testing_only/odom", odom_qos);
             auto track_qos = rclcpp::QoS(rclcpp::KeepLast(1)).reliable().transient_local();
             track_pub = nh_->create_publisher<fs_msgs::msg::Track>("prism/testing_only/track", track_qos);
 			extra_info_pub = nh_->create_publisher<fs_msgs::msg::ExtraInfo>("prism/testing_only/extra_info", 10);
@@ -310,7 +317,8 @@ void AirsimROSWrapper::create_ros_pubs_from_settings_json()
                 set_nans_to_zeros_in_pose(*vehicle_setting, lidar_setting);
                 append_static_lidar_tf(curr_vehicle_name, sensor_name, lidar_setting); // todo is there a more readable way to down-cast?
                 lidar_names_vec_.push_back(sensor_name);
-                lidar_pub_vec_.push_back(nh_->create_publisher<sensor_msgs::msg::PointCloud2>("lidar/" + sensor_name, 10));
+                // BEST_EFFORT: drops stale PointCloud2 scans on a congested link.
+                lidar_pub_vec_.push_back(nh_->create_publisher<sensor_msgs::msg::PointCloud2>("lidar/" + sensor_name, rclcpp::SensorDataQoS()));
                 lidar_pub_vec_statistics.push_back(ros_bridge::Statistics(sensor_name + "_Publisher"));
                 getLidarDataVecStatistics.push_back(ros_bridge::Statistics(sensor_name + "_RpcCaller"));
 
@@ -503,8 +511,8 @@ void AirsimROSWrapper::car_control_cb(const fs_msgs::msg::ControlCommand& msg)
 
 void AirsimROSWrapper::odom_cb()
 {
-    // Publish track state on every odometry tick independent of duplicate
-    // suppression so live cone physics poses are streamed at the odom rate.
+    // Publish track state on every odometry tick — bypasses duplicate
+    // suppression to stream cone physics poses at the odom rate.
     try
     {
         msr::airlib::CarApiBase::CarState state;

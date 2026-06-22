@@ -585,9 +585,8 @@ diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp f
 -    // Get car initial position
 -    car_start_pos = state.car_start_location;
 -
--    fs_msgs::msg::Track track;
 +void AirsimROSWrapper::publish_track(const CarApiBase::RefereeState& state) {
-+    fs_msgs::msg::Track track;
+     fs_msgs::msg::Track track;
 +    track.header.stamp = nh_->now();
 +    track.header.frame_id = map_frame_id_;
      for (const auto& cone : state.cones) {
@@ -622,17 +621,12 @@ diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp f
  
      track_pub->publish(track);
  }
-@@ -130,21 +130,24 @@
-     double update_odom_every_n_sec;
-     double update_gps_every_n_sec;
+@@ -132,11 +132,13 @@
      double update_imu_every_n_sec;
--    double update_gss_every_n_sec;
--    double update_wheel_states_every_n_sec;
--    double publish_static_tf_every_n_sec;
-+    double update_gss_every_n_sec;
-+    double update_wheel_states_every_n_sec;
+     double update_gss_every_n_sec;
+     double update_wheel_states_every_n_sec;
 +    double update_extra_info_every_n_sec;
-+    double publish_static_tf_every_n_sec;
+     double publish_static_tf_every_n_sec;
      bool manual_mode;
  
      mission_name_                   = nh_->declare_parameter<std::string>("mission_name"                   , "");
@@ -641,43 +635,28 @@ diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp f
      competition_mode_               = nh_->declare_parameter<bool>       ("competition_mode"               , false);
      manual_mode                     = nh_->declare_parameter<bool>       ("manual_mode"                    , false);
      update_odom_every_n_sec         = nh_->declare_parameter<double>     ("update_odom_every_n_sec"        , 0.004);
-     update_gps_every_n_sec          = nh_->declare_parameter<double>     ("update_gps_every_n_sec"         , 0.1);
--    update_imu_every_n_sec          = nh_->declare_parameter<double>     ("update_imu_every_n_sec"         , 0.004);
--    update_gss_every_n_sec          = nh_->declare_parameter<double>     ("update_gss_every_n_sec"         , 0.01);
--    update_wheel_states_every_n_sec = nh_->declare_parameter<double>     ("update_wheel_states_every_n_sec", 0.01);
--    publish_static_tf_every_n_sec   = nh_->declare_parameter<double>     ("publish_static_tf_every_n_sec"  , 1.0);
-+    update_imu_every_n_sec          = nh_->declare_parameter<double>     ("update_imu_every_n_sec"         , 0.004);
-+    update_gss_every_n_sec          = nh_->declare_parameter<double>     ("update_gss_every_n_sec"         , 0.01);
-+    update_wheel_states_every_n_sec = nh_->declare_parameter<double>     ("update_wheel_states_every_n_sec", 0.01);
+@@ -144,6 +146,7 @@
+     update_imu_every_n_sec          = nh_->declare_parameter<double>     ("update_imu_every_n_sec"         , 0.004);
+     update_gss_every_n_sec          = nh_->declare_parameter<double>     ("update_gss_every_n_sec"         , 0.01);
+     update_wheel_states_every_n_sec = nh_->declare_parameter<double>     ("update_wheel_states_every_n_sec", 0.01);
 +    update_extra_info_every_n_sec   = nh_->declare_parameter<double>     ("update_extra_info_every_n_sec"  , 0.05);
-+    publish_static_tf_every_n_sec   = nh_->declare_parameter<double>     ("publish_static_tf_every_n_sec"  , 1.0);
+     publish_static_tf_every_n_sec   = nh_->declare_parameter<double>     ("publish_static_tf_every_n_sec"  , 1.0);
      map_frame_id_                   = nh_->declare_parameter<std::string>("map_frame_id"                   , "fsds/map");
      vehicle_frame_id_               = nh_->declare_parameter<std::string>("vehicle_frame_id"               , "fsds/FSCar");
+@@ -156,7 +159,7 @@
  
-@@ -154,10 +157,10 @@
- 
-     create_ros_pubs_from_settings_json();
- 
--    if(!competition_mode_) {
--        odom_update_timer_ = nh_->create_wall_timer(dseconds{update_odom_every_n_sec}, std::bind(&AirsimROSWrapper::odom_cb, this));
+     if(!competition_mode_) {
+         odom_update_timer_ = nh_->create_wall_timer(dseconds{update_odom_every_n_sec}, std::bind(&AirsimROSWrapper::odom_cb, this));
 -		extra_info_timer_ = nh_->create_wall_timer(dseconds{1}, std::bind(&AirsimROSWrapper::extra_info_cb, this));
--    }
-+    if(!competition_mode_) {
-+        odom_update_timer_ = nh_->create_wall_timer(dseconds{update_odom_every_n_sec}, std::bind(&AirsimROSWrapper::odom_cb, this));
 +		extra_info_timer_ = nh_->create_wall_timer(dseconds{update_extra_info_every_n_sec}, std::bind(&AirsimROSWrapper::extra_info_cb, this));
-+    }
+     }
      clock_timer_ = nh_->create_wall_timer(dseconds{0.01}, std::bind(&AirsimROSWrapper::clock_timer_cb, this));
  
-     if(enabled_sensors.gps){
-@@ -183,16 +186,32 @@
- 
+@@ -184,7 +187,19 @@
      airsim_client_.enableApiControl(!manual_mode, vehicle_name);
  
--    if(!competition_mode_) {
+     if(!competition_mode_) {
 -        publish_track();
--    }
--}
-+    if(!competition_mode_) {
 +        bool has_centerline = false;
 +        {
 +            std::lock_guard<std::mutex> lock(centerline_mtx_);
@@ -691,11 +670,10 @@ diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp f
 +            }
 +            publish_track(state);
 +        }
-+    }
-+}
+     }
+ }
  
- // XmlRpc::XmlRpcValue can't be const in this case
- void AirsimROSWrapper::create_ros_pubs_from_settings_json()
+@@ -193,6 +208,10 @@
  {
      go_signal_pub_ = nh_->create_publisher<fs_msgs::msg::GoSignal>("signal/go", 1);
      finished_signal_sub_ = nh_->create_subscription<fs_msgs::msg::FinishedSignal>("signal/finished", 1, std::bind(&AirsimROSWrapper::finished_signal_cb, this, std::placeholders::_1));
@@ -706,19 +684,66 @@ diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp f
  
      static_tf_msg_vec_.clear();
      lidar_pub_vec_.clear();
-@@ -246,8 +265,9 @@
+@@ -219,21 +238,25 @@
+         set_nans_to_zeros_in_pose(*vehicle_setting);
+ 
+         vehicle_name = curr_vehicle_name;
+-        clock_pub = nh_->create_publisher<rosgraph_msgs::msg::Clock>("/clock", 10);
++        // /clock: ClockQoS (KeepLast(1) + BEST_EFFORT) matches rclcpp's internal
++        // sim-time subscriber — only the latest value is needed.
++        clock_pub = nh_->create_publisher<rosgraph_msgs::msg::Clock>("/clock", rclcpp::ClockQoS());
+ 
++        // Sensor streams: SensorDataQoS (BEST_EFFORT) drops stale samples
++        // on a constrained link instead of retransmitting.
+         if(enabled_sensors.gps){
+-            global_gps_pub = nh_->create_publisher<sensor_msgs::msg::NavSatFix>("gps", 10);
++            global_gps_pub = nh_->create_publisher<sensor_msgs::msg::NavSatFix>("gps", rclcpp::SensorDataQoS());
+         }
+-        
++
+         if(enabled_sensors.imu){
+-            imu_pub = nh_->create_publisher<sensor_msgs::msg::Imu>("imu", 10);
++            imu_pub = nh_->create_publisher<sensor_msgs::msg::Imu>("imu", rclcpp::SensorDataQoS());
+         }
+ 
+         if(enabled_sensors.gss){
+-            gss_pub = nh_->create_publisher<geometry_msgs::msg::TwistWithCovarianceStamped>("gss", 10);
++            gss_pub = nh_->create_publisher<geometry_msgs::msg::TwistWithCovarianceStamped>("gss", rclcpp::SensorDataQoS());
+         }
+ 
+-        wheel_states_pub = nh_->create_publisher<fs_msgs::msg::WheelStates>("wheel_states", 10);
++        wheel_states_pub = nh_->create_publisher<fs_msgs::msg::WheelStates>("wheel_states", rclcpp::SensorDataQoS());
+ 
+         bool UDP_control;
+         nh_->get_parameter("UDP_control", UDP_control);
+@@ -245,9 +268,13 @@
+         }
  
          if(!competition_mode_) {
-             odom_pub = nh_->create_publisher<nav_msgs::msg::Odometry>("testing_only/odom", 10);
+-            odom_pub = nh_->create_publisher<nav_msgs::msg::Odometry>("testing_only/odom", 10);
 -            track_pub = nh_->create_publisher<fs_msgs::msg::Track>("testing_only/track", 10);
 -			extra_info_pub = nh_->create_publisher<fs_msgs::msg::ExtraInfo>("testing_only/extra_info", 10);
++            // BEST_EFFORT: drops stale odometry samples on a congested link.
++            // Subscribers must use BEST_EFFORT to match.
++            auto odom_qos = rclcpp::QoS(rclcpp::KeepLast(10)).best_effort();
++            odom_pub = nh_->create_publisher<nav_msgs::msg::Odometry>("testing_only/odom", odom_qos);
 +            auto track_qos = rclcpp::QoS(rclcpp::KeepLast(1)).reliable().transient_local();
 +            track_pub = nh_->create_publisher<fs_msgs::msg::Track>("prism/testing_only/track", track_qos);
 +			extra_info_pub = nh_->create_publisher<fs_msgs::msg::ExtraInfo>("prism/testing_only/extra_info", 10);
          }
          
          // iterate over camera map std::map<std::string, CameraSetting> cameras;
-@@ -343,20 +363,25 @@
+@@ -290,7 +317,8 @@
+                 set_nans_to_zeros_in_pose(*vehicle_setting, lidar_setting);
+                 append_static_lidar_tf(curr_vehicle_name, sensor_name, lidar_setting); // todo is there a more readable way to down-cast?
+                 lidar_names_vec_.push_back(sensor_name);
+-                lidar_pub_vec_.push_back(nh_->create_publisher<sensor_msgs::msg::PointCloud2>("lidar/" + sensor_name, 10));
++                // BEST_EFFORT: drops stale PointCloud2 scans on a congested link.
++                lidar_pub_vec_.push_back(nh_->create_publisher<sensor_msgs::msg::PointCloud2>("lidar/" + sensor_name, rclcpp::SensorDataQoS()));
+                 lidar_pub_vec_statistics.push_back(ros_bridge::Statistics(sensor_name + "_Publisher"));
+                 getLidarDataVecStatistics.push_back(ros_bridge::Statistics(sensor_name + "_RpcCaller"));
+ 
+@@ -343,20 +371,25 @@
      return msr::airlib::Quaternionr(tf2_quat.w(), tf2_quat.x(), tf2_quat.y(), tf2_quat.z());
  }
  
@@ -753,7 +778,7 @@ diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp f
  
      odom_enu_msg.pose.pose.orientation.x = x;
      odom_enu_msg.pose.pose.orientation.y = y;
-@@ -365,8 +390,10 @@
+@@ -365,8 +398,10 @@
  
      double yaw = atan2(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z));
  
@@ -765,43 +790,27 @@ diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp f
  
      odom_enu_msg.twist.twist.linear.x = linear_forward;
      odom_enu_msg.twist.twist.linear.y = linear_sideways;
-@@ -474,21 +501,33 @@
-     }
- }
+@@ -476,17 +511,29 @@
  
--void AirsimROSWrapper::odom_cb()
--{
--    try
--    {
--        msr::airlib::CarApiBase::CarState state;
--        {
--            ros_bridge::Timer timer(&getCarStateStatistics);
--            std::unique_lock<std::recursive_mutex> lck(car_control_mutex_);
--            state = airsim_client_.getCarState(vehicle_name);
--            lck.unlock();
--        }
--
--        nav_msgs::msg::Odometry message_enu = this->get_odom_msg_from_airsim_state(state);
--
--        // the wrapper requests vehicle position faster then unreal simulates.
-+void AirsimROSWrapper::odom_cb()
-+{
-+    // Publish track state on every odometry tick independent of duplicate
-+    // suppression so live cone physics poses are streamed at the odom rate.
-+    try
-+    {
-+        msr::airlib::CarApiBase::CarState state;
+ void AirsimROSWrapper::odom_cb()
+ {
++    // Publish track state on every odometry tick — bypasses duplicate
++    // suppression to stream cone physics poses at the odom rate.
+     try
+     {
+         msr::airlib::CarApiBase::CarState state;
 +        msr::airlib::Pose global_pose;
 +        CarApiBase::RefereeState referee_state;
-+        {
-+            ros_bridge::Timer timer(&getCarStateStatistics);
-+            std::unique_lock<std::recursive_mutex> lck(car_control_mutex_);
-+            state = airsim_client_.getCarState(vehicle_name);
+         {
+             ros_bridge::Timer timer(&getCarStateStatistics);
+             std::unique_lock<std::recursive_mutex> lck(car_control_mutex_);
+             state = airsim_client_.getCarState(vehicle_name);
 +            global_pose = airsim_client_.simGetObjectPose(vehicle_name);
 +            referee_state = airsim_client_.getRefereeState();
-+            lck.unlock();
-+        }
-+
+             lck.unlock();
+         }
+ 
+-        nav_msgs::msg::Odometry message_enu = this->get_odom_msg_from_airsim_state(state);
 +        nav_msgs::msg::Odometry message_enu = this->get_odom_msg_from_airsim_state(state, global_pose);
 +        {
 +            std::lock_guard<std::mutex> lock(referee_state_mutex_);
@@ -809,12 +818,10 @@ diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp f
 +            has_last_referee_state_ = true;
 +        }
 +        publish_track(referee_state);
-+
-+        // the wrapper requests vehicle position faster then unreal simulates.
+ 
+         // the wrapper requests vehicle position faster then unreal simulates.
          // We shouldn't be sending duplicate messages as explained in #156
-         // So we only publish a message if it changes, making an exception for when vehicle is not moving.
-         if(AirsimROSWrapper::equalsMessage(message_enu, message_enu_previous_) && !(message_enu.twist.twist.linear.x == 0 && message_enu.twist.twist.linear.y == 0 && message_enu.twist.twist.linear.z == 0)) {
-@@ -910,12 +949,105 @@
+@@ -910,12 +957,105 @@
  void AirsimROSWrapper::go_signal_timer_cb()
  {
      fs_msgs::msg::GoSignal go_signal_msg;
@@ -921,40 +928,25 @@ diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/airsim_ros_wrapper.cpp f
  void AirsimROSWrapper::finished_signal_cb(const fs_msgs::msg::FinishedSignal& msg)
  {
      // Get access token
-@@ -975,21 +1107,18 @@
+@@ -977,14 +1117,11 @@
  
- }
- 
--void AirsimROSWrapper::extra_info_cb(){
--	CarApiBase::RefereeState state;
+ void AirsimROSWrapper::extra_info_cb(){
+ 	CarApiBase::RefereeState state;
 -    try{
 -        std::unique_lock<std::recursive_mutex> lck(car_control_mutex_);
 -        state = airsim_client_.getRefereeState();
 -        lck.unlock();
 -    } catch (rpc::rpc_error& e)
--    {
+     {
 -        std::string msg = e.get_error().as<std::string>();
 -        RCLCPP_ERROR_STREAM(nh_->get_logger(), "Exception raised by the API, something went wrong while retrieving referee state for sending extra info." << std::endl << msg);
--    }
--
--	fs_msgs::msg::ExtraInfo extra_info_msg;
--	extra_info_msg.doo_counter = state.doo_counter;
--	extra_info_msg.laps = state.laps;
-+void AirsimROSWrapper::extra_info_cb(){
-+	CarApiBase::RefereeState state;
-+    {
 +        std::lock_guard<std::mutex> lock(referee_state_mutex_);
 +        if (has_last_referee_state_) {
 +            state = last_referee_state_;
 +        }
-+    }
-+
-+	fs_msgs::msg::ExtraInfo extra_info_msg;
-+	extra_info_msg.doo_counter = state.doo_counter;
-+	extra_info_msg.laps = state.laps;
+     }
  
- 	extra_info_pub->publish(extra_info_msg);
- }
+ 	fs_msgs::msg::ExtraInfo extra_info_msg;
 diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/fsds_ros2_bridge_camera.cpp fsds/ros2/src/fsds_ros2_bridge/src/fsds_ros2_bridge_camera.cpp
 --- fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/fsds_ros2_bridge_camera.cpp
 +++ fsds/ros2/src/fsds_ros2_bridge/src/fsds_ros2_bridge_camera.cpp
@@ -979,6 +971,18 @@ diff -ruN fsds-lfs-assets/ros2/src/fsds_ros2_bridge/src/fsds_ros2_bridge_camera.
      camera_frame_id = camera_frame_prefix + camera_name;
  
      framerate = nh->declare_parameter<double>("framerate", 0.0);
+@@ -206,8 +210,9 @@
+     }
+ 
+     // ready topic
+-    image_pub = nh->create_publisher<sensor_msgs::msg::Image>(camera_frame_id + "/image_color", 1);
+-    info_pub = nh->create_publisher<sensor_msgs::msg::CameraInfo>(camera_frame_id + "/camera_info", 1);
++    // SensorDataQoS (BEST_EFFORT): drops stale frames on a slow link.
++    image_pub = nh->create_publisher<sensor_msgs::msg::Image>(camera_frame_id + "/image_color", rclcpp::SensorDataQoS());
++    info_pub = nh->create_publisher<sensor_msgs::msg::CameraInfo>(camera_frame_id + "/camera_info", rclcpp::SensorDataQoS());
+ 
+     // start the loop
+     rclcpp::TimerBase::SharedPtr imageTimer = nh->create_wall_timer(dseconds { 1/framerate }, depthcamera ? &doDepthImageUpdate : &doImageUpdate);
 diff -ruN fsds-lfs-assets/ros2/src/fs_msgs/msg/Cone.msg fsds/ros2/src/fs_msgs/msg/Cone.msg
 --- fsds-lfs-assets/ros2/src/fs_msgs/msg/Cone.msg
 +++ fsds/ros2/src/fs_msgs/msg/Cone.msg

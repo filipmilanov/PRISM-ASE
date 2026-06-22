@@ -9,7 +9,8 @@ import type { SimControlKeyExpressions } from '../lib/simControl'
 
 export function ZenohBrowserConnectionPrototype() {
   const { t } = useTranslation()
-  const { status, error, routerUrl, setRouterUrl, session, contract } = useZenohSession()
+  const { status, error, routerUrl, setRouterUrl, controlSession, controlStatus, contract } =
+    useZenohSession()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(routerUrl)
 
@@ -125,8 +126,8 @@ export function ZenohBrowserConnectionPrototype() {
         {simControlKeyExprs && (
           <Box sx={{ mt: 2 }}>
             <SimControlPanel
-              connected={status === 'connected'}
-              session={session}
+              connected={status === 'connected' && controlStatus === 'connected'}
+              session={controlSession}
               keyExprs={simControlKeyExprs}
             />
           </Box>

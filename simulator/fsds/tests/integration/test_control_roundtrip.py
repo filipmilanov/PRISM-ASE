@@ -291,7 +291,13 @@ track_qos = QoSProfile(
     durability=DurabilityPolicy.TRANSIENT_LOCAL,
 )
 node.create_subscription(Track, '/fsds/testing_only/track', lambda msg: seen.__setitem__('track', msg), track_qos)
-node.create_subscription(Odometry, '/fsds/testing_only/odom', lambda msg: seen.__setitem__('odom', msg), 10)
+odom_qos = QoSProfile(
+    history=HistoryPolicy.KEEP_LAST,
+    depth=10,
+    reliability=ReliabilityPolicy.BEST_EFFORT,
+    durability=DurabilityPolicy.VOLATILE,
+)
+node.create_subscription(Odometry, '/fsds/testing_only/odom', lambda msg: seen.__setitem__('odom', msg), odom_qos)
 
 deadline = time.time() + 15.0
 while time.time() < deadline and (seen['track'] is None or seen['odom'] is None):

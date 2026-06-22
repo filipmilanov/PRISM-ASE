@@ -79,10 +79,10 @@ interface ThreeDSceneProps {
   centerline: Vec3[]
   laps: number
   dooCounter: number
-  trackFingerprint: string | null
-  loadedTrackJson: string | null
   telemetry: TelemetrySnapshot | null
   simTimeSecRef: MutableRefObject<number>
+  onReset?: () => void
+  onResetComplete?: () => void
 }
 
 export function ThreeDScene({
@@ -92,13 +92,11 @@ export function ThreeDScene({
   centerline,
   laps,
   dooCounter,
-  trackFingerprint: _trackFingerprint,
-  loadedTrackJson: _loadedTrackJson,
   telemetry,
   simTimeSecRef,
+  onReset,
+  onResetComplete,
 }: ThreeDSceneProps) {
-  void _trackFingerprint
-  void _loadedTrackJson
   const { t } = useTranslation()
   const ctx = useTrackData()
 
@@ -625,8 +623,19 @@ export function ThreeDScene({
         message={ctx.optimizerToast?.message ?? ''}
         onClose={() => ctx.setOptimizerToast(null)}
       />
-      <SimControlHUD onReset={() => setLapTimerResetKey((k) => k + 1)} />
-      <LapTimer laps={laps} dooCounter={dooCounter} simTimeSecRef={simTimeSecRef} resetKey={lapTimerResetKey} />
+      <SimControlHUD
+        onReset={() => {
+          setLapTimerResetKey((k) => k + 1)
+          onReset?.()
+        }}
+        onResetComplete={onResetComplete}
+      />
+      <LapTimer
+        laps={laps}
+        dooCounter={dooCounter}
+        simTimeSecRef={simTimeSecRef}
+        resetKey={lapTimerResetKey}
+      />
     </Box>
   )
 }

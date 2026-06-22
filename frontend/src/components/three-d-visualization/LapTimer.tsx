@@ -19,8 +19,11 @@ interface LapTimerProps {
 }
 
 function formatTime(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = seconds % 60
+  // Round to tenths first so a value like 59.96 renders as "1:00.0" instead of
+  // rolling over to "0:60.0".
+  const rounded = Math.round(seconds * 10) / 10
+  const m = Math.floor(rounded / 60)
+  const s = rounded - m * 60
   return `${m}:${s.toFixed(1).padStart(4, '0')}`
 }
 
@@ -139,13 +142,11 @@ export const LapTimer = memo(function LapTimer({
     simRunStartRef.current = null
     timingActiveRef.current = false
     prevFloorRef.current = -2
-    // Zero out penalty display immediately without waiting for the backend to reset dooCounter.
     dooBaseRef.current = dooCounterRef.current
     setCurrentSec(0)
     setCompletedTimes([])
     setHasStarted(false)
     // dooCounterRef is a stable ref — intentionally omitted from deps.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey])
 
   // Detect lap crossings and resets from the laps float.
@@ -165,6 +166,9 @@ export const LapTimer = memo(function LapTimer({
     const prev = prevFloorRef.current
 
     if (prev === -2) {
+      // Sync baseline so start-finish cones knocked during AirSim loadTrack
+      // don't appear as a penalty for the first lap.
+      dooBaseRef.current = dooCounterRef.current
       startLap()
       prevFloorRef.current = floor
       return
@@ -226,6 +230,7 @@ export const LapTimer = memo(function LapTimer({
   const hasData = hasStarted && laps >= 0
   const lastSec = completedTimes.length > 0 ? completedTimes[completedTimes.length - 1] : null
   const bestSec = completedTimes.length > 0 ? Math.min(...completedTimes) : null
+  const totalSec = completedTimes.reduce((sum, t) => sum + t, 0) + currentSec
 
   const effectiveDooCount = Math.max(0, dooCounter - dooBaseRef.current)
   const totalPenaltySec = effectiveDooCount * CONE_PENALTY_SEC
@@ -244,7 +249,7 @@ export const LapTimer = memo(function LapTimer({
         gap: 0.75,
       }}
     >
-      {effectiveDooCount > 0 && (
+      {hasData && effectiveDooCount > 0 && (
         <Box
           sx={{
             display: 'flex',
@@ -299,6 +304,8 @@ export const LapTimer = memo(function LapTimer({
           value={bestSec !== null ? formatTime(bestSec) : '—'}
           accent={bestSec !== null}
         />
+        <Box sx={DIVIDER_SX} />
+        <Field label="Total" value={hasData ? formatTime(totalSec) : '—'} dim={!hasData} />
       </Box>
     </Box>
   )

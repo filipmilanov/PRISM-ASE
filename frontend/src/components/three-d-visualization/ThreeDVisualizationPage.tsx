@@ -39,6 +39,19 @@ export function ThreeDVisualizationPage() {
   // Odometry arrives at ~250 Hz. Pose is stored in a ref and applied
   // imperatively in useFrame: no React re-renders of the scene tree.
   const carPoseRef = useRef<Pose3D | null>(null)
+  // Blocks odometry writes during a reset. Set on button confirm.
+  // Cleared only once the backend RPC has resolved AND we've received several
+  // consecutive odometry messages at the same position (the car has settled at
+  // track start). This prevents the intermediate PlayerStart position — where
+  // AirSim briefly places the car between reset() and loadTrack() — from ever
+  // reaching carPoseRef.
+  const resetPendingRef = useRef(false)
+  const resetRpcDoneRef = useRef(false)
+  const resetStableCountRef = useRef(0)
+  const resetLastPosRef = useRef<{ x: number; y: number } | null>(null)
+  const resetFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const RESET_STABLE_REQUIRED = 8 // consecutive messages within threshold = ~32 ms at 250 Hz
+  const RESET_STABLE_DIST = 0.3 // metres — tolerance for "same position"
   const [cones, setCones] = useState<ConeDatum[]>([])
   const [centerline, setCenterline] = useState<Vec3[]>([])
   const [laps, setLaps] = useState<number>(-1)
@@ -119,6 +132,10 @@ export function ThreeDVisualizationPage() {
         clearTimeout(telemetryTimerRef.current)
         telemetryTimerRef.current = undefined
       }
+      if (resetFallbackTimerRef.current !== null) {
+        clearTimeout(resetFallbackTimerRef.current)
+        resetFallbackTimerRef.current = null
+      }
       pendingConesRef.current = null
       pendingTelemetryRef.current = null
 
@@ -159,7 +176,38 @@ export function ThreeDVisualizationPage() {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
                 const datum = normalizeOdometry(value)
-                carPoseRef.current = datum.pose
+                if (resetPendingRef.current) {
+                  if (resetRpcDoneRef.current) {
+                    // Count consecutive messages at approximately the same position.
+                    // The car is stable once it has stopped teleporting (PlayerStart →
+                    // track start). Only then let it through to carPoseRef.
+                    const p = datum.pose.position
+                    const last = resetLastPosRef.current
+                    if (
+                      last !== null &&
+                      Math.hypot(p.x - last.x, p.y - last.y) < RESET_STABLE_DIST
+                    ) {
+                      resetStableCountRef.current += 1
+                      if (resetStableCountRef.current >= RESET_STABLE_REQUIRED) {
+                        resetPendingRef.current = false
+                        resetRpcDoneRef.current = false
+                        resetStableCountRef.current = 0
+                        resetLastPosRef.current = null
+                        if (resetFallbackTimerRef.current !== null) {
+                          clearTimeout(resetFallbackTimerRef.current)
+                          resetFallbackTimerRef.current = null
+                        }
+                        carPoseRef.current = datum.pose
+                      }
+                    } else {
+                      // Position changed — car is still teleporting; reset counter.
+                      resetStableCountRef.current = 1
+                      resetLastPosRef.current = { x: p.x, y: p.y }
+                    }
+                  }
+                } else {
+                  carPoseRef.current = datum.pose
+                }
                 const cmd = controlCmdRef.current
                 const vx = datum.velocity.linear.x
                 const vy = datum.velocity.linear.y
@@ -260,7 +308,8 @@ export function ThreeDVisualizationPage() {
                 const value = reader.readMessage(payload) as Record<string, unknown>
                 const { laps: nextLaps, dooCounter: nextDoo } = normalizeExtraInfo(value)
                 // Transient incomplete/invalid lap samples should not clear the
-                // active segment highlight; keep the last valid lap value.
+                // active segment highlight or reset the lap timer; keep the last
+                // valid lap value.
                 if (nextLaps >= 0) {
                   setLaps(nextLaps)
                 }
@@ -432,10 +481,34 @@ export function ThreeDVisualizationPage() {
           centerline={centerline}
           laps={laps}
           dooCounter={dooCounter}
-          trackFingerprint={trackFingerprint}
-          loadedTrackJson={loadedTrackJson}
           telemetry={telemetry}
           simTimeSecRef={simTimeSecRef}
+          onReset={() => {
+            carPoseRef.current = null
+            controlCmdRef.current = null
+            resetPendingRef.current = true
+            resetRpcDoneRef.current = false
+            resetStableCountRef.current = 0
+            resetLastPosRef.current = null
+            if (resetFallbackTimerRef.current !== null) {
+              clearTimeout(resetFallbackTimerRef.current)
+              resetFallbackTimerRef.current = null
+            }
+          }}
+          onResetComplete={() => {
+            // RPC done — start watching for a stable settled position.
+            resetRpcDoneRef.current = true
+            resetStableCountRef.current = 0
+            resetLastPosRef.current = null
+            // Fallback: force-open the gate after 3 s in case stability is
+            // never reached (e.g. car continuously moving at start position).
+            if (resetFallbackTimerRef.current !== null) clearTimeout(resetFallbackTimerRef.current)
+            resetFallbackTimerRef.current = setTimeout(() => {
+              resetPendingRef.current = false
+              resetRpcDoneRef.current = false
+              resetFallbackTimerRef.current = null
+            }, 3000)
+          }}
         />
       </TrackDataProvider>
     </Box>
@@ -518,21 +591,17 @@ function normalizeTrackCones(value: Record<string, unknown>): ConeDatum[] {
     ) {
       continue
     }
-    // Cones can be knocked over; default to upright.
-    const ori = cone?.pose?.orientation
-    const orientation: Quat =
-      ori &&
-      typeof ori.x === 'number' &&
-      typeof ori.y === 'number' &&
-      typeof ori.z === 'number' &&
-      typeof ori.w === 'number'
-        ? { x: ori.x, y: ori.y, z: ori.z, w: ori.w }
-        : IDENTITY_QUAT
     const color = typeof cone.color === 'number' ? cone.color : FS_CONE_COLOR_UNKNOWN
+    // Always render at the static starting position and upright orientation.
+    // During AirSim reset, getRefereeState() reads cone actors at intermediate
+    // staging positions, producing spurious X/Y/Z values and wrong orientations.
+    // There is no reliable client-side signal for when the physics has settled,
+    // so we never use the live pose for rendering. The dooCounter tracks which
+    // cones were hit; the 3D knocked-pose visualisation is not worth the instability.
     result.push({
-      position: { x: pos.x, y: pos.y, z: pos.z } as Vec3,
+      position: { x: startingPos.x, y: startingPos.y, z: startingPos.z } as Vec3,
       startingPosition: { x: startingPos.x, y: startingPos.y, z: startingPos.z } as Vec3,
-      orientation,
+      orientation: IDENTITY_QUAT,
       color,
     })
   }

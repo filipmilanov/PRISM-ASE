@@ -29,7 +29,8 @@ interface CarModelProps {
  *
  * Front wheels (WHEEL_LF/SUSP_LF and WHEEL_RF/SUSP_RF) are re-parented
  * under steering pivot groups so they can be rotated around the kingpin
- * (Y) axis based on the live control command steering value.
+ * (Z in the Blender Z-up model space) axis based on the live control
+ * command steering value.
  */
 export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: CarModelProps) {
   const { scene } = useGLTF('/models/tuwr_edge.glb')

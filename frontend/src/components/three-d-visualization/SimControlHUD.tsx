@@ -32,9 +32,14 @@ const RESET_CONFIRM_MS = 3000
 interface SimControlHUDProps {
   /** Called synchronously when the user confirms a reset (second click). */
   onReset?: () => void
+  /** Called when the reset RPC resolves (backend is serving fresh state). */
+  onResetComplete?: () => void
 }
 
-export const SimControlHUD = memo(function SimControlHUD({ onReset }: SimControlHUDProps) {
+export const SimControlHUD = memo(function SimControlHUD({
+  onReset,
+  onResetComplete,
+}: SimControlHUDProps) {
   const { t } = useTranslation()
   const { session, contract, status } = useZenohSession()
   const simStatus = useSimStatus()
@@ -132,8 +137,13 @@ export const SimControlHUD = memo(function SimControlHUD({ onReset }: SimControl
     clearResetArm()
     onReset?.()
     setResetBusy(true)
-    void resetSimulation(session, keyExprs.resetSimulation).finally(() => setResetBusy(false))
-  }, [session, keyExprs, resetArmed, clearResetArm, onReset])
+    void resetSimulation(session, keyExprs.resetSimulation)
+      // Notify on both success and failure: on rejection the parent still needs
+      // to release the odometry gate, otherwise carPoseRef would stay frozen.
+      .then(() => onResetComplete?.())
+      .catch(() => onResetComplete?.())
+      .finally(() => setResetBusy(false))
+  }, [session, keyExprs, resetArmed, clearResetArm, onReset, onResetComplete])
 
   // Space bar → play/pause. Skipped when focus is inside any text-entry element.
   // handlePauseToggle self-guards via pauseInFlightRef, so no extra check needed here.

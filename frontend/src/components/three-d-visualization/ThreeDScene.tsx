@@ -78,6 +78,7 @@ interface ThreeDSceneProps {
   cones: ConeDatum[]
   centerline: Vec3[]
   laps: number
+  dooCounter: number
   trackFingerprint: string | null
   loadedTrackJson: string | null
   telemetry: TelemetrySnapshot | null
@@ -90,6 +91,7 @@ export function ThreeDScene({
   cones,
   centerline,
   laps,
+  dooCounter,
   trackFingerprint: _trackFingerprint,
   loadedTrackJson: _loadedTrackJson,
   telemetry,
@@ -416,7 +418,7 @@ export function ThreeDScene({
                     centerlinePoints={centerline}
                     halfWidth={halfWidth}
                     segments={segments}
-                    hoveredSegmentIndex={hoveredSegmentIndex}
+                    hoveredSegmentIndex={null}
                     selectedSegmentIndex={null}
                     activeSegmentIndex={segments.length <= 1 ? null : activeSegmentIndex}
                   />
@@ -624,7 +626,7 @@ export function ThreeDScene({
         onClose={() => ctx.setOptimizerToast(null)}
       />
       <SimControlHUD onReset={() => setLapTimerResetKey((k) => k + 1)} />
-      <LapTimer laps={laps} simTimeSecRef={simTimeSecRef} resetKey={lapTimerResetKey} />
+      <LapTimer laps={laps} dooCounter={dooCounter} simTimeSecRef={simTimeSecRef} resetKey={lapTimerResetKey} />
     </Box>
   )
 }

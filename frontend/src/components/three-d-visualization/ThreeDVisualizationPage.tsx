@@ -42,6 +42,7 @@ export function ThreeDVisualizationPage() {
   const [cones, setCones] = useState<ConeDatum[]>([])
   const [centerline, setCenterline] = useState<Vec3[]>([])
   const [laps, setLaps] = useState<number>(-1)
+  const [dooCounter, setDooCounter] = useState<number>(0)
   const [trackFingerprint, setTrackFingerprint] = useState<string | null>(null)
   const [loadedTrackJson, setLoadedTrackJson] = useState<string | null>(null)
 
@@ -257,12 +258,13 @@ export function ThreeDVisualizationPage() {
               try {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
-                const nextLaps = normalizeExtraInfo(value).laps
+                const { laps: nextLaps, dooCounter: nextDoo } = normalizeExtraInfo(value)
                 // Transient incomplete/invalid lap samples should not clear the
                 // active segment highlight; keep the last valid lap value.
                 if (nextLaps >= 0) {
                   setLaps(nextLaps)
                 }
+                setDooCounter(nextDoo)
               } catch {
                 /* ignore */
               }
@@ -429,6 +431,7 @@ export function ThreeDVisualizationPage() {
           cones={cones}
           centerline={centerline}
           laps={laps}
+          dooCounter={dooCounter}
           trackFingerprint={trackFingerprint}
           loadedTrackJson={loadedTrackJson}
           telemetry={telemetry}

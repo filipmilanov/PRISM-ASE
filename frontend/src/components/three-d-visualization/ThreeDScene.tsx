@@ -17,9 +17,11 @@ import { useTrackData } from '../../context/TrackDataContext'
 import Box from '@mui/material/Box'
 import { InfiniteGrid } from './InfiniteGrid'
 import { CarModel } from './CarModel'
+import { CarPoseDriver } from './CarPoseDriver'
+import { createCarRenderPose, type CarRenderPose } from './carRenderPose'
 import { ConeModels, type ConeDatum } from './ConeModels'
 import { LoadingSpinner } from './LoadingSpinner'
-import { CameraController, type CameraControllerHandle } from './CameraController'
+import { CameraController, type CameraControllerHandle, type CameraMode } from './CameraController'
 import { CameraToggleHUD } from './CameraToggleHUD'
 import { ModeToggleHUD } from './ModeToggleHUD'
 import { EditorModeToggleHUD } from './EditorModeToggleHUD'
@@ -99,6 +101,10 @@ export function ThreeDScene({
 }: ThreeDSceneProps) {
   const { t } = useTranslation()
   const ctx = useTrackData()
+
+  // Shared smoothed car pose (three.js space). CarPoseDriver damps it toward the
+  // raw odometry each frame; the car mesh and the chase camera both read it.
+  const carRenderPoseRef = useRef<CarRenderPose>(createCarRenderPose())
 
   const cameraRef = useRef<CameraControllerHandle>(null)
   const currentSRef = useRef<number | null>(null)
@@ -191,7 +197,7 @@ export function ThreeDScene({
 
   const [isFreeCamera, setIsFreeCamera] = useState(true)
 
-  const handleCameraModeChange = useCallback((mode: 'free' | 'chase') => {
+  const handleCameraModeChange = useCallback((mode: CameraMode) => {
     setIsFreeCamera(mode === 'free')
   }, [])
 
@@ -373,6 +379,9 @@ export function ThreeDScene({
       >
         {/* Defer all rendering until GLB assets are loaded. */}
         <Suspense fallback={<LoadingSpinner />}>
+          {/* First useFrame in the tree: updates the shared smoothed car pose
+              before the car mesh and chase camera read it the same frame. */}
+          <CarPoseDriver sourceRef={carPoseRef} renderRef={carRenderPoseRef} />
           <fog attach="fog" args={[SCENE_BG, FOG_NEAR, FOG_FAR]} />
 
           <hemisphereLight args={[HEMI_SKY_COLOR, HEMI_GROUND_COLOR, HEMI_INTENSITY]} />
@@ -397,7 +406,7 @@ export function ThreeDScene({
           {isViewer && (
             <>
               <ConeModels cones={cones} />
-              <CarModel carPoseRef={carPoseRef} controlCmdRef={controlCmdRef} />
+              <CarModel renderPoseRef={carRenderPoseRef} controlCmdRef={controlCmdRef} />
               {centerline.length >= 2 && (
                 <>
                   <TrackLines
@@ -489,7 +498,7 @@ export function ThreeDScene({
 
           <CameraController
             ref={cameraRef}
-            carPoseRef={carPoseRef}
+            carRenderPoseRef={carRenderPoseRef}
             active={isViewer}
             forceMode={isViewer ? undefined : 'free'}
             orbitDisabled={!isViewer && effectiveHoveredIndex !== null}

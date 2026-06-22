@@ -114,6 +114,7 @@
     "waitingForConnection": "Warte auf Zenoh-Verbindung...",
     "freeCamera": "Freie Kamera",
     "chaseCamera": "Verfolgungskamera",
+    "overviewCamera": "Übersicht",
     "segmentParamTuning": "Parameter-Abstimmung",
     "segments": "Segmente",
     "noSegmentSelected": "Segment auswählen, um Parameter abzustimmen",

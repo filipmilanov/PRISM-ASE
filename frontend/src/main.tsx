@@ -41,11 +41,7 @@ import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnec
 
 const TelemetryView = lazy(() => import('./components/telemetry-view/TelemetryView.tsx'))
 const RosTopicsView = lazy(() => import('./components/ros-topics/RosTopicsView.tsx'))
-const ThreeDVisualizationPage = lazy(() =>
-  import('./components/three-d-visualization/index.ts').then((m) => ({
-    default: m.ThreeDVisualizationPage,
-  })),
-)
+const ThreeDVisualizationPage = lazy(() => import('./pages/ThreeDVisualizationPage.tsx'))
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
 import { ZenohSessionProvider } from './context/ZenohSessionContext'
 import { ParameterStateProvider } from './context/ParameterStateContext'

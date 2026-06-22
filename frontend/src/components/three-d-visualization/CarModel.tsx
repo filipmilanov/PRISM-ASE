@@ -3,8 +3,7 @@ import type { MutableRefObject } from 'react'
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { enuPositionToThreeInto, enuQuatToThreeInto } from './coords'
-import type { Pose3D } from '../../zenoh/types'
+import type { CarRenderPose } from './carRenderPose'
 
 const MAX_STEER_RAD = Math.PI / 6 // 30° — typical formula student max steering angle
 
@@ -15,7 +14,8 @@ interface ControlCmd {
 }
 
 interface CarModelProps {
-  carPoseRef: MutableRefObject<Pose3D | null>
+  /** Shared smoothed render pose (three.js space) driven by CarPoseDriver. */
+  renderPoseRef: MutableRefObject<CarRenderPose>
   controlCmdRef: MutableRefObject<ControlCmd | null>
 }
 
@@ -24,7 +24,7 @@ interface CarModelProps {
  * The ENU→three conversion (coords.ts) aligns the Blender Z-up model.
  * Hidden until the first odometry message.
  *
- * Pose is read from a ref and applied imperatively in useFrame so
+ * The smoothed pose is read from a ref and applied imperatively in useFrame so
  * odometry (~250 Hz) never triggers React re-renders.
  *
  * Front wheels (WHEEL_LF/SUSP_LF and WHEEL_RF/SUSP_RF) are re-parented
@@ -32,7 +32,7 @@ interface CarModelProps {
  * (Z in the Blender Z-up model space) axis based on the live control
  * command steering value.
  */
-export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: CarModelProps) {
+export const CarModel = memo(function CarModel({ renderPoseRef, controlCmdRef }: CarModelProps) {
   const { scene } = useGLTF('/models/tuwr_edge.glb')
 
   // Refs to the steering pivot groups — written after render via useEffect so
@@ -111,13 +111,13 @@ export const CarModel = memo(function CarModel({ carPoseRef, controlCmdRef }: Ca
   useFrame(() => {
     const obj = objectRef.current
     if (!obj) return
-    const pose = carPoseRef.current
-    if (!pose) {
+    const pose = renderPoseRef.current
+    if (!pose.valid) {
       obj.visible = false
       return
     }
-    enuPositionToThreeInto(pose.position, obj.position)
-    enuQuatToThreeInto(pose.orientation, obj.quaternion)
+    obj.position.copy(pose.position)
+    obj.quaternion.copy(pose.quaternion)
     obj.visible = true
 
     const steeringAngle = -(controlCmdRef.current?.steering ?? 0) * MAX_STEER_RAD

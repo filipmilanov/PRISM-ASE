@@ -114,6 +114,7 @@
     "waitingForConnection": "Waiting for Zenoh connection...",
     "freeCamera": "Free Camera",
     "chaseCamera": "Chase Camera",
+    "overviewCamera": "Overview",
     "switchToEditor": "Switch to Editor",
     "switchToViewer": "Switch to Viewer",
     "cameraDisabledInEditor": "Camera mode locked in Editor",

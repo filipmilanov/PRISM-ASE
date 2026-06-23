@@ -83,8 +83,6 @@ interface ThreeDSceneProps {
   dooCounter: number
   telemetry: TelemetrySnapshot | null
   simTimeSecRef: MutableRefObject<number>
-  onReset?: () => void
-  onResetComplete?: () => void
 }
 
 export function ThreeDScene({
@@ -96,8 +94,6 @@ export function ThreeDScene({
   dooCounter,
   telemetry,
   simTimeSecRef,
-  onReset,
-  onResetComplete,
 }: ThreeDSceneProps) {
   const { t } = useTranslation()
   const ctx = useTrackData()
@@ -112,7 +108,6 @@ export function ThreeDScene({
   const isCurrentSplitValidRef = useRef(false)
   const closestBoundaryIndexRef = useRef<number | null>(null)
   const [mode, setMode] = useState<'viewer' | 'editor'>('viewer')
-  const [lapTimerResetKey, setLapTimerResetKey] = useState(0)
   const [editorSubMode, setEditorSubMode] = useState<'split-merge' | 'select-edit'>('split-merge')
   const { setMode: setTrackDataMode, refreshOptimizerStatus } = ctx
   useEffect(() => {
@@ -638,19 +633,8 @@ export function ThreeDScene({
         message={ctx.optimizerToast?.message ?? ''}
         onClose={() => ctx.setOptimizerToast(null)}
       />
-      <SimControlHUD
-        onReset={() => {
-          setLapTimerResetKey((k) => k + 1)
-          onReset?.()
-        }}
-        onResetComplete={onResetComplete}
-      />
-      <LapTimer
-        laps={laps}
-        dooCounter={dooCounter}
-        simTimeSecRef={simTimeSecRef}
-        resetKey={lapTimerResetKey}
-      />
+      <SimControlHUD />
+      <LapTimer laps={laps} dooCounter={dooCounter} simTimeSecRef={simTimeSecRef} />
     </Box>
   )
 }

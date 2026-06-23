@@ -3,20 +3,16 @@ import { useTranslation } from 'react-i18next'
 import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
-import CircularProgress from '@mui/material/CircularProgress'
 import PauseIcon from '@mui/icons-material/Pause'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
-import RestartAltIcon from '@mui/icons-material/RestartAlt'
-import { pauseSimulation, resetSimulation } from '../../lib/simControl'
+import { pauseSimulation } from '../../lib/simControl'
 import { useZenohSession, useSimStatus } from '../../context/useZenohSession'
 import { contractKeyExprs } from '../../lib/contractKeyExprs'
 import { hudIconButtonSx } from './hudStyles'
 
-const RESET_CONFIRM_MS = 3000
-
 /**
- * Compact play/pause + restart buttons rendered as a HUD overlay in the
- * bottom-left corner of the 3D view.
+ * Compact play/pause button rendered as a HUD overlay in the bottom-left
+ * corner of the 3D view.
  *
  * Play/pause uses optimistic state: the icon flips immediately on click and
  * is cleared once the Zenoh subscription confirms the new server state.
@@ -24,22 +20,9 @@ const RESET_CONFIRM_MS = 3000
  * A synchronous ref (not React state) blocks a second RPC until the first
  * completes, preventing double-send on rapid clicks or space-bar repeats.
  *
- * Reset requires a two-step click: first click arms (button turns red),
- * second click within 3 s confirms.
- *
  * Space bar toggles play/pause; ignored when focus is inside a text input.
  */
-interface SimControlHUDProps {
-  /** Called synchronously when the user confirms a reset (second click). */
-  onReset?: () => void
-  /** Called when the reset RPC resolves (backend is serving fresh state). */
-  onResetComplete?: () => void
-}
-
-export const SimControlHUD = memo(function SimControlHUD({
-  onReset,
-  onResetComplete,
-}: SimControlHUDProps) {
+export const SimControlHUD = memo(function SimControlHUD() {
   const { t } = useTranslation()
   const { session, contract, status } = useZenohSession()
   const simStatus = useSimStatus()
@@ -75,11 +58,6 @@ export const SimControlHUD = memo(function SimControlHUD({
   // delay that would let a fast double-press slip through with useState.
   const pauseInFlightRef = useRef(false)
 
-  // Reset button state (non-optimistic: keep spinner until the RPC resolves).
-  const [resetBusy, setResetBusy] = useState(false)
-  const [resetArmed, setResetArmed] = useState(false)
-  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
   // Once the server subscription confirms the new state, drop the optimistic value.
   useEffect(() => {
     if (optimisticPaused !== null && paused === optimisticPaused) {
@@ -87,21 +65,6 @@ export const SimControlHUD = memo(function SimControlHUD({
       setOptimisticPaused(null)
     }
   }, [paused, optimisticPaused])
-
-  const clearResetArm = useCallback(() => {
-    if (resetTimerRef.current !== null) {
-      clearTimeout(resetTimerRef.current)
-      resetTimerRef.current = null
-    }
-    setResetArmed(false)
-  }, [])
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!connected) clearResetArm()
-  }, [connected, clearResetArm])
-
-  useEffect(() => () => clearResetArm(), [clearResetArm])
 
   const handlePauseToggle = useCallback(() => {
     if (!session || !keyExprs || !connectedRef.current || pauseInFlightRef.current) return
@@ -121,29 +84,6 @@ export const SimControlHUD = memo(function SimControlHUD({
         pauseInFlightRef.current = false
       })
   }, [session, keyExprs])
-
-  const handleResetClick = useCallback(() => {
-    if (!session || !keyExprs) return
-
-    if (!resetArmed) {
-      setResetArmed(true)
-      resetTimerRef.current = setTimeout(() => {
-        resetTimerRef.current = null
-        setResetArmed(false)
-      }, RESET_CONFIRM_MS)
-      return
-    }
-
-    clearResetArm()
-    onReset?.()
-    setResetBusy(true)
-    void resetSimulation(session, keyExprs.resetSimulation)
-      // Notify on both success and failure: on rejection the parent still needs
-      // to release the odometry gate, otherwise carPoseRef would stay frozen.
-      .then(() => onResetComplete?.())
-      .catch(() => onResetComplete?.())
-      .finally(() => setResetBusy(false))
-  }, [session, keyExprs, resetArmed, clearResetArm, onReset, onResetComplete])
 
   // Space bar → play/pause. Skipped when focus is inside any text-entry element.
   // handlePauseToggle self-guards via pauseInFlightRef, so no extra check needed here.
@@ -167,8 +107,7 @@ export const SimControlHUD = memo(function SimControlHUD({
 
   if (!keyExprs) return null
 
-  const pauseDisabled = !connected || resetBusy
-  const resetDisabled = !connected || resetBusy
+  const pauseDisabled = !connected
 
   return (
     <Box
@@ -201,31 +140,6 @@ export const SimControlHUD = memo(function SimControlHUD({
             }}
           >
             {displayPaused ? <PlayArrowIcon /> : <PauseIcon />}
-          </IconButton>
-        </span>
-      </Tooltip>
-
-      <Tooltip
-        title={resetArmed ? t('simControl.confirmReset') : t('simControl.reset')}
-        placement="top"
-      >
-        <span>
-          <IconButton
-            onClick={handleResetClick}
-            disabled={resetDisabled}
-            size="medium"
-            sx={{
-              ...hudIconButtonSx,
-              ...(resetArmed
-                ? {
-                    color: 'error.main',
-                    bgcolor: 'rgba(160,30,30,0.35)',
-                    '&:hover': { bgcolor: 'rgba(200,40,40,0.5)', color: 'error.light' },
-                  }
-                : {}),
-            }}
-          >
-            {resetBusy ? <CircularProgress size={20} color="inherit" /> : <RestartAltIcon />}
           </IconButton>
         </span>
       </Tooltip>

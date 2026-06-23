@@ -24,7 +24,7 @@ import { createCarRenderPose, type CarRenderPose } from './carRenderPose'
 import { ConeModels, type ConeDatum } from './ConeModels'
 import { LoadingSpinner } from './LoadingSpinner'
 import { CameraController, type CameraControllerHandle, type CameraMode } from './CameraController'
-import { CameraToggleHUD } from './CameraToggleHUD'
+import { CameraViewMenu } from './CameraViewMenu'
 import { ModeToggleHUD } from './ModeToggleHUD'
 import { TrackLines } from './TrackLines'
 import { EditorCrossSection } from './EditorCrossSection'
@@ -35,7 +35,6 @@ import { hudControlColumnSx, hudIconButtonSx } from './hudStyles'
 import { SegmentListPanel } from './SegmentListPanel'
 import { SegmentParamPanel, type SegmentParamOverride } from './SegmentParamPanel'
 import { ViewerParamPanel } from './ViewerParamPanel'
-import { SimControlHUD } from './SimControlHUD'
 import { TelemetryHUD, type TelemetrySnapshot } from './TelemetryHUD'
 import { LapTimer } from './LapTimer'
 import {
@@ -557,14 +556,12 @@ export function ThreeDScene({
           onStopEditing={handleStopEditing}
         />
       )}
-      {/* Viewer: camera-mode buttons. Editor: editor tools take the same slot. */}
-      {isViewer ? (
-        <CameraToggleHUD cameraRef={cameraRef} activeMode={cameraMode}>
-          {recenterButton}
-        </CameraToggleHUD>
-      ) : (
-        <>
-          <Box sx={hudControlColumnSx}>
+      {/* Right-rail control column: camera-view menu (both modes), then editor tools
+          in the editor, then re-center at the bottom. */}
+      <Box sx={hudControlColumnSx}>
+        <CameraViewMenu cameraRef={cameraRef} activeMode={cameraMode} disabled={!isViewer} />
+        {!isViewer && (
+          <>
             <Tooltip title={editorModeLabel} placement="left">
               <IconButton onClick={handleEditorModeToggle} size="small" sx={hudIconButtonSx}>
                 {isSplitMerge ? <ContentCutIcon /> : <TuneIcon />}
@@ -589,41 +586,43 @@ export function ThreeDScene({
                 </IconButton>
               </span>
             </Tooltip>
-            {recenterButton}
-          </Box>
-          <Menu
-            anchorEl={optimizerMenuAnchor}
-            open={Boolean(optimizerMenuAnchor)}
-            onClose={() => setOptimizerMenuAnchor(null)}
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          </>
+        )}
+        {recenterButton}
+      </Box>
+      {!isViewer && (
+        <Menu
+          anchorEl={optimizerMenuAnchor}
+          open={Boolean(optimizerMenuAnchor)}
+          onClose={() => setOptimizerMenuAnchor(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        >
+          <MenuItem
+            disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mincurv')}
+            onClick={() => {
+              void ctx.optimizeRaceline('mincurv')
+            }}
           >
-            <MenuItem
-              disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mincurv')}
-              onClick={() => {
-                void ctx.optimizeRaceline('mincurv')
-              }}
-            >
-              {t('threeDVisualization.racelineOptimizeMinCurv')}
-            </MenuItem>
-            <MenuItem
-              disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mintime')}
-              onClick={() => {
-                void ctx.optimizeRaceline('mintime')
-              }}
-            >
-              {t('threeDVisualization.racelineOptimizeMinTime')}
-            </MenuItem>
-            <MenuItem
-              disabled={!racelineResetAvailable}
-              onClick={() => {
-                void ctx.resetRacelineToCenterline()
-              }}
-            >
-              {t('threeDVisualization.racelineResetToCenterline')}
-            </MenuItem>
-          </Menu>
-        </>
+            {t('threeDVisualization.racelineOptimizeMinCurv')}
+          </MenuItem>
+          <MenuItem
+            disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mintime')}
+            onClick={() => {
+              void ctx.optimizeRaceline('mintime')
+            }}
+          >
+            {t('threeDVisualization.racelineOptimizeMinTime')}
+          </MenuItem>
+          <MenuItem
+            disabled={!racelineResetAvailable}
+            onClick={() => {
+              void ctx.resetRacelineToCenterline()
+            }}
+          >
+            {t('threeDVisualization.racelineResetToCenterline')}
+          </MenuItem>
+        </Menu>
       )}
       <Toast
         open={ctx.segmentSaveError !== null}
@@ -637,7 +636,6 @@ export function ThreeDScene({
         message={ctx.optimizerToast?.message ?? ''}
         onClose={() => ctx.setOptimizerToast(null)}
       />
-      <SimControlHUD />
       <LapTimer laps={laps} dooCounter={dooCounter} simTimeSecRef={simTimeSecRef} />
     </Box>
   )

@@ -119,6 +119,7 @@
   },
   "threeDVisualization": {
     "waitingForConnection": "Warte auf Zenoh-Verbindung...",
+    "cameraView": "Kameraansicht",
     "freeCamera": "Freie Kamera",
     "chaseCamera": "Verfolgungskamera",
     "overviewCamera": "Vogelperspektive",

@@ -46,6 +46,9 @@ interface CameraControllerProps {
 }
 
 const FREE_RESTORE_RATE = 8
+// Hard cap on a chase/bird's-eye glide so it always hands off to exact tracking,
+// even if the target keeps moving/turning and the eased pose never quite settles.
+const VIEW_TRANSITION_MAX_SEC = 0.8
 
 // Chase camera
 const CHASE_RADIUS_DEFAULT = 30
@@ -77,6 +80,7 @@ const _lookTarget = new THREE.Vector3()
 const _viewUp = new THREE.Vector3()
 const _lookMatrix = new THREE.Matrix4()
 const _destQuat = new THREE.Quaternion()
+const _transitionDelta = new THREE.Vector3()
 
 export const CameraController = forwardRef<CameraControllerHandle, CameraControllerProps>(
   function CameraController(
@@ -147,12 +151,21 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
     // from wherever it currently is toward the per-frame target view.
     const viewTransitionRef = useRef<{
       active: boolean
+      // True on the first frame of a glide, before prevTarget is seeded.
+      fresh: boolean
+      // Seconds elapsed since the glide started (for the hard hand-off cap).
+      elapsed: number
       pos: THREE.Vector3
       quat: THREE.Quaternion
+      // Previous look target, used to follow a moving target (chase) during the glide.
+      prevTarget: THREE.Vector3
     }>({
       active: false,
+      fresh: false,
+      elapsed: 0,
       pos: new THREE.Vector3(),
       quat: new THREE.Quaternion(),
+      prevTarget: new THREE.Vector3(),
     })
 
     const beginViewTransition = useCallback(() => {
@@ -160,6 +173,8 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       vt.pos.copy(camera.position)
       vt.quat.copy(camera.quaternion)
       vt.active = true
+      vt.fresh = true
+      vt.elapsed = 0
       // A fresh chase/overview glide supersedes any in-flight free-camera restore.
       freeRestoreRef.current.active = false
     }, [camera])
@@ -664,14 +679,29 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       const applyView = (up: THREE.Vector3) => {
         const vt = viewTransitionRef.current
         if (vt.active) {
+          // Carry the eased position along with the (possibly moving) look target,
+          // so the glide converges relative to the target rather than perpetually
+          // trailing a moving car — otherwise chase never locks on and wobbles.
+          if (vt.fresh) {
+            vt.fresh = false
+          } else {
+            _transitionDelta.subVectors(_lookTarget, vt.prevTarget)
+            vt.pos.add(_transitionDelta)
+          }
+          vt.prevTarget.copy(_lookTarget)
+          vt.elapsed += dt
+
           _lookMatrix.lookAt(_desiredPos, _lookTarget, up)
           _destQuat.setFromRotationMatrix(_lookMatrix)
           const ra = 1 - Math.exp(-FREE_RESTORE_RATE * dt)
           vt.pos.lerp(_desiredPos, ra)
           vt.quat.slerp(_destQuat, ra)
+          // Hand off to exact tracking once the glide has closed in, or after the
+          // time cap. The steady-state path below sets the precise orientation, so a
+          // residual angle/position at hand-off is negligible.
           if (
-            vt.pos.distanceToSquared(_desiredPos) < 0.0001 &&
-            vt.quat.angleTo(_destQuat) < 0.001
+            vt.pos.distanceToSquared(_desiredPos) < 0.0025 ||
+            vt.elapsed > VIEW_TRANSITION_MAX_SEC
           ) {
             vt.active = false
           } else {

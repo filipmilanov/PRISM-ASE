@@ -14,11 +14,7 @@ import { ThreeDScene } from './ThreeDScene'
 import type { ConeDatum } from './ConeModels'
 import type { Pose3D, Quat, Vec3 } from '../../zenoh/types'
 import { yawFromQuat } from '../../zenoh/types'
-import {
-  CAR_DRIVING_SPEED_THRESHOLD_MPS,
-  FS_CONE_COLOR_UNKNOWN,
-  THIRTY_FPS_FLUSH_INTERVAL_MS,
-} from '../../constants'
+import { FS_CONE_COLOR_UNKNOWN, THIRTY_FPS_FLUSH_INTERVAL_MS } from '../../constants'
 import { createTrackFingerprint, type TrackFingerprintCone } from '../../lib/trackFingerprint'
 import type { TelemetrySnapshot } from './TelemetryHUD'
 
@@ -43,11 +39,6 @@ export function ThreeDVisualizationPage() {
   // confirm, cleared once the RPC resolves (reset() + loadTrack() are both
   // done at that point, so the next odometry is already at track start).
   const resetPendingRef = useRef(false)
-  // Latches true once the car has started driving since the last reset. Before
-  // this, cones are pinned to their starting positions (any movement is a
-  // reset/staging artifact); after it, live cone poses are trusted so
-  // knocked-over cones render correctly regardless of how far they're flung.
-  const carHasDrivenRef = useRef(false)
   const [cones, setCones] = useState<ConeDatum[]>([])
   const [centerline, setCenterline] = useState<Vec3[]>([])
   const [laps, setLaps] = useState<number>(-1)
@@ -179,11 +170,6 @@ export function ThreeDVisualizationPage() {
                 const vx = datum.velocity.linear.x
                 const vy = datum.velocity.linear.y
                 const speedMps = Math.hypot(vx, vy)
-                // Once the car is clearly moving, trust live cone poses from here on
-                // (until the next reset clears this latch).
-                if (!carHasDrivenRef.current && speedMps > CAR_DRIVING_SPEED_THRESHOLD_MPS) {
-                  carHasDrivenRef.current = true
-                }
                 pendingTelemetryRef.current = {
                   speedMps,
                   yawDeg: (yawFromQuat(datum.pose.orientation) * 180) / Math.PI,
@@ -222,7 +208,7 @@ export function ThreeDVisualizationPage() {
               try {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
-                const nextCones = normalizeTrackCones(value, carHasDrivenRef.current)
+                const nextCones = normalizeTrackCones(value)
                 pendingConesRef.current = nextCones
                 // Centerline is static track geometry. Only push to state on change.
                 const nextCenterline = extractCenterlinePoints(value)
@@ -459,7 +445,6 @@ export function ThreeDVisualizationPage() {
           onReset={() => {
             controlCmdRef.current = null
             resetPendingRef.current = true
-            carHasDrivenRef.current = false
           }}
           onResetComplete={() => {
             resetPendingRef.current = false
@@ -554,7 +539,7 @@ function extractCenterlinePoints(value: Record<string, unknown>): Vec3[] {
     .map((p) => ({ x: p.x, y: p.y, z: p.z }) as Vec3)
 }
 
-function normalizeTrackCones(value: Record<string, unknown>, carHasDriven: boolean): ConeDatum[] {
+function normalizeTrackCones(value: Record<string, unknown>): ConeDatum[] {
   const msg = value as unknown as TrackMessage
   const track = msg.track
   if (!track || !Array.isArray(track)) return []
@@ -578,21 +563,6 @@ function normalizeTrackCones(value: Record<string, unknown>, carHasDriven: boole
     }
     const color = typeof cone.color === 'number' ? cone.color : FS_CONE_COLOR_UNKNOWN
     const starting = { x: startingPos.x, y: startingPos.y, z: startingPos.z } as Vec3
-
-    // Before the car has driven this run, any cone displacement is a reset/staging
-    // artifact (AirSim shuffles cone actors to spurious positions after a reset,
-    // with no reliable "settled" signal), so pin cones to their starting pose.
-    // Once the car has started driving, trust the live physics pose so cones the
-    // car knocks over render correctly — no matter how far they're flung.
-    if (!carHasDriven) {
-      result.push({
-        position: starting,
-        startingPosition: starting,
-        orientation: IDENTITY_QUAT,
-        color,
-      })
-      continue
-    }
 
     const liveOri: Quat =
       ori &&

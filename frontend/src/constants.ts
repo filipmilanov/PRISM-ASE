@@ -29,11 +29,6 @@ export const SCENE_BG = '#262a30'
 
 export const FALLBACK_TRACK_HALF_WIDTH_M = 2.5
 export const TRACK_CONE_OUTLIER_DISTANCE_M = 20
-// Speed (m/s) above which the car is considered to have started driving since
-// the last reset. Before this, cone movement is treated as a reset/staging
-// artifact and cones render at their starting positions; once the car has
-// driven, live cone poses are trusted so knocked-over cones display correctly.
-export const CAR_DRIVING_SPEED_THRESHOLD_MPS = 0.5
 export const GEOMETRY_DUPLICATE_POINT_EPSILON_SQ = 1e-8
 export const GEOMETRY_DEGENERATE_SEGMENT_EPSILON_SQ = 1e-12
 export const GEOMETRY_DIRECTION_EPSILON = 1e-6

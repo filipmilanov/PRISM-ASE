@@ -9,7 +9,6 @@ import {
   FS_CONE_COLOR_ORANGE_BIG,
   FS_CONE_COLOR_ORANGE_SMALL,
 } from '../../constants'
-
 /** A single cone from the track message. */
 export interface ConeDatum {
   /** Live FSDS physics pose, used for rendering knocked/moved cones. */
@@ -29,10 +28,10 @@ interface ConeModelsProps {
 
 /** Model paths keyed by cone color enum value. */
 const CONE_MODEL_PATHS: Record<number, string> = {
-  [FS_CONE_COLOR_BLUE]: '/models/traffic-cone-mini-blue.glb',
-  [FS_CONE_COLOR_YELLOW]: '/models/traffic-cone-mini-yellow.glb',
-  [FS_CONE_COLOR_ORANGE_BIG]: '/models/traffic-cone-big-orange.glb',
-  [FS_CONE_COLOR_ORANGE_SMALL]: '/models/traffic-cone-mini-orange.glb',
+  [FS_CONE_COLOR_BLUE]: '/models/traffic-cone-mini-blue.min.glb',
+  [FS_CONE_COLOR_YELLOW]: '/models/traffic-cone-mini-yellow.min.glb',
+  [FS_CONE_COLOR_ORANGE_BIG]: '/models/traffic-cone-big-orange.min.glb',
+  [FS_CONE_COLOR_ORANGE_SMALL]: '/models/traffic-cone-mini-orange.min.glb',
 }
 
 const SUPPORTED_COLORS = [
@@ -56,7 +55,7 @@ export const ConeModels = memo(function ConeModels({ cones }: ConeModelsProps) {
       if (cone.color in byColor) {
         byColor[cone.color].push({ position: cone.position, orientation: cone.orientation })
       }
-      // UNKNOWN is skipped.
+      // UNKNOWN / unrecognized colors are skipped.
     }
     return byColor
   }, [cones])
@@ -160,7 +159,7 @@ const ConeInstancedGroup = memo(function ConeInstancedGroup({
         mesh.instanceMatrix.needsUpdate = true
         if (boundingSphere) {
           mesh.boundingSphere = boundingSphere
-          mesh.frustumCulled = true
+          mesh.frustumCulled = false
         }
       }
     }
@@ -177,6 +176,7 @@ const ConeInstancedGroup = memo(function ConeInstancedGroup({
             meshRefs.current[idx] = m
           }}
           args={[part.geometry, part.material, count]}
+          frustumCulled={false}
         />
       ))}
     </>

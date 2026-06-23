@@ -9,6 +9,7 @@ import {
   type ParamSpec,
 } from '../lib/parameterService'
 import { contractKeyExprs } from '../lib/contractKeyExprs'
+import { createSubscriptionScope } from '../lib/zenoh-subscription'
 
 // ---------------------------------------------------------------------------
 // Context shape
@@ -56,8 +57,9 @@ function parameterKeyExprs(contract: Parameters<typeof contractKeyExprs>[0]) {
 // ---------------------------------------------------------------------------
 
 export function ParameterStateProvider({ children }: { children: React.ReactNode }) {
-  const { status, session, contract } = useZenohSession()
+  const { status, session, contract, controlSession, controlStatus } = useZenohSession()
   const connected = status === 'connected'
+  const serviceSession = controlStatus === 'connected' ? controlSession : null
   const keyExprs = useMemo(() => parameterKeyExprs(contract), [contract])
 
   const [paramStates, setParamStates] = useState<Map<string, ParamState>>(new Map())
@@ -73,10 +75,10 @@ export function ParameterStateProvider({ children }: { children: React.ReactNode
   // Fetch initial parameter values
   // ------------------------------------------------------------------
   useEffect(() => {
-    if (!session || !connected || !keyExprs) return
+    if (!serviceSession || !connected || !keyExprs) return
     let cancelled = false
     setBusy(true)
-    fetchAllParameters(session, keyExprs)
+    fetchAllParameters(serviceSession, keyExprs)
       .then((states) => {
         if (!cancelled) {
           setParamStates(states)
@@ -95,35 +97,25 @@ export function ParameterStateProvider({ children }: { children: React.ReactNode
     return () => {
       cancelled = true
     }
-  }, [session, connected, keyExprs])
+  }, [serviceSession, connected, keyExprs])
 
   // ------------------------------------------------------------------
   // Subscribe to parameter events for live updates
   // ------------------------------------------------------------------
   useEffect(() => {
     if (!session || !connected || !keyExprs) return
-    let cancelled = false
-    let unsubscribe: (() => void) | null = null
+    const scope = createSubscriptionScope(session, 'parameter-state')
 
-    subscribeParameterEvents(session, keyExprs.parameterEvents, (updates) => {
+    void subscribeParameterEvents(scope, keyExprs.parameterEvents, (updates) => {
       setParamStates((prev) => {
         const next = new Map(prev)
         for (const [name, state] of updates) next.set(name, state)
         return next
       })
-    })
-      .then((fn) => {
-        if (cancelled) {
-          fn() // immediately tear down if the effect already cleaned up
-        } else {
-          unsubscribe = fn
-        }
-      })
-      .catch(() => {})
+    }).catch(() => {})
 
     return () => {
-      cancelled = true
-      unsubscribe?.()
+      scope.deactivate()
     }
   }, [session, connected, keyExprs])
 
@@ -133,10 +125,10 @@ export function ParameterStateProvider({ children }: { children: React.ReactNode
 
   const commitEdit = useCallback(
     async (name: string, spec: ParamSpec, value: number | boolean): Promise<string | null> => {
-      if (!session || !keyExprs) return 'Not connected'
+      if (!serviceSession || !keyExprs) return 'Not connected'
 
       try {
-        const result = await setParameter(session, keyExprs, spec, value)
+        const result = await setParameter(serviceSession, keyExprs, spec, value)
         if (result.successful) {
           setParamStates((prev) => {
             const next = new Map(prev)
@@ -151,15 +143,15 @@ export function ParameterStateProvider({ children }: { children: React.ReactNode
         return err instanceof Error ? err.message : 'RPC failed'
       }
     },
-    [session, keyExprs],
+    [serviceSession, keyExprs],
   )
 
   const refreshParams = useCallback(async () => {
-    if (!session || !keyExprs) return
+    if (!serviceSession || !keyExprs) return
     setBusy(true)
     setStatusMsg(null)
     try {
-      const states = await fetchAllParameters(session, keyExprs)
+      const states = await fetchAllParameters(serviceSession, keyExprs)
       setParamStates(states)
     } catch (err) {
       setStatusMsg({
@@ -169,7 +161,7 @@ export function ParameterStateProvider({ children }: { children: React.ReactNode
     } finally {
       setBusy(false)
     }
-  }, [session, keyExprs])
+  }, [serviceSession, keyExprs])
 
   // ------------------------------------------------------------------
   // Context value

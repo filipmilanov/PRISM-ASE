@@ -6,6 +6,7 @@
 import type { Sample, Session } from '@eclipse-zenoh/zenoh-ts'
 import { getReader, getWriter } from './cdr'
 import { callService, ZenohQueryTransport } from './zenoh-client'
+import type { SubscriptionScope } from './zenoh-subscription'
 
 export type SimControlKeyExpressions = {
   pauseSimulation: string
@@ -77,29 +78,21 @@ export type SimStatus = {
 }
 
 export async function subscribeSimStatus(
-  session: Session,
+  scope: SubscriptionScope,
   keyExpr: string,
   onStatus: (status: SimStatus) => void,
-): Promise<{ unsubscribe: () => Promise<void> }> {
+): Promise<void> {
   const wildcardKeyExpr = `${keyExpr}/**`
   const reader = getReader('std_msgs/String')
 
-  const subscriber = await session.declareSubscriber(wildcardKeyExpr, {
-    handler: (sample: Sample) => {
-      try {
-        const payload = sample.payload().toBytes()
-        const msg = reader.readMessage(payload) as { data: string }
-        const status = JSON.parse(msg.data) as SimStatus
-        onStatus(status)
-      } catch {
-        // Ignore malformed status messages
-      }
-    },
+  await scope.declare('sim-status', wildcardKeyExpr, (sample: Sample) => {
+    try {
+      const payload = sample.payload().toBytes()
+      const msg = reader.readMessage(payload) as { data: string }
+      const status = JSON.parse(msg.data) as SimStatus
+      onStatus(status)
+    } catch {
+      // Ignore malformed status messages
+    }
   })
-
-  return {
-    unsubscribe: async () => {
-      await subscriber.undeclare()
-    },
-  }
 }

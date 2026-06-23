@@ -1,10 +1,5 @@
 import { useState, useMemo, useRef, memo } from 'react'
 import * as THREE from 'three'
-
-// Reusable temps for cross-section endpoint candidates — avoids two allocations
-// per frame. Cloned into state only when the position moves past the epsilon guard.
-const _tmpCSLeft = new THREE.Vector3()
-const _tmpCSRight = new THREE.Vector3()
 import { useFrame } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
 import { CROSS_SECTION_MERGE_COLOR, CROSS_SECTION_VALID_COLOR } from '../../constants'
@@ -249,21 +244,18 @@ export const EditorCrossSection = memo(function EditorCrossSection({
     // Left perpendicular in XZ: cross(Y-up, forward) = (-fwd.z, 0, fwd.x)
     const y = centerPt.y + CROSS_SECTION_LINE_LIFT
 
-    // Compute candidates into module-level temps; clone only when state must update.
-    _tmpCSLeft.set(centerPt.x + dirX * halfWidth, y, centerPt.z + dirZ * halfWidth)
-    _tmpCSRight.set(centerPt.x - dirX * halfWidth, y, centerPt.z - dirZ * halfWidth)
+    const left = new THREE.Vector3(centerPt.x + dirX * halfWidth, y, centerPt.z + dirZ * halfWidth)
+    const right = new THREE.Vector3(centerPt.x - dirX * halfWidth, y, centerPt.z - dirZ * halfWidth)
 
     // Skip update if endpoints haven't moved meaningfully.
     const prev = prevRef.current
     if (
       prev &&
-      prev.left.distanceToSquared(_tmpCSLeft) < CROSS_SECTION_MOVE_EPSILON_SQ &&
-      prev.right.distanceToSquared(_tmpCSRight) < CROSS_SECTION_MOVE_EPSILON_SQ
+      prev.left.distanceToSquared(left) < CROSS_SECTION_MOVE_EPSILON_SQ &&
+      prev.right.distanceToSquared(right) < CROSS_SECTION_MOVE_EPSILON_SQ
     ) {
       return
     }
-    const left = _tmpCSLeft.clone()
-    const right = _tmpCSRight.clone()
     prevRef.current = { left, right }
     setCrossPoints([left, right])
   })

@@ -1,8 +1,9 @@
-import { Config, QueryTarget, ReplyError, Sample, Session } from '@eclipse-zenoh/zenoh-ts'
+import { Config, Priority, QueryTarget, ReplyError, Sample, Session } from '@eclipse-zenoh/zenoh-ts'
 import { Duration } from 'typed-duration'
 import {
   NANOSECONDS_PER_MILLISECOND,
   ZENOH_CLIENT_GID_BYTES,
+  ZENOH_QUERY_CLIENT_TIMEOUT_BUFFER_MS,
   ZENOH_QUERY_ATTACHMENT_BYTES,
   ZENOH_QUERY_GID_LENGTH_OFFSET,
   ZENOH_QUERY_GID_OFFSET,
@@ -100,22 +101,54 @@ export class ZenohQueryTransport implements ServiceTransport {
       attachment: this.buildAttachment(),
       timeout: milliseconds.of(this.timeoutMs),
       target: QueryTarget.ALL_COMPLETE,
+      // Use express push + INTERACTIVE_HIGH to bypass the batching send buffer.
+      express: true,
+      priority: Priority.INTERACTIVE_HIGH,
     })
     if (!receiver) {
       throw new ServiceCallError(`session.get returned no receiver for ${keyExpr}`)
     }
-    for await (const reply of receiver) {
-      const result = reply.result()
-      if (result instanceof Sample) {
-        return result.payload().toBytes()
-      }
-      if (result instanceof ReplyError) {
-        throw new ServiceCallError(
-          `service ${keyExpr} returned error: ${result.payload().toString()}`,
-          result.payload().toBytes(),
-        )
+
+    // Client timeout: the final QueryResponse must drain through queued streaming data on the TCP link.
+    const clientTimeoutMs = this.timeoutMs + ZENOH_QUERY_CLIENT_TIMEOUT_BUFFER_MS
+    const iterator = receiver[Symbol.asyncIterator]()
+    let timeoutId: ReturnType<typeof setTimeout> | null = null
+    try {
+      const result = await Promise.race([
+        (async (): Promise<Uint8Array> => {
+          while (true) {
+            const next = await iterator.next()
+            if (next.done) break
+            const reply = next.value
+            const r = reply.result()
+            if (r instanceof Sample) {
+              return r.payload().toBytes()
+            }
+            if (r instanceof ReplyError) {
+              throw new ServiceCallError(
+                `service ${keyExpr} returned error: ${r.payload().toString()}`,
+                r.payload().toBytes(),
+              )
+            }
+          }
+          throw new ServiceCallError(`no reply received for ${keyExpr}`)
+        })(),
+        new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(() => {
+            void iterator.return?.()
+            reject(
+              new ServiceCallError(
+                `service call to ${keyExpr} timed out after ${clientTimeoutMs}ms`,
+              ),
+            )
+          }, clientTimeoutMs)
+        }),
+      ])
+      return result
+    } finally {
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId)
       }
     }
-    throw new ServiceCallError(`no reply received for ${keyExpr}`)
   }
 }

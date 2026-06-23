@@ -157,7 +157,7 @@ export function closestPointOnPolyline(
   let bestDist = Infinity
   let bestIndex = 0
   let bestT = 0
-  const bestPoint = _tmpBestPoint
+  const bestPoint = new THREE.Vector3()
 
   for (let i = 0; i < threePoints.length - 1; i++) {
     const a = threePoints[i]
@@ -301,6 +301,3 @@ const _tmpV2 = new THREE.Vector3()
 const _tmpV3 = new THREE.Vector3()
 const _tmpV4 = new THREE.Vector3()
 const _tmpVDir = new THREE.Vector3()
-// Shared output for closestPointOnPolyline — safe because the function is called once
-// per frame from EditorCrossSection.useFrame and the result is consumed immediately.
-const _tmpBestPoint = new THREE.Vector3()

@@ -4,6 +4,7 @@ import type { Plugin } from 'vite'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import wasm from 'vite-plugin-wasm'
+import { gltfCompressPlugin } from './vite-plugin-gltf-compress'
 
 const PROTOCOL_SOURCE = resolve(__dirname, '../ros2-dv-stack/contracts/protocol.json')
 
@@ -49,7 +50,16 @@ function suppressSourcemapWarningsPlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [wasm(), react(), protocolPlugin(), suppressSourcemapWarningsPlugin()],
+  server: {
+    host: '0.0.0.0',
+  },
+  plugins: [
+    wasm(),
+    react(),
+    protocolPlugin(),
+    suppressSourcemapWarningsPlugin(),
+    gltfCompressPlugin(),
+  ],
   optimizeDeps: {
     exclude: ['@eclipse-zenoh/zenoh-ts'], // Browser-only with WASM
     include: ['channel-ts'],

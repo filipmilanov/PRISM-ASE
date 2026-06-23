@@ -33,11 +33,6 @@ export interface TrackSegment {
 
 export type SplitBoundary = number
 
-/** Initial state: no explicit user-created segment boundaries. */
-export function createInitialBoundaries(): SplitBoundary[] {
-  return []
-}
-
 /**
  * Derive circular track segments from explicit user-created boundaries.
  * A closed loop needs at least two boundaries before it can be divided.
@@ -54,14 +49,6 @@ export function deriveSegments(boundaries: SplitBoundary[]): TrackSegment[] {
     })
   }
   return segments
-}
-
-/** Length of a segment in meters. Handles wrap-around (s0 > s1). */
-export function segmentLengthMeters(seg: TrackSegment, totalLength: number): number {
-  if (seg.s0 <= seg.s1) {
-    return (seg.s1 - seg.s0) * totalLength
-  }
-  return (1 - seg.s0 + seg.s1) * totalLength
 }
 
 /**
@@ -82,21 +69,6 @@ export function findSegmentContaining(
     }
   }
   return null
-}
-
-/**
- * Check whether splitting the segment at s would produce two segments each
- * at least MIN_SEGMENT_LENGTH_M meters long. Handles wrap-around segments.
- */
-export function isSplitValid(segment: TrackSegment, s: number, totalLength: number): boolean {
-  const segLen = segmentLengthMeters(segment, totalLength)
-
-  // Distance along the track from s0 to s, handling wrap-around.
-  const distFromS0 =
-    s >= segment.s0 ? (s - segment.s0) * totalLength : (s + 1 - segment.s0) * totalLength
-
-  const distToS1 = segLen - distFromS0
-  return distFromS0 >= MIN_SEGMENT_LENGTH_M && distToS1 >= MIN_SEGMENT_LENGTH_M
 }
 
 /**

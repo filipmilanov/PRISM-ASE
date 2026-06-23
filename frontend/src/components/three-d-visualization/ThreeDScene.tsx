@@ -364,6 +364,11 @@ export function ThreeDScene({
       }}
     >
       <Canvas
+        // Cap the device pixel ratio: the scene is fragment-heavy (fog, shadows,
+        // transparency, the full-screen grid shader), so rendering at native 2–3×
+        // DPR on hi-DPI screens roughly quadruples shaded pixels for little visual
+        // gain. 1.5 keeps it crisp while protecting frame rate.
+        dpr={[1, 1.5]}
         gl={{
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: TONE_MAPPING_EXPOSURE,

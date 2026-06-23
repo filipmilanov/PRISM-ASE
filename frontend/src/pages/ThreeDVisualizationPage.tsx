@@ -112,8 +112,12 @@ export function ThreeDVisualizationPage() {
       const coneList = pendingConesRef.current
       if (coneList !== null) {
         pendingConesRef.current = null
-        // Empty samples are transient partials. Ignore them.
-        setCones((prev) => (coneList.length === 0 ? prev : coneList))
+        // Empty samples are transient partials — ignore them. Otherwise only
+        // commit when a cone actually moved: the track topic publishes
+        // continuously, so without this every flush would hand ConeModels a new
+        // array and force a full instance-matrix + bounding-sphere rebuild ~30×/s
+        // even while the cones are static. Returning `prev` makes React bail out.
+        setCones((prev) => (coneList.length === 0 || conesEqual(prev, coneList) ? prev : coneList))
       }
     }, delay)
   }, [])
@@ -489,6 +493,35 @@ interface TrackMessage {
 }
 
 const IDENTITY_QUAT: Quat = { x: 0, y: 0, z: 0, w: 1 }
+
+// Squared position tolerance (m²) for treating two cone samples as unchanged.
+// (0.01 m)² = 1 cm — well below how far a knocked cone moves, above physics jitter.
+const CONE_POS_EPSILON_SQ = 0.0001
+
+// Cheap per-flush dedup: returns true when both arrays describe the same cones
+// (same count, color, and near-identical pose). Cones are emitted in a stable
+// order, so an index-wise compare is valid; if the order ever changes this just
+// returns false and the cones update as before. O(N), no allocations.
+function conesEqual(a: ConeDatum[], b: ConeDatum[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    const ca = a[i]
+    const cb = b[i]
+    if (ca.color !== cb.color) return false
+    const dx = ca.position.x - cb.position.x
+    const dy = ca.position.y - cb.position.y
+    const dz = ca.position.z - cb.position.z
+    if (dx * dx + dy * dy + dz * dz > CONE_POS_EPSILON_SQ) return false
+    // Quaternion dot near ±1 means the same orientation.
+    const dot =
+      ca.orientation.x * cb.orientation.x +
+      ca.orientation.y * cb.orientation.y +
+      ca.orientation.z * cb.orientation.z +
+      ca.orientation.w * cb.orientation.w
+    if (Math.abs(dot) < 0.9999) return false
+  }
+  return true
+}
 
 // Fast static-track guard: compare centerline arrays by length and endpoints.
 // Track geometry can be large and arrives repeatedly, so avoid per-sample full scans here.

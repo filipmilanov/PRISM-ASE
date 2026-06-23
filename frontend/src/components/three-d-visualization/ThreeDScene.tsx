@@ -10,6 +10,8 @@ import MenuItem from '@mui/material/MenuItem'
 import CircularProgress from '@mui/material/CircularProgress'
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong'
 import AltRouteIcon from '@mui/icons-material/AltRoute'
+import ContentCutIcon from '@mui/icons-material/ContentCut'
+import TuneIcon from '@mui/icons-material/Tune'
 import { ContactShadows, Html } from '@react-three/drei'
 import { Toast } from '../alert/Toast'
 import { enuPositionToThree } from './coords'
@@ -24,13 +26,12 @@ import { LoadingSpinner } from './LoadingSpinner'
 import { CameraController, type CameraControllerHandle, type CameraMode } from './CameraController'
 import { CameraToggleHUD } from './CameraToggleHUD'
 import { ModeToggleHUD } from './ModeToggleHUD'
-import { EditorModeToggleHUD } from './EditorModeToggleHUD'
 import { TrackLines } from './TrackLines'
 import { EditorCrossSection } from './EditorCrossSection'
 import { SeamLines } from './SeamLines'
 import { SegmentShading } from './SegmentShading'
 import { SegmentLabels } from './SegmentLabels'
-import { hudIconButtonSx } from './hudStyles'
+import { hudControlColumnSx, hudIconButtonSx } from './hudStyles'
 import { SegmentListPanel } from './SegmentListPanel'
 import { SegmentParamPanel, type SegmentParamOverride } from './SegmentParamPanel'
 import { ViewerParamPanel } from './ViewerParamPanel'
@@ -190,17 +191,15 @@ export function ThreeDScene({
     return value
   }, [centerline, cones])
 
-  const [isFreeCamera, setIsFreeCamera] = useState(true)
+  const [cameraMode, setCameraMode] = useState<CameraMode>('free')
 
   const handleCameraModeChange = useCallback((mode: CameraMode) => {
-    setIsFreeCamera(mode === 'free')
+    setCameraMode(mode)
   }, [])
 
   const handleReCenter = useCallback(() => {
-    if (centerline.length >= 2 && cameraRef.current) {
-      cameraRef.current.fitTrackInView(centerline, halfWidth)
-    }
-  }, [centerline, halfWidth])
+    cameraRef.current?.recenter()
+  }, [])
 
   const handleSplit = useCallback(
     (s: number) => {
@@ -301,6 +300,20 @@ export function ThreeDScene({
   const handleEditorModeToggle = useCallback(() => {
     setEditorSubMode((prev) => (prev === 'split-merge' ? 'select-edit' : 'split-merge'))
   }, [])
+
+  const editorModeLabel = isSplitMerge
+    ? t('threeDVisualization.editorModeSplitMerge')
+    : t('threeDVisualization.editorModeSelectEdit')
+
+  // Re-center resets the active camera mode to its starting view; it sits at the
+  // bottom of whichever control column is active, in every mode.
+  const recenterButton = (
+    <Tooltip title={t('threeDVisualization.recenterCamera')} placement="left">
+      <IconButton onClick={handleReCenter} size="small" sx={hudIconButtonSx}>
+        <CenterFocusStrongIcon />
+      </IconButton>
+    </Tooltip>
+  )
 
   return (
     <Box
@@ -521,6 +534,7 @@ export function ThreeDScene({
       {isViewer && (
         <ViewerParamPanel
           segmentName={ctx.segmentNames[activeSegmentIndex ?? 0] ?? null}
+          segmented={segments.length > 1}
           overrides={ctx.segmentOverrides[ctx.segmentNames[activeSegmentIndex ?? 0]]}
         />
       )}
@@ -543,33 +557,40 @@ export function ThreeDScene({
           onStopEditing={handleStopEditing}
         />
       )}
-      <CameraToggleHUD
-        cameraRef={cameraRef}
-        disabled={!isViewer}
-        sxTop="var(--prism-camera-toggle-hud-top)"
-      />
-      {!isViewer && <EditorModeToggleHUD mode={editorSubMode} onToggle={handleEditorModeToggle} />}
-      {!isViewer && (
+      {/* Viewer: camera-mode buttons. Editor: editor tools take the same slot. */}
+      {isViewer ? (
+        <CameraToggleHUD cameraRef={cameraRef} activeMode={cameraMode}>
+          {recenterButton}
+        </CameraToggleHUD>
+      ) : (
         <>
-          <Tooltip
-            title={
-              optimizerMenuAvailable
-                ? t('threeDVisualization.racelineOptimizer')
-                : optimizerDisabledReason
-            }
-            placement="left"
-          >
-            <span className="optimizer-trigger-wrap">
-              <IconButton
-                onClick={(event) => setOptimizerMenuAnchor(event.currentTarget)}
-                size="small"
-                disabled={!optimizerMenuAvailable}
-                sx={hudIconButtonSx}
-              >
-                {ctx.optimizerBusy ? <CircularProgress size={20} /> : <AltRouteIcon />}
+          <Box sx={hudControlColumnSx}>
+            <Tooltip title={editorModeLabel} placement="left">
+              <IconButton onClick={handleEditorModeToggle} size="small" sx={hudIconButtonSx}>
+                {isSplitMerge ? <ContentCutIcon /> : <TuneIcon />}
               </IconButton>
-            </span>
-          </Tooltip>
+            </Tooltip>
+            <Tooltip
+              title={
+                optimizerMenuAvailable
+                  ? t('threeDVisualization.racelineOptimizer')
+                  : optimizerDisabledReason
+              }
+              placement="left"
+            >
+              <span style={{ display: 'inline-flex' }}>
+                <IconButton
+                  onClick={(event) => setOptimizerMenuAnchor(event.currentTarget)}
+                  size="small"
+                  disabled={!optimizerMenuAvailable}
+                  sx={hudIconButtonSx}
+                >
+                  {ctx.optimizerBusy ? <CircularProgress size={20} /> : <AltRouteIcon />}
+                </IconButton>
+              </span>
+            </Tooltip>
+            {recenterButton}
+          </Box>
           <Menu
             anchorEl={optimizerMenuAnchor}
             open={Boolean(optimizerMenuAnchor)}
@@ -603,23 +624,6 @@ export function ThreeDScene({
             </MenuItem>
           </Menu>
         </>
-      )}
-      {isFreeCamera && (
-        <Tooltip title={t('threeDVisualization.recenterCamera')} placement="left">
-          <IconButton
-            onClick={handleReCenter}
-            size="small"
-            sx={{
-              position: 'absolute',
-              top: 'var(--prism-recenter-camera-hud-top)',
-              right: 'var(--prism-overlay-panel-gap)',
-              zIndex: 'var(--prism-overlay-panel-z-index)',
-              ...hudIconButtonSx,
-            }}
-          >
-            <CenterFocusStrongIcon />
-          </IconButton>
-        </Tooltip>
       )}
       <Toast
         open={ctx.segmentSaveError !== null}

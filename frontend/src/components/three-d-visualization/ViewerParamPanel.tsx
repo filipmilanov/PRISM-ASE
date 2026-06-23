@@ -21,11 +21,14 @@ import type { SegmentOverrides } from './SegmentParamPanel'
 
 interface ViewerParamPanelProps {
   segmentName: string | null
+  /** Whether the track is actually split into multiple segments. */
+  segmented: boolean
   overrides: SegmentOverrides | undefined
 }
 
 export const ViewerParamPanel = memo(function ViewerParamPanel({
   segmentName,
+  segmented,
   overrides,
 }: ViewerParamPanelProps) {
   const { t } = useTranslation()
@@ -79,7 +82,7 @@ export const ViewerParamPanel = memo(function ViewerParamPanel({
               minWidth: 0,
             }}
           >
-            {displaySegmentName(segmentName)}
+            {segmented ? displaySegmentName(segmentName) : t('threeDVisualization.wholeTrack')}
           </Typography>
         )}
         {busy && <CircularProgress size={12} sx={{ color: 'grey.500', flexShrink: 0 }} />}

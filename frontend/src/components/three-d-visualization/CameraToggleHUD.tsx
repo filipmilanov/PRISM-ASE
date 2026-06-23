@@ -5,7 +5,7 @@ import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import ExploreIcon from '@mui/icons-material/Explore'
 import DirectionsCarIcon from '@mui/icons-material/DirectionsCar'
-import MapIcon from '@mui/icons-material/Map'
+import SatelliteAltIcon from '@mui/icons-material/SatelliteAlt'
 import type { CameraControllerHandle, CameraMode } from './CameraController'
 import { hudIconButtonSx } from './hudStyles'
 
@@ -52,7 +52,7 @@ export function CameraToggleHUD({ cameraRef, disabled = false, sxTop = 12 }: Cam
     },
     {
       mode: 'overview',
-      icon: <MapIcon />,
+      icon: <SatelliteAltIcon />,
       labelKey: disabled
         ? 'threeDVisualization.cameraDisabledInEditor'
         : 'threeDVisualization.overviewCamera',

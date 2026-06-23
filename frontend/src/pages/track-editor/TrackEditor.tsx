@@ -34,13 +34,17 @@ import { useZenohSession } from '../../context/useZenohSession.ts'
 import {
   loadImportedData,
   loadSourceMode,
+  parseFsdsTrackFile,
   parseImportedCones,
   parseImportedTrack,
   saveImportedData,
   saveSourceMode,
 } from '../../components/cone-map/trackStorage'
 import type { ImportedTrackData } from '../../components/cone-map/trackStorage'
-import { trackCrossesConeBoundary } from '../../components/cone-map/trackValidation'
+import {
+  findConeColorViolation,
+  trackCrossesConeBoundary,
+} from '../../components/cone-map/trackValidation'
 import styles from './TrackEditor.module.css'
 
 type HistoryAction =
@@ -227,6 +231,11 @@ export default function TrackEditor() {
       setExportError(t('coneMap.toast.trackOutsideCones'))
       return
     }
+    const colorViolation = findConeColorViolation(renderedTrack, present.cones)
+    if (colorViolation) {
+      setExportError(t(`coneMap.toast.${colorViolation}`))
+      return
+    }
     const payload = {
       cones: present.cones,
       track: renderedTrack,
@@ -268,39 +277,52 @@ export default function TrackEditor() {
     if (!file) return
     try {
       const text = await file.text()
-      const parsed = JSON.parse(text) as { cones?: unknown; track?: unknown }
-      const conesProvided = Object.prototype.hasOwnProperty.call(parsed, 'cones')
-      const trackPoints = parseImportedTrack(parsed.track)
-      if (!trackPoints) {
-        setImportError(t('coneMap.toast.missingTrack'))
-        return
+      const raw = JSON.parse(text)
+
+      let importedCones: ConeData[]
+      let trackPoints: TrackPoint[]
+      let successMessage: string
+
+      const fsds = parseFsdsTrackFile(raw)
+      if (fsds) {
+        importedCones = fsds.cones
+        trackPoints = fsds.track
+        successMessage = t('coneMap.toast.importedConesAndTrack', {
+          cones: importedCones.length,
+          points: trackPoints.length,
+        })
+      } else {
+        const parsed = raw as { cones?: unknown; track?: unknown }
+        const points = parseImportedTrack(parsed.track)
+        if (!points) {
+          setImportError(t('coneMap.toast.missingTrack'))
+          return
+        }
+        trackPoints = points
+
+        if (Object.prototype.hasOwnProperty.call(parsed, 'cones')) {
+          const cones = parseImportedCones(parsed.cones)
+          if (!cones) {
+            setImportError(t('coneMap.toast.invalidFile'))
+            return
+          }
+          importedCones = cones
+          successMessage = t('coneMap.toast.importedConesAndTrack', {
+            cones: cones.length,
+            points: trackPoints.length,
+          })
+        } else {
+          importedCones = []
+          successMessage = t('coneMap.toast.importedTrack', { points: trackPoints.length })
+        }
       }
 
-      dispatch({ type: 'reset', cones: [] })
-      setTrackOverride(null)
+      dispatch({ type: 'reset', cones: importedCones })
       dispatch({ type: 'select', id: null })
       if (moveSelectedEnabled) setMoveSelectedEnabled()
       setEditAnchorEl(null)
       setDeleteOpen(false)
-
-      let importedCones: ConeData[] = []
-      if (conesProvided) {
-        const cones = parseImportedCones(parsed.cones)
-        if (!cones) {
-          setImportError(t('coneMap.toast.invalidFile'))
-          return
-        }
-        importedCones = cones
-        dispatch({ type: 'reset', cones })
-        setImportSuccess(
-          t('coneMap.toast.importedConesAndTrack', {
-            cones: cones.length,
-            points: trackPoints.length,
-          }),
-        )
-      } else {
-        setImportSuccess(t('coneMap.toast.importedTrack', { points: trackPoints.length }))
-      }
+      setImportSuccess(successMessage)
       setTrackOverride(trackPoints)
       setResetToken((value) => value + 1)
       setImportedMode(true)
@@ -320,7 +342,7 @@ export default function TrackEditor() {
   return (
     <Box className={styles.page}>
       <Box className={styles.headerBar}>
-        <Box>
+        <Box className={styles.infoPanel}>
           <Typography variant="h4" className={styles.title}>
             {t('coneMap.title')}
           </Typography>
@@ -351,7 +373,7 @@ export default function TrackEditor() {
             </ToggleButtonGroup>
           </Stack>
         </Box>
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1} className={styles.actionPanel}>
           <Button variant="contained" size="small" onClick={handleImportClick}>
             {t('coneMap.import')}
           </Button>
@@ -361,26 +383,22 @@ export default function TrackEditor() {
           <Button variant="contained" size="small" onClick={handleResetOpen}>
             {t('coneMap.reset')}
           </Button>
+          {hasInputData && (
+            <IconButton
+              size="small"
+              onClick={(e) => setEditAnchorEl(e.currentTarget)}
+              className={styles.editButton}
+              aria-label={t('coneMap.edit')}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
         </Stack>
       </Box>
 
       <Box className={styles.canvasArea}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} className={styles.splitStack}>
           <Paper className={styles.scenePaper}>
-            {/* Top-right edit button */}
-            {hasInputData && (
-              <Box className={styles.editButtonWrap}>
-                <IconButton
-                  size="small"
-                  onClick={(e) => setEditAnchorEl(e.currentTarget)}
-                  className={styles.editButton}
-                  aria-label={t('coneMap.edit')}
-                >
-                  <EditIcon fontSize="small" />
-                </IconButton>
-              </Box>
-            )}
-
             {isImportedEmpty && (
               <Box className={styles.emptyOverlay}>
                 <Typography variant="h6" className={styles.muted}>

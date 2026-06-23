@@ -31,6 +31,79 @@ export function parseImportedCones(value: unknown): ConeData[] | null {
   return cones
 }
 
+function fsdsColorToConeColor(value: unknown): ConeColor {
+  switch (value) {
+    case 1:
+      return 2 // FSDS left (blue) -> Prism blue
+    case 2:
+      return 1 // FSDS right (yellow) -> Prism yellow
+    case 3:
+      return 3 // FSDS mini orange -> Prism orange (small)
+    default:
+      return 0
+  }
+}
+
+// FSDS simulator track files rendering
+export function parseFsdsTrackFile(
+  value: unknown,
+): { cones: ConeData[]; track: TrackPoint[] } | null {
+  if (!value || typeof value !== 'object') return null
+  const record = value as Record<string, unknown>
+  const xs = record.x
+  const ys = record.y
+  const centerline = record.centerline
+  if (!Array.isArray(xs) || !Array.isArray(ys) || !Array.isArray(centerline)) return null
+  if (xs.length !== ys.length) return null
+
+  const colors = Array.isArray(record.color) ? record.color : []
+  const cones: ConeData[] = []
+  for (let i = 0; i < xs.length; i += 1) {
+    const x = xs[i]
+    const y = ys[i]
+    if (typeof x !== 'number' || typeof y !== 'number') return null
+    cones.push({
+      id: `import:${i}`,
+      x,
+      y,
+      color: fsdsColorToConeColor(colors[i]),
+      source: 'manual',
+    })
+  }
+
+  const startFinish = record.start_finish_line
+  if (Array.isArray(startFinish)) {
+    startFinish.forEach((point, i) => {
+      if (Array.isArray(point) && typeof point[0] === 'number' && typeof point[1] === 'number') {
+        cones.push({
+          id: `import:sf:${i}`,
+          x: point[0],
+          y: point[1],
+          color: 4, // orange (big)
+          source: 'manual',
+        })
+      }
+    })
+  }
+
+  const track: TrackPoint[] = []
+  for (const point of centerline) {
+    if (Array.isArray(point)) {
+      if (typeof point[0] !== 'number' || typeof point[1] !== 'number') return null
+      track.push({ x: point[0], y: point[1] })
+    } else if (point && typeof point === 'object') {
+      const p = point as Record<string, unknown>
+      if (typeof p.x !== 'number' || typeof p.y !== 'number') return null
+      track.push({ x: p.x, y: p.y })
+    } else {
+      return null
+    }
+  }
+  if (track.length === 0) return null
+
+  return { cones, track }
+}
+
 export function parseImportedTrack(value: unknown): TrackPoint[] | null {
   if (!Array.isArray(value)) return null
   const points: TrackPoint[] = []

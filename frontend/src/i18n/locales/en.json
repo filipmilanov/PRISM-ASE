@@ -301,6 +301,9 @@
     "toast": {
       "exportSuccess": "Export completed successfully.",
       "trackOutsideCones": "Cannot export: the track line crosses the cone boundary. Keep it inside the cones.",
+      "blueNotLeft": "Cannot export: blue cones must be on the left side of the track.",
+      "yellowNotRight": "Cannot export: yellow cones must be on the right side of the track.",
+      "orangeNotOnStart": "Cannot export: orange cones must be on the start-finish line.",
       "missingTrack": "Invalid import file. Missing track data.",
       "invalidFile": "Invalid import file.",
       "importedConesAndTrack": "Imported {{cones}} cones and {{points}} track points.",

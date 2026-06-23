@@ -91,6 +91,21 @@ export function useZenohCones(session: Session | null, fetchToken = 0) {
   return { cones, track }
 }
 
+function fsMsgsColorToConeColor(value: unknown): ConeColor {
+  switch (value) {
+    case 0:
+      return 2 // BLUE -> Prism blue
+    case 1:
+      return 1 // YELLOW -> Prism yellow
+    case 2:
+      return 4 // ORANGE_BIG -> Prism orange (big)
+    case 3:
+      return 3 // ORANGE_SMALL -> Prism orange (small)
+    default:
+      return 0 // UNKNOWN -> mini orange
+  }
+}
+
 function normalizeTrackCones(msg: TrackMessage): ConeData[] {
   const track = Array.isArray(msg.track) ? msg.track : []
 
@@ -104,7 +119,7 @@ function normalizeTrackCones(msg: TrackMessage): ConeData[] {
         x: pos.x,
         y: pos.y,
         z: pos.z ?? 0,
-        color: (typeof cone.color === 'number' ? cone.color : 0) as ConeColor,
+        color: fsMsgsColorToConeColor(cone.color),
         source: 'live',
       },
     ]

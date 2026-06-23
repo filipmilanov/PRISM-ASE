@@ -1,8 +1,5 @@
 import type { ConeData, TrackPoint } from './types'
 
-const LEFT_CONE_COLOR = 2 // blue
-const RIGHT_CONE_COLOR = 1 // yellow
-
 type Point = { x: number; y: number }
 
 function segmentsCross(p1: Point, p2: Point, p3: Point, p4: Point): boolean {
@@ -15,23 +12,38 @@ function segmentsCross(p1: Point, p2: Point, p3: Point, p4: Point): boolean {
   return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
 }
 
-function boundaryFromCones(cones: ConeData[], track: TrackPoint[]): Point[] {
-  return cones
-    .map((cone) => {
-      let order = 0
-      let bestDist = Number.POSITIVE_INFINITY
-      track.forEach((point, index) => {
-        const dx = point.x - cone.x
-        const dy = point.y - cone.y
-        const dist = dx * dx + dy * dy
-        if (dist < bestDist) {
-          bestDist = dist
-          order = index
-        }
-      })
-      return { x: cone.x, y: cone.y, order }
-    })
-    .sort((a, b) => a.order - b.order)
+function tangentAt(track: TrackPoint[], i: number): Point {
+  const prev = track[Math.max(0, i - 1)]
+  const next = track[Math.min(track.length - 1, i + 1)]
+  return { x: next.x - prev.x, y: next.y - prev.y }
+}
+
+type SidedCone = { x: number; y: number; index: number; along: number; side: number }
+
+function sideCone(cone: ConeData, track: TrackPoint[]): SidedCone {
+  let index = 0
+  let bestDist = Number.POSITIVE_INFINITY
+  for (let i = 0; i < track.length; i += 1) {
+    const dx = track[i].x - cone.x
+    const dy = track[i].y - cone.y
+    const dist = dx * dx + dy * dy
+    if (dist < bestDist) {
+      bestDist = dist
+      index = i
+    }
+  }
+  const base = track[index]
+  const t = tangentAt(track, index)
+  const rx = cone.x - base.x
+  const ry = cone.y - base.y
+  const side = Math.sign(t.x * ry - t.y * rx)
+  const along = t.x * rx + t.y * ry
+  return { x: cone.x, y: cone.y, index, along, side: side === 0 ? 1 : side }
+}
+
+function buildWall(cones: SidedCone[]): Point[] {
+  return [...cones]
+    .sort((a, b) => a.index - b.index || a.along - b.along)
     .map(({ x, y }) => ({ x, y }))
 }
 
@@ -43,18 +55,14 @@ function polylineSegments(points: Point[]): [Point, Point][] {
   return segments
 }
 
-// True when the track centerline crosses either cone boundary line.
+// True when the track centerline crosses either cone wall
 export function trackCrossesConeBoundary(track: TrackPoint[], cones: ConeData[]): boolean {
-  if (track.length < 2) return false
+  if (track.length < 2 || cones.length === 0) return false
 
-  const left = boundaryFromCones(
-    cones.filter((cone) => cone.color === LEFT_CONE_COLOR),
-    track,
-  )
-  const right = boundaryFromCones(
-    cones.filter((cone) => cone.color === RIGHT_CONE_COLOR),
-    track,
-  )
+  const sided = cones.map((cone) => sideCone(cone, track))
+  const left = buildWall(sided.filter((cone) => cone.side > 0))
+  const right = buildWall(sided.filter((cone) => cone.side < 0))
+
   const boundarySegments = [...polylineSegments(left), ...polylineSegments(right)]
   if (boundarySegments.length === 0) return false
 
@@ -65,4 +73,40 @@ export function trackCrossesConeBoundary(track: TrackPoint[], cones: ConeData[])
     }
   }
   return false
+}
+
+const BLUE_CONE_COLOR = 2
+const YELLOW_CONE_COLOR = 1
+const ORANGE_CONE_COLORS = new Set<number>([0, 3, 4])
+const ORANGE_START_DISTANCE_FACTOR = 3
+export type ConeColorViolation = 'blueNotLeft' | 'yellowNotRight' | 'orangeNotOnStart'
+
+export function findConeColorViolation(
+  track: TrackPoint[],
+  cones: ConeData[],
+): ConeColorViolation | null {
+  if (track.length < 2 || cones.length === 0) return null
+  const start = track[0]
+  let halfWidth = Number.POSITIVE_INFINITY
+  for (const cone of cones) {
+    if (cone.color === BLUE_CONE_COLOR || cone.color === YELLOW_CONE_COLOR) {
+      halfWidth = Math.min(halfWidth, Math.hypot(cone.x - start.x, cone.y - start.y))
+    }
+  }
+  const maxOrangeDistance = Number.isFinite(halfWidth)
+    ? halfWidth * ORANGE_START_DISTANCE_FACTOR
+    : Number.POSITIVE_INFINITY
+
+  for (const cone of cones) {
+    if (ORANGE_CONE_COLORS.has(cone.color)) {
+      if (Math.hypot(cone.x - start.x, cone.y - start.y) > maxOrangeDistance) {
+        return 'orangeNotOnStart'
+      }
+      continue
+    }
+    const { side } = sideCone(cone, track)
+    if (cone.color === BLUE_CONE_COLOR && side < 0) return 'blueNotLeft'
+    if (cone.color === YELLOW_CONE_COLOR && side > 0) return 'yellowNotRight'
+  }
+  return null
 }

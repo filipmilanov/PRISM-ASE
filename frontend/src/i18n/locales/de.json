@@ -298,6 +298,9 @@
     "toast": {
       "exportSuccess": "Export erfolgreich abgeschlossen.",
       "trackOutsideCones": "Export nicht möglich: Die Streckenlinie kreuzt die Pylonengrenze. Halten Sie sie innerhalb der Pylonen.",
+      "blueNotLeft": "Export nicht möglich: Blaue Pylonen müssen auf der linken Seite der Strecke sein.",
+      "yellowNotRight": "Export nicht möglich: Gelbe Pylonen müssen auf der rechten Seite der Strecke sein.",
+      "orangeNotOnStart": "Export nicht möglich: Orange Pylonen müssen auf der Start-Ziel-Linie sein.",
       "missingTrack": "Ungültige Importdatei. Streckendaten fehlen.",
       "invalidFile": "Ungültige Importdatei.",
       "importedConesAndTrack": "{{cones}} Pylonen und {{points}} Streckenpunkte importiert.",

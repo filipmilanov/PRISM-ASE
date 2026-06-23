@@ -9,31 +9,26 @@ import styles from './TrackEditorScene.module.css'
 
 type OrbitControlsLike = { target: THREE.Vector3; update: () => void }
 
-function CameraFitter({ cones, track }: { cones: ConeData[]; track: TrackPoint[] }) {
+type SceneFraming = { center: THREE.Vector3; radius: number }
+
+function CameraFitter({ framing }: { framing: SceneFraming | null }) {
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls) as OrbitControlsLike | null
   const fittedRef = useRef(false)
 
   useEffect(() => {
-    if (fittedRef.current || !controls) return
+    if (fittedRef.current || !controls || !framing) return
 
-    const points: THREE.Vector3[] = []
-    for (const c of cones) points.push(new THREE.Vector3(c.x, 0, -c.y))
-    for (const p of track) points.push(new THREE.Vector3(p.x, 0, -p.y))
-    if (points.length === 0) return
-    const box = new THREE.Box3().setFromPoints(points)
-    const center = box.getCenter(new THREE.Vector3())
-    const size = box.getSize(new THREE.Vector3())
+    const { center, radius } = framing
     const fov = ((camera as THREE.PerspectiveCamera).fov * Math.PI) / 180
-    const radius = Math.max(size.x, size.z) / 2
-    const distance = Math.max(radius / Math.tan(fov / 2), 5) * 0.35
+    const distance = Math.max(radius / Math.tan(fov / 2), 5) * 0.6
 
     camera.position.set(center.x, center.y + distance, center.z + distance)
     controls.target.copy(center)
     controls.update()
 
     fittedRef.current = true
-  }, [cones, track, camera, controls])
+  }, [framing, camera, controls])
 
   return null
 }
@@ -61,6 +56,27 @@ export function TrackEditorScene(props: {
 
   const canEditTrack = showTrack && track.length >= 2
   const isTrackEditing = trackSelected && canEditTrack
+  const framing = useMemo<SceneFraming | null>(() => {
+    let minX = Number.POSITIVE_INFINITY
+    let maxX = Number.NEGATIVE_INFINITY
+    let minZ = Number.POSITIVE_INFINITY
+    let maxZ = Number.NEGATIVE_INFINITY
+    const add = (x: number, z: number) => {
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (z < minZ) minZ = z
+      if (z > maxZ) maxZ = z
+    }
+    for (const c of cones) add(c.x, -c.y)
+    for (const p of track) add(p.x, -p.y)
+    if (!Number.isFinite(minX)) return null
+    const center = new THREE.Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2)
+    const radius = Math.max(maxX - minX, maxZ - minZ) / 2 || 1
+    return { center, radius }
+  }, [cones, track])
+
+  const minDistance = framing ? Math.max(framing.radius * 0.3, 2) : 2
+  const maxDistance = framing ? Math.max(framing.radius * 3, 20) : 500
 
   const isSectorReady = sectorStartIndex !== null && sectorEndIndex !== null
   const isSectorEditing = canEditTrack && (isSectorReady || sectorStartIndex !== null)
@@ -155,7 +171,7 @@ export function TrackEditorScene(props: {
   return (
     <Canvas
       className={styles.canvas}
-      camera={{ position: [0, 50, 50], fov: 45, near: 0.01, far: 1000 }}
+      camera={{ position: [0, 50, 50], fov: 45, near: 0.1, far: 1000 }}
       onPointerMissed={() => {
         clearSectorSelection()
         onSelect(null)
@@ -165,7 +181,7 @@ export function TrackEditorScene(props: {
         gl.setClearColor('#0b0e14')
       }}
     >
-      <CameraFitter cones={cones} track={track} />
+      <CameraFitter framing={framing} />
 
       <ambientLight intensity={0.7} />
       <directionalLight intensity={0.8} position={[5, 10, 5]} />
@@ -189,6 +205,9 @@ export function TrackEditorScene(props: {
           lineWidth={isTrackEditing ? 6 : 4}
           transparent={true}
           opacity={isTrackEditing ? 1 : 0.95}
+          depthTest={false}
+          depthWrite={false}
+          renderOrder={10}
           onPointerEnter={() => {
             document.body.style.cursor = 'pointer'
           }}
@@ -223,16 +242,21 @@ export function TrackEditorScene(props: {
       )}
 
       {sectorStartIndex !== null && (
-        <mesh position={[track[sectorStartIndex].x, 0.05, -track[sectorStartIndex].y]}>
+        <mesh
+          position={[track[sectorStartIndex].x, 0.05, -track[sectorStartIndex].y]}
+          renderOrder={11}
+        >
           <sphereGeometry args={[0.2, 24, 24]} />
-          <meshStandardMaterial color="red" />
+          {/* Draw on top of the track line, which uses depthTest=false. */}
+          <meshStandardMaterial color="red" transparent depthTest={false} depthWrite={false} />
         </mesh>
       )}
 
       {sectorEndIndex !== null && (
-        <mesh position={[track[sectorEndIndex].x, 0.05, -track[sectorEndIndex].y]}>
+        <mesh position={[track[sectorEndIndex].x, 0.05, -track[sectorEndIndex].y]} renderOrder={11}>
           <sphereGeometry args={[0.2, 24, 24]} />
-          <meshStandardMaterial color="red" />
+          {/* Draw on top of the track line, which uses depthTest=false. */}
+          <meshStandardMaterial color="red" transparent depthTest={false} depthWrite={false} />
         </mesh>
       )}
 
@@ -303,6 +327,8 @@ export function TrackEditorScene(props: {
         enableRotate={!isSectorEditing}
         enablePan={!isSectorEditing}
         enableZoom={true}
+        minDistance={minDistance}
+        maxDistance={maxDistance}
         enableDamping
         dampingFactor={0.1}
         rotateSpeed={0.7}

@@ -21,6 +21,17 @@ const SNAP_DIST_SQ = 5 * 5
 // smoothing step that overshoots.
 const MAX_DT = 0.1
 
+// The decoder yields position (0,0,0) + identity orientation for an empty or
+// warm-up odometry message (see normalizeOdometry). Treated as "not positioned
+// yet" so the car isn't shown at the world origin for a frame before the first
+// real pose snaps it to the track start. Real sim poses never land exactly here.
+function isUnsetPose(p: Pose3D): boolean {
+  const { position: pos, orientation: q } = p
+  return (
+    pos.x === 0 && pos.y === 0 && pos.z === 0 && q.x === 0 && q.y === 0 && q.z === 0 && q.w === 1
+  )
+}
+
 interface CarPoseDriverProps {
   /** Raw latest odometry pose (ENU), written by the network handler. */
   sourceRef: MutableRefObject<Pose3D | null>
@@ -54,6 +65,13 @@ export const CarPoseDriver = memo(function CarPoseDriver({
     if (!src) {
       // No pose yet, or mid-reset: invalidate so the next sample snaps.
       r.valid = false
+      return
+    }
+    if (isUnsetPose(src)) {
+      // Warm-up / empty origin sample (also republished right after a sim
+      // reset). Ignore it entirely: while no real pose has arrived keep the car
+      // hidden, and once one has, keep the last good pose instead of flashing to
+      // the world origin for a frame. The next real sample snaps into place.
       return
     }
     enuPositionToThreeInto(src.position, _tmpPos)

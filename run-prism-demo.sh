@@ -9,6 +9,7 @@ VISUAL_OUTPUT=0
 NO_GPU=0
 REBUILD_SCOPE=""
 FORCE_KEYSTORE=0
+START_UNPAUSED=0
 FRONTEND_MODE="local"
 REMOTE_FSDS=""
 
@@ -29,6 +30,8 @@ Options:
                                     'simulator/run-fsds.sh build-images', incremental).
                               none: build nothing; require existing images.
   --force-generate-keystore Force regeneration of the SROS2 keystore (deletes existing).
+  --start-unpaused          Start simulation running instead of paused (default: paused).
+                            Ignored when --remote-fsds is used.
   --frontend <mode>         Frontend mode: 'local' (default), 'container', or 'none'.
                               local:     Run Vite dev server on the host.
                               container: Run Vite in a Docker container on prism-net.
@@ -60,6 +63,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --force-generate-keystore)
       FORCE_KEYSTORE=1
+      shift
+      ;;
+    --start-unpaused)
+      START_UNPAUSED=1
       shift
       ;;
     --frontend)
@@ -399,39 +406,44 @@ else
   # Give the bridge a moment to fully initialise ROS2 topics
   sleep 3
 
-  # --- Pause simulation ---
-  echo ""
-  echo "Pausing simulation (resume from frontend)..."
-  CONTROL_CONTAINER="$(container_for_service "${FSDS_PROJECT}" "fsds-control")"
-  if [[ -n "${CONTROL_CONTAINER}" ]]; then
-    # Wait for the service to be discoverable before calling it
-    echo -n "  Waiting for pause_simulation service "
-    deadline=$((SECONDS + 60))
-    while [[ "${SECONDS}" -lt "${deadline}" ]]; do
-      if docker exec "${CONTROL_CONTAINER}" bash -lc \
-        "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
-         source /opt/fsds/ros_ws/install/setup.bash && \
-         ros2 service list 2>/dev/null | grep -q '/fsds/prism/pause_simulation'" \
-        >/dev/null 2>&1; then
-        echo " found"
+  if [[ "${START_UNPAUSED}" != "1" ]]; then
+    # --- Pause simulation ---
+    echo ""
+    echo "Pausing simulation (resume from frontend)..."
+    CONTROL_CONTAINER="$(container_for_service "${FSDS_PROJECT}" "fsds-control")"
+    if [[ -n "${CONTROL_CONTAINER}" ]]; then
+      # Wait for the service to be discoverable before calling it
+      echo -n "  Waiting for pause_simulation service "
+      deadline=$((SECONDS + 60))
+      while [[ "${SECONDS}" -lt "${deadline}" ]]; do
         if docker exec "${CONTROL_CONTAINER}" bash -lc \
           "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
            source /opt/fsds/ros_ws/install/setup.bash && \
-           timeout 10 ros2 service call /fsds/prism/pause_simulation sim_control/srv/PauseSimulation '{pause: true}'" \
+           ros2 service list 2>/dev/null | grep -q '/fsds/prism/pause_simulation'" \
           >/dev/null 2>&1; then
-          echo "  Simulation paused."
-          break
-        else
-          echo "  Warning: service call failed." >&2
-          break
+          echo " found"
+          if docker exec "${CONTROL_CONTAINER}" bash -lc \
+            "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
+             source /opt/fsds/ros_ws/install/setup.bash && \
+             timeout 10 ros2 service call /fsds/prism/pause_simulation sim_control/srv/PauseSimulation '{pause: true}'" \
+            >/dev/null 2>&1; then
+            echo "  Simulation paused."
+            break
+          else
+            echo "  Warning: service call failed." >&2
+            break
+          fi
         fi
+        sleep 2
+        echo -n "."
+      done
+      if [[ "${SECONDS}" -ge "${deadline}" ]]; then
+        echo " timed out" >&2
       fi
-      sleep 2
-      echo -n "."
-    done
-    if [[ "${SECONDS}" -ge "${deadline}" ]]; then
-      echo " timed out" >&2
     fi
+  else
+    echo ""
+    echo "Simulation running (--start-unpaused)."
   fi
 fi
 

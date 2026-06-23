@@ -6,8 +6,8 @@ import type { Plugin, ViteDevServer } from 'vite'
 const GLB_SOURCE_DIR = 'public/models'
 const GLB_OUTPUT_DIR = 'dist/models'
 
-/** Default gltfpack CLI flags — Disable quantization entirely — lossless, largest file. */
-const DEFAULT_FLAGS = ['-noq']
+/** Default gltfpack CLI flags — only EXT_meshopt_compression, no quantization. */
+const DEFAULT_FLAGS = ['-cc']
 
 /**
  * Per-file flag overrides; the first matching rule wins, otherwise

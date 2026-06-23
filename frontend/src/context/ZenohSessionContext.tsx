@@ -22,6 +22,8 @@ export function ZenohSessionProvider({
   // Separate session for service calls; avoids head-of-line blocking behind streaming data.
   const controlConnection = useZenohConnection(routerUrl, connectRequested, true, connectAttempt)
   const [contract, setContract] = useState<ProtocolContract | null>(null)
+  const [resetGeneration, setResetGeneration] = useState(0)
+  const incrementResetGeneration = useCallback(() => setResetGeneration((g) => g + 1), [])
   const [simStatus, setSimStatus] = useState<SimStatus | null>(null)
   const lastStatusRef = useRef<SimStatus | null>(null)
 
@@ -84,6 +86,8 @@ export function ZenohSessionProvider({
       session: connection.session,
       controlSession: controlConnection.session,
       contract,
+      resetGeneration,
+      incrementResetGeneration,
     }),
     [
       connection.status,
@@ -95,6 +99,8 @@ export function ZenohSessionProvider({
       connection.session,
       controlConnection.session,
       contract,
+      resetGeneration,
+      incrementResetGeneration,
     ],
   )
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Sample, Subscriber } from '@eclipse-zenoh/zenoh-ts'
+import { type Sample } from '@eclipse-zenoh/zenoh-ts'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import CircularProgress from '@mui/material/CircularProgress'
@@ -9,13 +9,27 @@ import { useZenohSession } from '../../context/useZenohSession'
 import { TrackDataProvider } from '../../context/TrackDataContext'
 import { contractKeyExprs } from '../../lib/contractKeyExprs'
 import { getReader } from '../../zenoh/cdr'
-import { normalizeControlCommand, normalizeExtraInfo, normalizeOdometry } from '../../zenoh/normalize'
+import { decodeInWorker } from '../../lib/cdr-worker-client'
+import {
+  normalizeControlCommand,
+  normalizeExtraInfo,
+  normalizeOdometry,
+} from '../../zenoh/normalize'
+import { useThrottledState } from '../../hooks/useThrottledState'
+import { useZenohChannel } from '../../hooks/useZenohChannel'
 import { ThreeDScene } from './ThreeDScene'
 import type { ConeDatum } from './ConeModels'
 import type { Pose3D, Quat, Vec3 } from '../../zenoh/types'
 import { yawFromQuat } from '../../zenoh/types'
-import { FS_CONE_COLOR_UNKNOWN, THIRTY_FPS_FLUSH_INTERVAL_MS } from '../../constants'
+import {
+  FS_CONE_COLOR_BLUE,
+  FS_CONE_COLOR_ORANGE_BIG,
+  FS_CONE_COLOR_ORANGE_SMALL,
+  FS_CONE_COLOR_UNKNOWN,
+  FS_CONE_COLOR_YELLOW,
+} from '../../constants'
 import { createTrackFingerprint, type TrackFingerprintCone } from '../../lib/trackFingerprint'
+import { createSubscriptionScope } from '../../lib/zenoh-subscription'
 import type { TelemetrySnapshot } from './TelemetryHUD'
 
 const ODOM_TOPIC = '/fsds/testing_only/odom'
@@ -25,250 +39,307 @@ const LOADED_TRACK_TOPIC = '/fsds/prism/loaded_track'
 const CONTROL_CMD_TOPIC = '/fsds/control_command'
 const CLOCK_TOPIC = '/clock'
 const TELEMETRY_FLUSH_INTERVAL_MS = 66 // ~15 Hz
-type TrackSubscriber = Subscriber | null
+
+const TRACK_STATE_STORAGE_KEY = 'prism.track-state'
+// Stored separately to avoid parsing the bulk track JSON on each update.
+const CAR_POSE_STORAGE_KEY = 'prism.car-pose'
+const CAR_POSE_PERSIST_INTERVAL_MS = 500
+
+// Telemetry fields derived purely from odometry; the control-command-derived
+// fields (steering/throttle/brake) are merged in at flush time.
+type TelemetryCore = Pick<
+  TelemetrySnapshot,
+  'speedMps' | 'yawDeg' | 'yawRateDegPerS' | 'posX' | 'posY'
+>
+
+type CachedTrackState = {
+  cones: ConeDatum[]
+  centerline: Vec3[]
+  trackFingerprint: string | null
+  loadedTrackJson: string | null
+  carPose: Pose3D | null
+}
+
+function loadCachedTrackState(): CachedTrackState | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage.getItem(TRACK_STATE_STORAGE_KEY)
+    if (!raw) {
+      return null
+    }
+    const cached = JSON.parse(raw) as {
+      v?: number
+      cones?: ConeDatum[]
+      centerline?: Vec3[]
+      trackFingerprint?: string | null
+      loadedTrackJson?: string | null
+      carPose?: Pose3D | null
+    }
+    if (cached.cones?.length && cached.centerline?.length) {
+      let carPose = cached.carPose ?? null
+      try {
+        const poseRaw = window.sessionStorage.getItem(CAR_POSE_STORAGE_KEY)
+        if (poseRaw) carPose = JSON.parse(poseRaw) as Pose3D
+      } catch {
+        /* ignore */
+      }
+      return {
+        cones: cached.cones,
+        centerline: cached.centerline,
+        trackFingerprint: cached.trackFingerprint ?? null,
+        loadedTrackJson: cached.loadedTrackJson ?? null,
+        carPose,
+      }
+    }
+  } catch (err) {
+    void err
+  }
+  return null
+}
+
+function persistCachedCarPose(carPose: Pose3D, lastPersistedAtRef: { current: number }): void {
+  if (typeof window === 'undefined') return
+  const now = Date.now()
+  if (now - lastPersistedAtRef.current < CAR_POSE_PERSIST_INTERVAL_MS) return
+  lastPersistedAtRef.current = now
+  try {
+    window.sessionStorage.setItem(CAR_POSE_STORAGE_KEY, JSON.stringify(carPose))
+  } catch {
+    // Best-effort visual fallback only.
+  }
+}
 
 export function ThreeDVisualizationPage() {
   const { t } = useTranslation()
-  const { contract, session, status } = useZenohSession()
+  const { contract, session, status, resetGeneration } = useZenohSession()
   const hasSession = status === 'connected'
 
-  // Odometry arrives at ~250 Hz. Pose is stored in a ref and applied
-  // imperatively in useFrame: no React re-renders of the scene tree.
-  const carPoseRef = useRef<Pose3D | null>(null)
-  // Blocks odometry writes while the reset RPC is in flight. Set on button
-  // confirm, cleared once the RPC resolves (reset() + loadTrack() are both
-  // done at that point, so the next odometry is already at track start).
-  const resetPendingRef = useRef(false)
-  const [cones, setCones] = useState<ConeDatum[]>([])
-  const [centerline, setCenterline] = useState<Vec3[]>([])
+  // Toggled during raceline service calls to free the TCP link.
+  const serviceCallActiveRef = useRef(false)
+  const [serviceCallActive, setServiceCallActive] = useState(false)
+  const bumpServiceCallTick = useCallback(() => {
+    setServiceCallActive(serviceCallActiveRef.current)
+  }, [])
+
+  const streamEnabled = hasSession && !serviceCallActive
+
+  const [initialTrackState] = useState(loadCachedTrackState)
+
+  // Odometry: subscriber callback → ref (no React re-renders).
+  const odomMeta = contract?.interfaces?.topics?.[ODOM_TOPIC]
+  if (contract && !odomMeta) {
+    console.warn('[3d-viz] Odometry topic not in contract interfaces:', ODOM_TOPIC)
+  }
+  const odomRef = useZenohChannel<Pose3D>(
+    session,
+    odomMeta?.zenohKeyExpr ?? null,
+    'nav_msgs/Odometry',
+    (raw) => normalizeOdometry(raw).pose,
+    () => streamEnabled,
+  )
+  const carPoseRef = odomRef
+
+  // Live control command (steering/throttle/brake) — drives the wheel-steering
+  // visualization and the steering/throttle/brake telemetry fields.
+  const controlCmdMeta = contract?.interfaces?.topics?.[CONTROL_CMD_TOPIC]
+  const controlCmdRef = useZenohChannel<{ steering: number; throttle: number; brake: number }>(
+    session,
+    controlCmdMeta?.zenohKeyExpr ?? null,
+    'fs_msgs/ControlCommand',
+    (raw) => {
+      const cmd = normalizeControlCommand(raw)
+      return { steering: cmd.steering, throttle: cmd.throttle, brake: cmd.brake }
+    },
+    () => streamEnabled,
+  )
+
+  // Second odometry channel feeding the telemetry HUD: decodes the velocity the
+  // pose channel discards. useZenohChannel decodes at rAF (~60 Hz), so this stays
+  // cheap and leaves the pose path above untouched.
+  const telemetryCoreRef = useZenohChannel<TelemetryCore>(
+    session,
+    odomMeta?.zenohKeyExpr ?? null,
+    'nav_msgs/Odometry',
+    (raw) => {
+      const datum = normalizeOdometry(raw)
+      return {
+        speedMps: Math.hypot(datum.velocity.linear.x, datum.velocity.linear.y),
+        yawDeg: (yawFromQuat(datum.pose.orientation) * 180) / Math.PI,
+        yawRateDegPerS: (datum.velocity.angular.z * 180) / Math.PI,
+        posX: datum.pose.position.x,
+        posY: datum.pose.position.y,
+      }
+    },
+    () => streamEnabled,
+  )
+
+  // Simulation clock seconds — updated on every /clock message; drives LapTimer.
+  const simTimeSecRef = useRef(0)
+
+  const [cones, setConesBatched] = useThrottledState<ConeDatum[]>(
+    () => initialTrackState?.cones ?? [],
+  )
+  const [centerline, setCenterline] = useState<Vec3[]>(() => initialTrackState?.centerline ?? [])
   const [laps, setLaps] = useState<number>(-1)
   const [dooCounter, setDooCounter] = useState<number>(0)
-  const [trackFingerprint, setTrackFingerprint] = useState<string | null>(null)
-  const [loadedTrackJson, setLoadedTrackJson] = useState<string | null>(null)
-
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot | null>(null)
 
-  const subscribersRef = useRef<Map<string, TrackSubscriber>>(new Map())
-  const pendingConesRef = useRef<ConeDatum[] | null>(null)
-  const lastCenterlineRef = useRef<Vec3[] | null>(null)
-  const lastTrackFingerprintRef = useRef<string | null>(null)
-  const lastFlushRef = useRef(0)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const mountedRef = useRef(true)
-
-  // Telemetry flush — throttled to ~15 Hz so the HUD panel doesn't re-render at 250 Hz.
-  const pendingTelemetryRef = useRef<TelemetrySnapshot | null>(null)
-  const lastTelemetryFlushRef = useRef(0)
-  const telemetryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  // Latest control command — written on every message, merged into the next telemetry flush.
-  const controlCmdRef = useRef<{ steering: number; throttle: number; brake: number } | null>(null)
-  // Simulation clock time in seconds — updated on every /clock message.
-  const simTimeSecRef = useRef<number>(0)
-
-  const scheduleTelemetryFlush = useCallback(() => {
-    if (telemetryTimerRef.current !== undefined) return
-    const elapsed = Date.now() - lastTelemetryFlushRef.current
-    const delay = Math.max(0, TELEMETRY_FLUSH_INTERVAL_MS - elapsed)
-    telemetryTimerRef.current = setTimeout(() => {
-      telemetryTimerRef.current = undefined
-      lastTelemetryFlushRef.current = Date.now()
-      if (!mountedRef.current) {
-        pendingTelemetryRef.current = null
-        return
-      }
-      const snap = pendingTelemetryRef.current
-      if (snap !== null) {
-        pendingTelemetryRef.current = null
-        setTelemetry(snap)
-      }
-    }, delay)
-  }, [])
-
-  // Throttled cone flush (~30 fps). Car pose bypasses the throttle.
-  const scheduleFlush = useCallback(() => {
-    if (timerRef.current !== undefined) return
-
-    const elapsed = Date.now() - lastFlushRef.current
-    const delay = Math.max(0, THIRTY_FPS_FLUSH_INTERVAL_MS - elapsed)
-
-    timerRef.current = setTimeout(() => {
-      timerRef.current = undefined
-      lastFlushRef.current = Date.now()
-
-      if (!mountedRef.current) {
-        pendingConesRef.current = null
-        return
-      }
-
-      const coneList = pendingConesRef.current
-      if (coneList !== null) {
-        pendingConesRef.current = null
-        // Empty samples are transient partials — ignore them. Otherwise only
-        // commit when a cone actually moved: the track topic publishes
-        // continuously, so without this every flush would hand ConeModels a new
-        // array and force a full instance-matrix + bounding-sphere rebuild ~30×/s
-        // even while the cones are static. Returning `prev` makes React bail out.
-        setCones((prev) => (coneList.length === 0 || conesEqual(prev, coneList) ? prev : coneList))
-      }
-    }, delay)
-  }, [])
-
-  const teardownAll = useCallback(() => {
-    try {
-      if (timerRef.current !== undefined) {
-        clearTimeout(timerRef.current)
-        timerRef.current = undefined
-      }
-      if (telemetryTimerRef.current !== undefined) {
-        clearTimeout(telemetryTimerRef.current)
-        telemetryTimerRef.current = undefined
-      }
-      pendingConesRef.current = null
-      pendingTelemetryRef.current = null
-
-      const subs = subscribersRef.current
-      for (const [, subscriber] of subs) {
-        if (subscriber) {
-          void subscriber.undeclare().catch(() => {
-            // Swallow undeclare errors during teardown
-          })
-        }
-      }
-      subs.clear()
-    } catch {
-      // Ignore any cleanup errors
+  // Clear the active segment highlight when the simulation is reset.
+  useEffect(() => {
+    if (resetGeneration !== lastResetGenerationRef.current) {
+      lastResetGenerationRef.current = resetGeneration
+      setLaps(-1)
     }
+  }, [resetGeneration])
+
+  // Restore car pose from sessionStorage on mount (visible before first odom message).
+  useEffect(() => {
+    if (carPoseRef.current === null && initialTrackState?.carPose) {
+      carPoseRef.current = initialTrackState.carPose
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot seed on mount
+  }, [])
+  const [trackFingerprint, setTrackFingerprint] = useState<string | null>(
+    () => initialTrackState?.trackFingerprint ?? null,
+  )
+  const [loadedTrackJson, setLoadedTrackJson] = useState<string | null>(
+    () => initialTrackState?.loadedTrackJson ?? null,
+  )
+
+  const streamGenerationRef = useRef(0)
+  const lastResetGenerationRef = useRef(resetGeneration)
+  const lastCenterlineRef = useRef<Vec3[] | null>(initialTrackState?.centerline ?? null)
+  const lastTrackFingerprintRef = useRef<string | null>(initialTrackState?.trackFingerprint ?? null)
+  const mountedRef = useRef(true)
+  const lastPersistedRef = useRef<string | null>(null)
+  const lastCarPosePersistedAtRef = useRef(0)
+
+  const applyStaticTrackJson = useCallback(
+    (trackJson: string) => {
+      const parsed = parseLoadedTrackJson(trackJson)
+      if (!parsed) return
+      setLoadedTrackJson(trackJson)
+      setConesBatched(() => parsed.cones)
+      setCenterline(parsed.centerline)
+      lastCenterlineRef.current = parsed.centerline
+      lastTrackFingerprintRef.current = parsed.fingerprint
+      setTrackFingerprint(parsed.fingerprint)
+    },
+    [setConesBatched],
+  )
+
+  const deactivateStream = useCallback(() => {
+    streamGenerationRef.current += 1
   }, [])
 
   useEffect(() => {
-    if (!session || !contract || !hasSession) {
-      teardownAll()
+    if (!session || !contract || !streamEnabled) {
+      deactivateStream()
       return
     }
 
-    let cancelled = false
-    const subs = subscribersRef.current
+    const scope = createSubscriptionScope(session, '3d-stream')
+    const streamGeneration = ++streamGenerationRef.current
 
-    async function subscribeAll() {
-      // Odometry — flushed immediately, no throttle.
-      const odomMeta = contract!.interfaces.topics[ODOM_TOPIC]
-      if (odomMeta && !subs.has(ODOM_TOPIC)) {
-        subs.set(ODOM_TOPIC, null)
-        try {
-          const reader = getReader('nav_msgs/Odometry')
-          const subscriber = await session!.declareSubscriber(odomMeta.zenohKeyExpr, {
-            handler: (sample: Sample) => {
-              if (cancelled || !mountedRef.current) return
-              try {
-                const payload = sample.payload().toBytes()
-                const value = reader.readMessage(payload) as Record<string, unknown>
-                const datum = normalizeOdometry(value)
-                if (!resetPendingRef.current) {
-                  carPoseRef.current = datum.pose
-                }
-                const cmd = controlCmdRef.current
-                const vx = datum.velocity.linear.x
-                const vy = datum.velocity.linear.y
-                const speedMps = Math.hypot(vx, vy)
-                pendingTelemetryRef.current = {
-                  speedMps,
-                  yawDeg: (yawFromQuat(datum.pose.orientation) * 180) / Math.PI,
-                  yawRateDegPerS: (datum.velocity.angular.z * 180) / Math.PI,
-                  posX: datum.pose.position.x,
-                  posY: datum.pose.position.y,
-                  steeringNorm: cmd?.steering ?? null,
-                  throttle: cmd?.throttle ?? null,
-                  brake: cmd?.brake ?? null,
-                }
-                scheduleTelemetryFlush()
-              } catch {
-                /* ignore */
-              }
-            },
+    function subscribeAll() {
+      // Track cones: throttled state + worker decode with in-flight coalescing.
+      let coneDecodeInFlight = false
+      let conePendingBuffer: ArrayBuffer | null = null
+
+      const postConeDecode = (buffer: ArrayBuffer) => {
+        coneDecodeInFlight = true
+        void decodeInWorker('fs_msgs/Track', buffer)
+          .then((value) => {
+            coneDecodeInFlight = false
+            const buf = conePendingBuffer
+            conePendingBuffer = null
+            if (buf) {
+              postConeDecode(buf)
+              return
+            }
+            if (!mountedRef.current || streamGeneration !== streamGenerationRef.current) return
+            const raw = value as Record<string, unknown>
+            const nextCones = normalizeTrackCones(raw)
+            if (nextCones.length > 0) {
+              setConesBatched(() => nextCones)
+            }
+            const nextCenterline = extractCenterlinePoints(raw)
+            const nextTrackFingerprint =
+              nextCenterline.length > 0 && nextCones.length > 0
+                ? createTrackFingerprint(nextCenterline, toTrackFingerprintCones(nextCones))
+                : null
+            if (
+              nextTrackFingerprint !== null &&
+              nextTrackFingerprint !== lastTrackFingerprintRef.current
+            ) {
+              lastTrackFingerprintRef.current = nextTrackFingerprint
+              setTrackFingerprint(nextTrackFingerprint)
+              lastCenterlineRef.current = nextCenterline
+              setCenterline(nextCenterline)
+              // Live track changed; loadedTrackJson is stale (from a different track or old cache).
+              // Drop so the optimizer uses the current live-derived track.
+              setLoadedTrackJson(null)
+            } else if (
+              nextCenterline.length > 0 &&
+              !centerlinesEqual(lastCenterlineRef.current, nextCenterline)
+            ) {
+              lastCenterlineRef.current = nextCenterline
+              setCenterline(nextCenterline)
+            }
           })
-          if (cancelled) {
-            void subscriber.undeclare()
-          } else {
-            subs.set(ODOM_TOPIC, subscriber)
-          }
-        } catch {
-          subs.delete(ODOM_TOPIC)
-        }
+          .catch((err) => {
+            console.warn('[3d-viz] CDR worker decode failed for fs_msgs/Track:', err)
+            coneDecodeInFlight = false
+            const buf = conePendingBuffer
+            conePendingBuffer = null
+            if (buf) postConeDecode(buf)
+          })
       }
 
-      // Track cones — throttled to ~30 fps.
       const trackMeta = contract!.interfaces.topics[TRACK_TOPIC]
-      if (trackMeta && !subs.has(TRACK_TOPIC)) {
-        subs.set(TRACK_TOPIC, null)
+      if (!trackMeta) {
+        console.warn('[3d-viz] Track topic not in contract interfaces:', TRACK_TOPIC)
+      }
+      if (trackMeta) {
         try {
-          const reader = getReader('fs_msgs/Track')
-          const subscriber = await session!.declareSubscriber(trackMeta.zenohKeyExpr, {
-            handler: (sample: Sample) => {
-              if (cancelled || !mountedRef.current) return
+          void scope
+            .declare(`3d:${TRACK_TOPIC}`, trackMeta.zenohKeyExpr, (sample: Sample) => {
+              if (!mountedRef.current || streamGeneration !== streamGenerationRef.current) return
               try {
-                const payload = sample.payload().toBytes()
-                const value = reader.readMessage(payload) as Record<string, unknown>
-                const nextCones = normalizeTrackCones(value)
-                pendingConesRef.current = nextCones
-                // Centerline is static track geometry. Only push to state on change.
-                const nextCenterline = extractCenterlinePoints(value)
-                // Ignore transient empty/partial track frames: they carry no
-                // track identity, so never downgrade a known fingerprint back to
-                // null. Without this guard the fingerprint oscillates null↔real
-                // and the segment lifecycle treats every flip as a track change,
-                // wiping segments/overrides (and hammering the backend). Mirrors
-                // the centerline guard below.
-                const nextTrackFingerprint =
-                  nextCenterline.length > 0 && nextCones.length > 0
-                    ? createTrackFingerprint(nextCenterline, toTrackFingerprintCones(nextCones))
-                    : null
-                if (
-                  nextTrackFingerprint !== null &&
-                  nextTrackFingerprint !== lastTrackFingerprintRef.current
-                ) {
-                  lastTrackFingerprintRef.current = nextTrackFingerprint
-                  setTrackFingerprint(nextTrackFingerprint)
-                  lastCenterlineRef.current = nextCenterline
-                  setCenterline(nextCenterline)
-                } else if (
-                  nextCenterline.length > 0 &&
-                  !centerlinesEqual(lastCenterlineRef.current, nextCenterline)
-                ) {
-                  lastCenterlineRef.current = nextCenterline
-                  setCenterline(nextCenterline)
+                const bytes = sample.payload().toBytes()
+                const buffer = (bytes.buffer as ArrayBuffer).slice(
+                  bytes.byteOffset,
+                  bytes.byteOffset + bytes.byteLength,
+                )
+                if (coneDecodeInFlight) {
+                  // Overwrite pending; latest sample wins.
+                  conePendingBuffer = buffer
+                  return
                 }
-                scheduleFlush()
+                postConeDecode(buffer)
               } catch {
                 /* ignore */
               }
-            },
-          })
-          if (cancelled) {
-            void subscriber.undeclare()
-          } else {
-            subs.set(TRACK_TOPIC, subscriber)
-          }
+            })
+            .catch(() => {})
         } catch {
-          subs.delete(TRACK_TOPIC)
+          /* ignore */
         }
       }
 
-      // Extra info (lap counter): low-frequency, no throttle needed.
+      // Extra info (lap counter + knocked-cone counter): low-frequency, no throttle.
       const extraInfoMeta = contract!.interfaces.topics[EXTRA_INFO_TOPIC]
-      if (extraInfoMeta && !subs.has(EXTRA_INFO_TOPIC)) {
-        subs.set(EXTRA_INFO_TOPIC, null)
+      if (extraInfoMeta) {
         try {
           const reader = getReader('fs_msgs/ExtraInfo')
-          const subscriber = await session!.declareSubscriber(extraInfoMeta.zenohKeyExpr, {
-            handler: (sample: Sample) => {
-              if (cancelled || !mountedRef.current) return
+          void scope
+            .declare(`3d:${EXTRA_INFO_TOPIC}`, extraInfoMeta.zenohKeyExpr, (sample: Sample) => {
+              if (!mountedRef.current || streamGeneration !== streamGenerationRef.current) return
               try {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
                 const { laps: nextLaps, dooCounter: nextDoo } = normalizeExtraInfo(value)
-                // Transient incomplete/invalid lap samples should not clear the
-                // active segment highlight or reset the lap timer; keep the last
-                // valid lap value.
+                // Ignore transient invalid laps; keep last valid value.
                 if (nextLaps >= 0) {
                   setLaps(nextLaps)
                 }
@@ -276,92 +347,47 @@ export function ThreeDVisualizationPage() {
               } catch {
                 /* ignore */
               }
-            },
-          })
-          if (cancelled) {
-            void subscriber.undeclare()
-          } else {
-            subs.set(EXTRA_INFO_TOPIC, subscriber)
-          }
+            })
+            .catch(() => {})
         } catch {
-          subs.delete(EXTRA_INFO_TOPIC)
+          /* ignore */
         }
       }
 
       const loadedTrackKeyExpr = contractKeyExprs(contract!)?.loadedTrack
-      if (loadedTrackKeyExpr && !subs.has(LOADED_TRACK_TOPIC)) {
-        subs.set(LOADED_TRACK_TOPIC, null)
+      if (loadedTrackKeyExpr) {
         try {
           const reader = getReader('std_msgs/String')
-          const subscriber = await session!.declareSubscriber(loadedTrackKeyExpr, {
-            handler: (sample: Sample) => {
-              if (cancelled || !mountedRef.current) return
+          void scope
+            .declare(`3d:${LOADED_TRACK_TOPIC}`, loadedTrackKeyExpr, (sample: Sample) => {
+              if (!mountedRef.current || streamGeneration !== streamGenerationRef.current) return
               try {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as { data?: string }
                 if (value.data) {
-                  setLoadedTrackJson(value.data)
+                  applyStaticTrackJson(value.data)
                 }
               } catch {
                 /* ignore */
               }
-            },
-          })
-          if (cancelled) {
-            void subscriber.undeclare()
-          } else {
-            subs.set(LOADED_TRACK_TOPIC, subscriber)
-          }
+            })
+            .catch(() => {})
         } catch {
-          subs.delete(LOADED_TRACK_TOPIC)
+          /* ignore */
         }
       }
 
-      // Control command — steering, throttle, brake. Optional: not all contracts expose it.
-      const controlCmdMeta = contract!.interfaces.topics[CONTROL_CMD_TOPIC]
-      if (controlCmdMeta && !subs.has(CONTROL_CMD_TOPIC)) {
-        subs.set(CONTROL_CMD_TOPIC, null)
-        try {
-          const reader = getReader('fs_msgs/ControlCommand')
-          const subscriber = await session!.declareSubscriber(controlCmdMeta.zenohKeyExpr, {
-            handler: (sample: Sample) => {
-              if (cancelled || !mountedRef.current) return
-              try {
-                const payload = sample.payload().toBytes()
-                const value = reader.readMessage(payload) as Record<string, unknown>
-                const cmd = normalizeControlCommand(value)
-                controlCmdRef.current = {
-                  steering: cmd.steering,
-                  throttle: cmd.throttle,
-                  brake: cmd.brake,
-                }
-              } catch {
-                /* ignore */
-              }
-            },
-          })
-          if (cancelled) {
-            void subscriber.undeclare()
-          } else {
-            subs.set(CONTROL_CMD_TOPIC, subscriber)
-          }
-        } catch {
-          subs.delete(CONTROL_CMD_TOPIC)
-        }
-      }
-
-      // Simulation clock — used by LapTimer for accurate pause-aware timing.
-      // Falls back to contract.zenoh.topics if not present in interfaces.topics.
+      // Simulation clock — drives LapTimer's pause-aware timing. Falls back to
+      // contract.zenoh.topics when not present in interfaces.topics.
       const clockKeyExpr =
         contract!.interfaces.topics[CLOCK_TOPIC]?.zenohKeyExpr ??
         contract!.zenoh.topics[CLOCK_TOPIC]
-      if (clockKeyExpr && !subs.has(CLOCK_TOPIC)) {
-        subs.set(CLOCK_TOPIC, null)
+      if (clockKeyExpr) {
         try {
           const reader = getReader('rosgraph_msgs/Clock')
-          const subscriber = await session!.declareSubscriber(clockKeyExpr, {
-            handler: (sample: Sample) => {
-              if (cancelled || !mountedRef.current) return
+          void scope
+            .declare(`3d:${CLOCK_TOPIC}`, clockKeyExpr, (sample: Sample) => {
+              if (!mountedRef.current || streamGeneration !== streamGenerationRef.current) return
               try {
                 const payload = sample.payload().toBytes()
                 const msg = reader.readMessage(payload) as {
@@ -374,27 +400,76 @@ export function ThreeDVisualizationPage() {
               } catch {
                 /* ignore */
               }
-            },
-          })
-          if (cancelled) {
-            void subscriber.undeclare()
-          } else {
-            subs.set(CLOCK_TOPIC, subscriber)
-          }
+            })
+            .catch(() => {})
         } catch {
-          subs.delete(CLOCK_TOPIC)
+          /* ignore */
         }
       }
     }
 
-    void subscribeAll()
+    subscribeAll()
 
     return () => {
-      cancelled = true
-      mountedRef.current = false
-      teardownAll()
+      scope.deactivate()
+      deactivateStream()
     }
-  }, [session, contract, hasSession, scheduleFlush, scheduleTelemetryFlush, teardownAll])
+  }, [session, streamEnabled, contract, deactivateStream, applyStaticTrackJson, setConesBatched])
+
+  // Compose the telemetry HUD snapshot at ~15 Hz from the odometry-derived core
+  // plus the latest control command. Both sources are stable refs.
+  useEffect(() => {
+    if (!hasSession) return
+    const id = setInterval(() => {
+      const core = telemetryCoreRef.current
+      if (!core) return
+      const cmd = controlCmdRef.current
+      setTelemetry({
+        ...core,
+        steeringNorm: cmd?.steering ?? null,
+        throttle: cmd?.throttle ?? null,
+        brake: cmd?.brake ?? null,
+      })
+    }, TELEMETRY_FLUSH_INTERVAL_MS)
+    return () => clearInterval(id)
+  }, [hasSession, telemetryCoreRef, controlCmdRef])
+
+  // Persist live track to sessionStorage for reload during paused sim.
+  useEffect(() => {
+    if (cones.length === 0 || centerline.length === 0) return
+    try {
+      const payload = JSON.stringify({
+        v: 1, // schema version
+        cones,
+        centerline,
+        trackFingerprint,
+        loadedTrackJson,
+        carPose: carPoseRef.current,
+      })
+      if (payload === lastPersistedRef.current) return
+      lastPersistedRef.current = payload
+      window.sessionStorage.setItem(TRACK_STATE_STORAGE_KEY, payload)
+    } catch (err) {
+      void err
+    }
+  }, [cones, centerline, trackFingerprint, loadedTrackJson, carPoseRef])
+
+  // Persist car pose to sessionStorage at ~2 Hz.
+  useEffect(() => {
+    if (!hasSession) return
+    const id = setInterval(() => {
+      const pose = carPoseRef.current
+      if (pose) persistCachedCarPose(pose, lastCarPosePersistedAtRef)
+    }, CAR_POSE_PERSIST_INTERVAL_MS)
+    return () => clearInterval(id)
+  }, [hasSession, carPoseRef])
+
+  // Set on unmount only; dep-change reset would kill handlers on reconnect.
+  useEffect(() => {
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   if (!hasSession) {
     return (
@@ -432,6 +507,8 @@ export function ThreeDVisualizationPage() {
         centerline={centerline}
         trackFingerprint={trackFingerprint}
         loadedTrackJson={loadedTrackJson}
+        serviceCallActiveRef={serviceCallActiveRef}
+        bumpServiceCallTick={bumpServiceCallTick}
       >
         <ThreeDScene
           carPoseRef={carPoseRef}
@@ -442,13 +519,6 @@ export function ThreeDVisualizationPage() {
           dooCounter={dooCounter}
           telemetry={telemetry}
           simTimeSecRef={simTimeSecRef}
-          onReset={() => {
-            controlCmdRef.current = null
-            resetPendingRef.current = true
-          }}
-          onResetComplete={() => {
-            resetPendingRef.current = false
-          }}
         />
       </TrackDataProvider>
     </Box>
@@ -477,39 +547,22 @@ interface TrackMessage {
   centerline?: Array<{ x?: number; y?: number; z?: number }>
 }
 
-const IDENTITY_QUAT: Quat = { x: 0, y: 0, z: 0, w: 1 }
-
-// Squared position tolerance (m²) for treating two cone samples as unchanged.
-// (0.01 m)² = 1 cm — well below how far a knocked cone moves, above physics jitter.
-const CONE_POS_EPSILON_SQ = 0.0001
-
-// Cheap per-flush dedup: returns true when both arrays describe the same cones
-// (same count, color, and near-identical pose). Cones are emitted in a stable
-// order, so an index-wise compare is valid; if the order ever changes this just
-// returns false and the cones update as before. O(N), no allocations.
-function conesEqual(a: ConeDatum[], b: ConeDatum[]): boolean {
-  if (a.length !== b.length) return false
-  for (let i = 0; i < a.length; i++) {
-    const ca = a[i]
-    const cb = b[i]
-    if (ca.color !== cb.color) return false
-    const dx = ca.position.x - cb.position.x
-    const dy = ca.position.y - cb.position.y
-    const dz = ca.position.z - cb.position.z
-    if (dx * dx + dy * dy + dz * dz > CONE_POS_EPSILON_SQ) return false
-    // Quaternion dot near ±1 means the same orientation.
-    const dot =
-      ca.orientation.x * cb.orientation.x +
-      ca.orientation.y * cb.orientation.y +
-      ca.orientation.z * cb.orientation.z +
-      ca.orientation.w * cb.orientation.w
-    if (Math.abs(dot) < 0.9999) return false
-  }
-  return true
+interface LoadedTrackJson {
+  x?: unknown
+  y?: unknown
+  color?: unknown
+  centerline?: unknown
 }
 
-// Fast static-track guard: compare centerline arrays by length and endpoints.
-// Track geometry can be large and arrives repeatedly, so avoid per-sample full scans here.
+interface ParsedLoadedTrack {
+  cones: ConeDatum[]
+  centerline: Vec3[]
+  fingerprint: string
+}
+
+const IDENTITY_QUAT: Quat = { x: 0, y: 0, z: 0, w: 1 }
+
+// Fast equality: compare length + endpoints to avoid full scans.
 function centerlinesEqual(a: Vec3[] | null, b: Vec3[]): boolean {
   if (a === null || a.length !== b.length) return false
   if (a.length === 0) return true
@@ -547,40 +600,109 @@ function normalizeTrackCones(value: Record<string, unknown>): ConeDatum[] {
   const result: ConeDatum[] = []
   for (const cone of track) {
     const pos = cone?.pose?.position
-    const ori = cone?.pose?.orientation
-    const startingPos = cone?.starting_location
-    if (
-      !pos ||
-      typeof pos.x !== 'number' ||
-      typeof pos.y !== 'number' ||
-      typeof pos.z !== 'number' ||
-      !startingPos ||
-      typeof startingPos.x !== 'number' ||
-      typeof startingPos.y !== 'number' ||
-      typeof startingPos.z !== 'number'
-    ) {
+    if (!pos || typeof pos.x !== 'number' || typeof pos.y !== 'number') {
       continue
     }
-    const color = typeof cone.color === 'number' ? cone.color : FS_CONE_COLOR_UNKNOWN
-    const starting = { x: startingPos.x, y: startingPos.y, z: startingPos.z } as Vec3
-
-    const liveOri: Quat =
+    const z = typeof pos.z === 'number' ? pos.z : 0
+    const startingPos = cone?.starting_location
+    const hasStartingPos =
+      startingPos &&
+      typeof startingPos.x === 'number' &&
+      typeof startingPos.y === 'number' &&
+      typeof startingPos.z === 'number'
+    const startingPosition: Vec3 = hasStartingPos
+      ? { x: (startingPos as Vec3).x, y: (startingPos as Vec3).y, z: (startingPos as Vec3).z }
+      : { x: pos.x, y: pos.y, z }
+    // Cones can be knocked over; default to upright.
+    const ori = cone?.pose?.orientation
+    const orientation: Quat =
       ori &&
       typeof ori.x === 'number' &&
       typeof ori.y === 'number' &&
       typeof ori.z === 'number' &&
       typeof ori.w === 'number'
-        ? ({ x: ori.x, y: ori.y, z: ori.z, w: ori.w } as Quat)
+        ? { x: ori.x, y: ori.y, z: ori.z, w: ori.w }
         : IDENTITY_QUAT
-
+    const color = typeof cone.color === 'number' ? cone.color : FS_CONE_COLOR_UNKNOWN
     result.push({
-      position: { x: pos.x, y: pos.y, z: pos.z } as Vec3,
-      startingPosition: starting,
-      orientation: liveOri,
+      position: { x: pos.x, y: pos.y, z } as Vec3,
+      startingPosition,
+      orientation,
       color,
     })
   }
   return result
 }
 
-export default ThreeDVisualizationPage
+function parseLoadedTrackJson(trackJson: string): ParsedLoadedTrack | null {
+  try {
+    const parsed = JSON.parse(trackJson) as LoadedTrackJson
+    if (!Array.isArray(parsed.x) || !Array.isArray(parsed.y) || !Array.isArray(parsed.color)) {
+      return null
+    }
+    if (!Array.isArray(parsed.centerline)) return null
+    if (parsed.x.length !== parsed.y.length || parsed.x.length !== parsed.color.length) return null
+
+    const cones: ConeDatum[] = []
+    for (let i = 0; i < parsed.x.length; i++) {
+      const x = parsed.x[i]
+      const y = parsed.y[i]
+      const color = parsed.color[i]
+      if (
+        typeof x !== 'number' ||
+        typeof y !== 'number' ||
+        typeof color !== 'number' ||
+        !Number.isFinite(x) ||
+        !Number.isFinite(y) ||
+        !Number.isFinite(color)
+      ) {
+        return null
+      }
+      const position = { x, y, z: 0 } as Vec3
+      cones.push({
+        position,
+        startingPosition: position,
+        orientation: IDENTITY_QUAT,
+        color: normalizeLoadedTrackConeColor(color),
+      })
+    }
+
+    const centerline: Vec3[] = []
+    for (const point of parsed.centerline) {
+      if (
+        !Array.isArray(point) ||
+        point.length < 2 ||
+        typeof point[0] !== 'number' ||
+        typeof point[1] !== 'number' ||
+        !Number.isFinite(point[0]) ||
+        !Number.isFinite(point[1])
+      ) {
+        return null
+      }
+      centerline.push({ x: point[0], y: point[1], z: 0 })
+    }
+
+    if (cones.length === 0 || centerline.length === 0) return null
+    const fingerprint = createTrackFingerprint(centerline, toTrackFingerprintCones(cones))
+    return { cones, centerline, fingerprint }
+  } catch {
+    return null
+  }
+}
+
+function normalizeLoadedTrackConeColor(color: number): number {
+  switch (Math.trunc(color)) {
+    case 0:
+      return FS_CONE_COLOR_BLUE
+    case 1:
+      return FS_CONE_COLOR_BLUE
+    case 2:
+      return FS_CONE_COLOR_YELLOW
+    case 3:
+      return FS_CONE_COLOR_ORANGE_SMALL
+    case 4:
+      return FS_CONE_COLOR_ORANGE_BIG
+    default:
+      return FS_CONE_COLOR_UNKNOWN
+  }
+}

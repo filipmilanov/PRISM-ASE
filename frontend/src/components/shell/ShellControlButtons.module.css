@@ -1,0 +1,82 @@
+.controlButton {
+  min-width: 210px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--mui-palette-primary-main);
+  border-radius: 6px;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--mui-palette-primary-main);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-transform: none;
+}
+
+.controlButton:global(.MuiButton-root) {
+  text-transform: none;
+}
+
+.safetyButtonEngageAction {
+  border-color: var(--mui-palette-primary-main);
+  background-color: transparent;
+  color: var(--mui-palette-primary-main);
+}
+
+.safetyButtonEngageAction:hover {
+  border-color: var(--mui-palette-error-dark);
+  background-color: var(--mui-palette-error-dark);
+  color: #fff;
+}
+
+.safetyButtonDisengageAction {
+  border-color: var(--mui-palette-primary-main);
+  background-color: transparent;
+  color: var(--mui-palette-primary-main);
+}
+
+.safetyButtonDisengageAction:hover {
+  border-color: var(--mui-palette-primary-light);
+  background-color: transparent;
+  color: var(--mui-palette-primary-main);
+}
+
+.resetButton {
+  border-color: var(--mui-palette-primary-main);
+  background-color: transparent;
+  color: var(--mui-palette-primary-main);
+}
+
+.resetButton:hover {
+  border-color: var(--mui-palette-primary-light);
+  background-color: transparent;
+  color: var(--mui-palette-primary-main);
+}
+
+.resetButtonArmed {
+  border-color: var(--mui-palette-error-main);
+  background-color: var(--mui-palette-error-main);
+  color: #fff;
+}
+
+.resetButtonArmed:global(.MuiButton-root) {
+  border-color: var(--mui-palette-error-main);
+  background-color: var(--mui-palette-error-main);
+  color: #fff;
+}
+
+.resetButtonArmed:hover {
+  border-color: var(--mui-palette-error-dark);
+  background-color: var(--mui-palette-error-dark);
+  color: #fff;
+}
+
+.safetyButtonUnknown {
+  background-color: #5f6368;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.safetyButtonUnknown:global(.Mui-disabled) {
+  background-color: #5f6368;
+  color: rgba(255, 255, 255, 0.72);
+}

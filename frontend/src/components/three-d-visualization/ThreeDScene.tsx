@@ -369,6 +369,7 @@ export function ThreeDScene({
         // DPR on hi-DPI screens roughly quadruples shaded pixels for little visual
         // gain. 1.5 keeps it crisp while protecting frame rate.
         dpr={[1, 1.5]}
+        frameloop="always"
         gl={{
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: TONE_MAPPING_EXPOSURE,

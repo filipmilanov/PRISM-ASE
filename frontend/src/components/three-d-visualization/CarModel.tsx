@@ -19,6 +19,8 @@ interface CarModelProps {
   controlCmdRef: MutableRefObject<ControlCmd | null>
 }
 
+const MODEL_PATH = '/models/tuwr_edge.min.glb'
+
 /**
  * Renders the TUW Racing Edge GLB at the car's live ENU odometry pose.
  * The ENU→three conversion (coords.ts) aligns the Blender Z-up model.
@@ -33,7 +35,7 @@ interface CarModelProps {
  * command steering value.
  */
 export const CarModel = memo(function CarModel({ renderPoseRef, controlCmdRef }: CarModelProps) {
-  const { scene } = useGLTF('/models/tuwr_edge.glb')
+  const { scene } = useGLTF(MODEL_PATH)
 
   // Refs to the steering pivot groups — written after render via useEffect so
   // useFrame can mutate them without violating react-hooks/immutability.

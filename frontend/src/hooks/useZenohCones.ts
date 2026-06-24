@@ -91,18 +91,19 @@ export function useZenohCones(session: Session | null, fetchToken = 0) {
   return { cones, track }
 }
 
+// Convert FSDS cone color codes to Prism cone color codes
 function fsMsgsColorToConeColor(value: unknown): ConeColor {
   switch (value) {
     case 0:
-      return 2 // BLUE -> Prism blue
+      return 2
     case 1:
-      return 1 // YELLOW -> Prism yellow
+      return 1
     case 2:
-      return 4 // ORANGE_BIG -> Prism orange (big)
+      return 4
     case 3:
-      return 3 // ORANGE_SMALL -> Prism orange (small)
+      return 3
     default:
-      return 0 // UNKNOWN -> mini orange
+      return 0
   }
 }
 

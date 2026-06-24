@@ -1,0 +1,145 @@
+import type { ConeColor, ConeData, TrackPoint } from './types'
+import { CONE_FOOTPRINT_RADIUS } from './ConeModels'
+
+type Point = { x: number; y: number }
+
+function segmentsCross(p1: Point, p2: Point, p3: Point, p4: Point): boolean {
+  const cross = (a: Point, b: Point, c: Point) =>
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+  const d1 = cross(p3, p4, p1)
+  const d2 = cross(p3, p4, p2)
+  const d3 = cross(p1, p2, p3)
+  const d4 = cross(p1, p2, p4)
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
+}
+
+function tangentAt(track: TrackPoint[], i: number): Point {
+  const prev = track[Math.max(0, i - 1)]
+  const next = track[Math.min(track.length - 1, i + 1)]
+  return { x: next.x - prev.x, y: next.y - prev.y }
+}
+
+type SidedCone = { x: number; y: number; index: number; along: number; side: number }
+
+function sideCone(cone: ConeData, track: TrackPoint[]): SidedCone {
+  let index = 0
+  let bestDist = Number.POSITIVE_INFINITY
+  for (let i = 0; i < track.length; i += 1) {
+    const dx = track[i].x - cone.x
+    const dy = track[i].y - cone.y
+    const dist = dx * dx + dy * dy
+    if (dist < bestDist) {
+      bestDist = dist
+      index = i
+    }
+  }
+  const base = track[index]
+  const t = tangentAt(track, index)
+  const rx = cone.x - base.x
+  const ry = cone.y - base.y
+  const side = Math.sign(t.x * ry - t.y * rx)
+  const along = t.x * rx + t.y * ry
+  return { x: cone.x, y: cone.y, index, along, side: side === 0 ? 1 : side }
+}
+
+function buildWall(cones: SidedCone[]): Point[] {
+  return [...cones]
+    .sort((a, b) => a.index - b.index || a.along - b.along)
+    .map(({ x, y }) => ({ x, y }))
+}
+
+function polylineSegments(points: Point[]): [Point, Point][] {
+  const segments: [Point, Point][] = []
+  for (let i = 0; i < points.length - 1; i += 1) {
+    segments.push([points[i], points[i + 1]])
+  }
+  return segments
+}
+
+// Detects overlapping of the cones
+export function wouldOverlapCone(
+  cones: ConeData[],
+  movingId: string,
+  x: number,
+  y: number,
+): boolean {
+  const moving = cones.find((cone) => cone.id === movingId)
+  if (!moving) return false
+  const movingRadius = CONE_FOOTPRINT_RADIUS[moving.color as ConeColor]
+  for (const other of cones) {
+    if (other.id === movingId) continue
+    const minDistance = movingRadius + CONE_FOOTPRINT_RADIUS[other.color as ConeColor]
+    if (Math.hypot(other.x - x, other.y - y) < minDistance) return true
+  }
+  return false
+}
+
+// Detects loops in the tracking line
+export function trackSelfIntersects(track: TrackPoint[]): boolean {
+  if (track.length < 4) return false
+  const segments = polylineSegments(track)
+  for (let i = 0; i < segments.length; i += 1) {
+    for (let j = i + 2; j < segments.length; j += 1) {
+      const [a, b] = segments[i]
+      const [c, d] = segments[j]
+      if (segmentsCross(a, b, c, d)) return true
+    }
+  }
+  return false
+}
+
+// Detects a crossing of the track line with the cone boundary
+export function trackCrossesConeBoundary(track: TrackPoint[], cones: ConeData[]): boolean {
+  if (track.length < 2 || cones.length === 0) return false
+
+  const sided = cones.map((cone) => sideCone(cone, track))
+  const left = buildWall(sided.filter((cone) => cone.side > 0))
+  const right = buildWall(sided.filter((cone) => cone.side < 0))
+
+  const boundarySegments = [...polylineSegments(left), ...polylineSegments(right)]
+  if (boundarySegments.length === 0) return false
+
+  const trackSegments = polylineSegments(track)
+  for (const [a, b] of trackSegments) {
+    for (const [c, d] of boundarySegments) {
+      if (segmentsCross(a, b, c, d)) return true
+    }
+  }
+  return false
+}
+
+const BLUE_CONE_COLOR = 2
+const YELLOW_CONE_COLOR = 1
+const ORANGE_CONE_COLORS = new Set<number>([0, 3, 4])
+const ORANGE_START_DISTANCE_FACTOR = 3
+export type ConeColorViolation = 'blueNotLeft' | 'yellowNotRight' | 'orangeNotOnStart'
+
+export function findConeColorViolation(
+  track: TrackPoint[],
+  cones: ConeData[],
+): ConeColorViolation | null {
+  if (track.length < 2 || cones.length === 0) return null
+  const start = track[0]
+  let halfWidth = Number.POSITIVE_INFINITY
+  for (const cone of cones) {
+    if (cone.color === BLUE_CONE_COLOR || cone.color === YELLOW_CONE_COLOR) {
+      halfWidth = Math.min(halfWidth, Math.hypot(cone.x - start.x, cone.y - start.y))
+    }
+  }
+  const maxOrangeDistance = Number.isFinite(halfWidth)
+    ? halfWidth * ORANGE_START_DISTANCE_FACTOR
+    : Number.POSITIVE_INFINITY
+
+  for (const cone of cones) {
+    if (ORANGE_CONE_COLORS.has(cone.color)) {
+      if (Math.hypot(cone.x - start.x, cone.y - start.y) > maxOrangeDistance) {
+        return 'orangeNotOnStart'
+      }
+      continue
+    }
+    const { side } = sideCone(cone, track)
+    if (cone.color === BLUE_CONE_COLOR && side < 0) return 'blueNotLeft'
+    if (cone.color === YELLOW_CONE_COLOR && side > 0) return 'yellowNotRight'
+  }
+  return null
+}

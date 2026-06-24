@@ -13,6 +13,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { enuPositionToThree } from './coords'
 import { computeTrackBordersInThree } from './trackBorders'
+import { loadCameraView, saveCameraView } from './cameraViewStorage'
 import type { CarRenderPose } from './carRenderPose'
 import type { Vec3 } from '../../zenoh/types'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
@@ -95,11 +96,24 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
     },
     ref,
   ) {
-    const [internalMode, setInternalMode] = useState<CameraMode>('free')
+    // Restore the per-session camera view (mode, angle, zoom, pan) once on mount,
+    // so switching panels and returning lands on the same view. Read via a ref so
+    // it's evaluated exactly once and stays available to the unmount save.
+    const persistedRef = useRef<ReturnType<typeof loadCameraView> | undefined>(undefined)
+    if (persistedRef.current === undefined) persistedRef.current = loadCameraView()
+    const persisted = persistedRef.current
+
+    const [internalMode, setInternalMode] = useState<CameraMode>(() => persisted?.mode ?? 'free')
     const controlsRef = useRef<OrbitControlsImpl>(null)
     const { camera, gl } = useThree((s) => ({ camera: s.camera, gl: s.gl }))
 
     const mode = forceMode ?? internalMode
+
+    // Always-current snapshots for the unmount save (avoids stale closures).
+    const internalModeRef = useRef(internalMode)
+    internalModeRef.current = internalMode
+    const forceModeRef = useRef(forceMode)
+    forceModeRef.current = forceMode
 
     // Always-current ref — safe to read in event handlers and RAF without stale closures.
     const modeRef = useRef<CameraMode>(mode)
@@ -124,10 +138,32 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       target: THREE.Vector3
       saved: boolean
     }>({
-      cameraPos: new THREE.Vector3(),
-      target: new THREE.Vector3(),
-      saved: false,
+      cameraPos: persisted
+        ? new THREE.Vector3(persisted.free.posX, persisted.free.posY, persisted.free.posZ)
+        : new THREE.Vector3(),
+      target: persisted
+        ? new THREE.Vector3(persisted.free.tgtX, persisted.free.tgtY, persisted.free.tgtZ)
+        : new THREE.Vector3(),
+      saved: persisted?.free.saved ?? false,
     })
+
+    // Pending one-shot restore of the free-orbit camera, applied on the first
+    // frame once OrbitControls exists. Only set when restoring a viewer free view
+    // (forceMode === undefined); chase/overview rebuild their view from the seeded
+    // refs in useFrame, and mounting into the editor's forced free orbit fits the
+    // track instead (there's no persisted editor camera).
+    const pendingFreeRestoreRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(
+      forceMode === undefined && persisted?.mode === 'free' && persisted.free.saved
+        ? {
+            pos: new THREE.Vector3(persisted.free.posX, persisted.free.posY, persisted.free.posZ),
+            target: new THREE.Vector3(
+              persisted.free.tgtX,
+              persisted.free.tgtY,
+              persisted.free.tgtZ,
+            ),
+          }
+        : null,
+    )
 
     const freeRestoreRef = useRef<{
       active: boolean
@@ -183,20 +219,20 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       isDragging: false,
       lastX: 0,
       lastY: 0,
-      radius: CHASE_RADIUS_DEFAULT,
-      theta: CHASE_THETA_DEFAULT,
-      phi: 0,
+      radius: persisted?.chase.radius ?? CHASE_RADIUS_DEFAULT,
+      theta: persisted?.chase.theta ?? CHASE_THETA_DEFAULT,
+      phi: persisted?.chase.phi ?? 0,
     })
 
     const overviewStateRef = useRef({
-      height: OVERVIEW_HEIGHT_DEFAULT,
-      panX: 0,
-      panZ: 0,
+      height: persisted?.overview.height ?? OVERVIEW_HEIGHT_DEFAULT,
+      panX: persisted?.overview.panX ?? 0,
+      panZ: persisted?.overview.panZ ?? 0,
       isDragging: false,
       lastX: 0,
       lastY: 0,
       // Whether the one-time fit-track-in-view has run; later entries keep user pan/zoom.
-      initialized: false,
+      initialized: persisted?.overview.initialized ?? false,
     })
 
     // Handle forced mode transitions (viewer ↔ editor).
@@ -549,7 +585,11 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       [mode, setMode, toggle, fitTrackInView, recenter],
     )
 
-    const didInitialFitRef = useRef(false)
+    // Skip the one-time track fit when restoring a persisted viewer session: the
+    // saved view (or the seeded chase/overview refs) already defines where to
+    // look. When mounting into the editor's forced free orbit (forceMode), there's
+    // no persisted editor camera, so let the fit run.
+    const didInitialFitRef = useRef(persisted != null && forceMode === undefined)
     useEffect(() => {
       if (
         !didInitialFitRef.current &&
@@ -561,6 +601,61 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         fitTrackInView(centerline, halfWidth ?? 0)
       }
     }, [centerline, halfWidth, fitTrackInView])
+
+    // Capture the current view into sessionStorage so a panel switch (component
+    // unmount) or page reload restores the same mode, angle, zoom and pan.
+    const saveCurrentView = useCallback(() => {
+      const ctrl = controlsRef.current
+      const ms = mouseStateRef.current
+      const ov = overviewStateRef.current
+      const sf = savedFreeCameraRef.current
+      // Persist the viewer's chosen mode, not the editor's transient forced orbit.
+      const mode = internalModeRef.current
+
+      // Free baseline: the live camera when actually in viewer-free, else the last
+      // saved free view, else the current camera as an unsaved fallback.
+      let freePos: THREE.Vector3
+      let freeTarget: THREE.Vector3
+      let freeSaved: boolean
+      if (mode === 'free' && forceModeRef.current === undefined && ctrl) {
+        freePos = camera.position
+        freeTarget = ctrl.target
+        freeSaved = true
+      } else if (sf.saved) {
+        freePos = sf.cameraPos
+        freeTarget = sf.target
+        freeSaved = true
+      } else {
+        freePos = camera.position
+        freeTarget = ctrl?.target ?? _lookTarget
+        freeSaved = false
+      }
+
+      saveCameraView({
+        mode,
+        chase: { radius: ms.radius, theta: ms.theta, phi: ms.phi },
+        overview: { height: ov.height, panX: ov.panX, panZ: ov.panZ, initialized: ov.initialized },
+        free: {
+          posX: freePos.x,
+          posY: freePos.y,
+          posZ: freePos.z,
+          tgtX: freeTarget.x,
+          tgtY: freeTarget.y,
+          tgtZ: freeTarget.z,
+          saved: freeSaved,
+        },
+      })
+    }, [camera])
+
+    useEffect(() => {
+      const onPageHide = () => saveCurrentView()
+      window.addEventListener('pagehide', onPageHide)
+      return () => {
+        window.removeEventListener('pagehide', onPageHide)
+        // Component unmount (e.g. switching panels): persist the latest view.
+        saveCurrentView()
+      }
+    }, [saveCurrentView])
 
     // Pointer and wheel events — active in chase and overview modes.
     useEffect(() => {
@@ -648,6 +743,17 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
     useFrame((_state, dt) => {
       const ctrl = controlsRef.current
       if (!ctrl) return
+
+      // One-shot restore of a persisted free-orbit view, now that OrbitControls
+      // exists. Snap (no glide) so the returned-to panel looks identical.
+      const pendingFree = pendingFreeRestoreRef.current
+      if (pendingFree) {
+        pendingFreeRestoreRef.current = null
+        camera.up.set(0, 1, 0)
+        camera.position.copy(pendingFree.pos)
+        ctrl.target.copy(pendingFree.target)
+        ctrl.update()
+      }
 
       // Animated transition from chase/overview back to saved free-camera view.
       const t = freeRestoreRef.current

@@ -32,6 +32,7 @@ import { SeamLines } from './SeamLines'
 import { SegmentShading } from './SegmentShading'
 import { SegmentLabels } from './SegmentLabels'
 import { hudControlColumnSx, hudIconButtonSx } from './hudStyles'
+import { loadEditorMode, saveEditorMode } from './editorStateStorage'
 import { SegmentListPanel } from './SegmentListPanel'
 import { SegmentParamPanel, type SegmentParamOverride } from './SegmentParamPanel'
 import { ViewerParamPanel } from './ViewerParamPanel'
@@ -107,9 +108,35 @@ export function ThreeDScene({
   const hoveredSegmentIndexRef = useRef<number | null>(null)
   const isCurrentSplitValidRef = useRef(false)
   const closestBoundaryIndexRef = useRef<number | null>(null)
-  const [mode, setMode] = useState<'viewer' | 'editor'>('viewer')
-  const [editorSubMode, setEditorSubMode] = useState<'split-merge' | 'select-edit'>('split-merge')
+
+  // Restore the viewer/editor mode (and sub-mode) once on mount, so leaving the
+  // page while editing returns you to the editor.
+  const [persistedMode] = useState(loadEditorMode)
+
+  const [mode, setMode] = useState<'viewer' | 'editor'>(() => persistedMode?.mode ?? 'viewer')
+  const [editorSubMode, setEditorSubMode] = useState<'split-merge' | 'select-edit'>(
+    () => persistedMode?.editorSubMode ?? 'split-merge',
+  )
   const { setMode: setTrackDataMode, refreshOptimizerStatus } = ctx
+
+  // Always-current snapshots for the unmount/pagehide save (avoid stale closures).
+  const modeStateRef = useRef(mode)
+  const editorSubModeRef = useRef(editorSubMode)
+  useEffect(() => {
+    modeStateRef.current = mode
+    editorSubModeRef.current = editorSubMode
+  })
+
+  useEffect(() => {
+    const save = () =>
+      saveEditorMode({ mode: modeStateRef.current, editorSubMode: editorSubModeRef.current })
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      // Component unmount (e.g. switching panels): persist the current mode.
+      save()
+    }
+  }, [])
   useEffect(() => {
     setTrackDataMode(mode)
   }, [mode, setTrackDataMode])

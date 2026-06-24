@@ -1,0 +1,141 @@
+.page {
+  position: relative;
+  height: calc(100vh - var(--prism-app-bar-height));
+  overflow: hidden;
+}
+
+.headerBar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  pointer-events: none;
+}
+
+.infoPanel,
+.actionPanel {
+  pointer-events: auto;
+}
+
+.infoPanel {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background-color: rgba(18, 18, 18, 0.75);
+  border: 1px solid var(--mui-palette-divider);
+  backdrop-filter: blur(6px);
+}
+
+.title.title {
+  color: var(--mui-palette-text-primary);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--mui-palette-text-secondary);
+}
+
+.block {
+  display: block;
+}
+
+.sourceRow {
+  align-items: center;
+  margin-top: 4px;
+}
+
+.toggleButton.toggleButton {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  text-transform: none;
+}
+
+.toggleButton.toggleButton:global(.Mui-selected) {
+  background-color: var(--mui-palette-primary-main);
+  color: var(--mui-palette-primary-contrastText);
+}
+
+.toggleButton.toggleButton:global(.Mui-selected):hover {
+  background-color: var(--mui-palette-primary-dark);
+}
+
+.canvasArea {
+  position: absolute;
+  inset: 0;
+}
+
+.splitStack {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+
+.scenePaper {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  border-radius: 0;
+}
+
+.editButton.editButton {
+  background-color: rgba(18, 18, 18, 0.75);
+  border: 1px solid var(--mui-palette-divider);
+  backdrop-filter: blur(6px);
+}
+
+.editButton.editButton:hover {
+  background-color: rgba(18, 18, 18, 0.9);
+}
+
+.emptyOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.sceneWrap {
+  width: 100%;
+  height: 100%;
+}
+
+.popoverPaper.popoverPaper {
+  width: calc(100vw - 24px);
+  padding: 16px;
+  background-color: rgba(18, 18, 18, 0.95);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--mui-palette-divider);
+}
+
+.editPopoverPaper.editPopoverPaper {
+  max-width: 420px;
+}
+
+.resetPopoverPaper.resetPopoverPaper {
+  max-width: 360px;
+}
+
+@media (min-width: 600px) {
+  .editPopoverPaper.editPopoverPaper {
+    width: 360px;
+  }
+
+  .resetPopoverPaper.resetPopoverPaper {
+    width: 320px;
+  }
+}
+
+.moveRow {
+  align-items: center;
+}
+
+.hiddenInput {
+  display: none;
+}

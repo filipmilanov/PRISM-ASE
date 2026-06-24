@@ -6,20 +6,14 @@ import Paper from '@mui/material/Paper'
 import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import IconButton from '@mui/material/IconButton'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Popover from '@mui/material/Popover'
 import Switch from '@mui/material/Switch'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import FormGroup from '@mui/material/FormGroup'
 import Checkbox from '@mui/material/Checkbox'
-import Dialog from '@mui/material/Dialog'
-import DialogTitle from '@mui/material/DialogTitle'
-import DialogContent from '@mui/material/DialogContent'
-import DialogContentText from '@mui/material/DialogContentText'
-import DialogActions from '@mui/material/DialogActions'
-import Snackbar from '@mui/material/Snackbar'
-import Alert from '@mui/material/Alert'
 import EditIcon from '@mui/icons-material/Edit'
-import RefreshIcon from '@mui/icons-material/Refresh'
 
 import {
   apply,
@@ -27,12 +21,34 @@ import {
   redo,
   resetHistory,
   undo,
-} from '../components/cone-map/editorReducer'
-import type { EditorCommand, HistoryState } from '../components/cone-map/editorReducer'
-import type { ConeColor, ConeData, TrackPoint } from '../components/cone-map/types'
-import { ConeMapScene } from '../components/cone-map/ConeMapScene'
-import { useZenohCones } from '../hooks/useZenohCones.ts'
-import { useZenohSession } from '../context/useZenohSession.ts'
+} from '../../components/cone-map/editorReducer'
+import type { EditorCommand, HistoryState } from '../../components/cone-map/editorReducer'
+import type { ConeData, TrackPoint } from '../../components/cone-map/types'
+import { TrackEditorScene } from '../../components/cone-map/track-editor/TrackEditorScene'
+import { DeleteConeDialog } from '../../components/cone-map/DeleteConeDialog'
+import { Toast } from '../../components/alert/Toast'
+import { useTranslation } from 'react-i18next'
+
+import { useZenohCones } from '../../hooks/useZenohCones.ts'
+import { useZenohSession } from '../../context/useZenohSession.ts'
+import {
+  buildFsdsTrackFile,
+  loadImportedData,
+  loadSourceMode,
+  parseFsdsTrackFile,
+  parseImportedCones,
+  parseImportedTrack,
+  saveImportedData,
+  saveSourceMode,
+} from '../../components/cone-map/trackStorage'
+import type { FsdsTrackMeta, ImportedTrackData } from '../../components/cone-map/trackStorage'
+import {
+  findConeColorViolation,
+  trackCrossesConeBoundary,
+  trackSelfIntersects,
+  wouldOverlapCone,
+} from '../../components/cone-map/trackValidation'
+import styles from './TrackEditor.module.css'
 
 type HistoryAction =
   | EditorCommand
@@ -40,10 +56,18 @@ type HistoryAction =
   | { type: 'redo' }
   | { type: 'reset'; cones: ConeData[] }
 
-export default function ConeMap() {
+export default function TrackEditor() {
+  const { t } = useTranslation()
   const { status, session } = useZenohSession()
-  const [importedMode, setImportedMode] = useState(false)
-  const { cones: liveCones, track } = useZenohCones(importedMode ? null : (session ?? null))
+  const [importedMode, setImportedMode] = useState(() => loadSourceMode() === 'imported')
+  const [importedData, setImportedData] = useState<ImportedTrackData | null>(() =>
+    loadImportedData(),
+  )
+  const [fetchToken, setFetchToken] = useState(0)
+  const { cones: liveCones, track } = useZenohCones(
+    importedMode ? null : (session ?? null),
+    fetchToken,
+  )
 
   const initialConesRef = useRef<ConeData[] | null>(null)
   const initialTrackRef = useRef<TrackPoint[] | null>(null)
@@ -51,6 +75,8 @@ export default function ConeMap() {
 
   const [trackOverride, setTrackOverride] = useState<TrackPoint[] | null>(null)
   const renderedTrack = trackOverride ?? track
+
+  const [trackMeta, setTrackMeta] = useState<FsdsTrackMeta | null>(() => importedData?.meta ?? null)
 
   const [resetToken, setResetToken] = useState(0)
   const importInputRef = useRef<HTMLInputElement | null>(null)
@@ -81,11 +107,29 @@ export default function ConeMap() {
     }
   }, [track])
 
+  useEffect(() => {
+    saveSourceMode(importedMode ? 'imported' : 'zenoh')
+  }, [importedMode])
+
+  const restoredRef = useRef(false)
+  useEffect(() => {
+    if (restoredRef.current) return
+    if (!importedMode || !importedData) return
+    restoredRef.current = true
+    dispatch({ type: 'reset', cones: importedData.cones })
+    setTrackOverride(importedData.track)
+    setTrackMeta(importedData.meta ?? null)
+  }, [importedMode, importedData])
+
   const present = history.present
   const hasConeData = present.cones.length > 0
   const hasStreamedCones = !importedMode && liveCones.length > 0
   const hasStreamedTrack = !importedMode && track.length > 0
-  const statusLabel = importedMode ? 'IMPORTED DATA' : status.toUpperCase()
+  const hasImportedCones = importedMode && (importedData?.cones.length ?? 0) > 0
+  const hasImportedTrack = importedMode && (importedData?.track.length ?? 0) > 0
+  const canResetCones = hasStreamedCones || hasImportedCones
+  const canResetTrack = hasStreamedTrack || hasImportedTrack
+  const statusLabel = importedMode ? t('coneMap.notConnected') : status.toUpperCase()
   const isImportedEmpty = importedMode && present.cones.length === 0 && renderedTrack.length === 0
   const hasInputData =
     present.cones.length > 0 || renderedTrack.length > 0 || hasStreamedCones || hasStreamedTrack
@@ -103,16 +147,18 @@ export default function ConeMap() {
   const [importError, setImportError] = useState<string | null>(null)
   const [importSuccess, setImportSuccess] = useState<string | null>(null)
   const [exportSuccess, setExportSuccess] = useState<string | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const [moveError, setMoveError] = useState<string | null>(null)
   const editOpen = Boolean(editAnchorEl)
   const resetOpen = Boolean(resetAnchorEl)
 
   useEffect(() => {
     setResetOptions((prev) => ({
-      cones: hasStreamedCones ? prev.cones : false,
-      track: hasStreamedTrack ? prev.track : false,
+      cones: canResetCones ? prev.cones : false,
+      track: canResetTrack ? prev.track : false,
       camera: prev.camera,
     }))
-  }, [hasStreamedCones, hasStreamedTrack])
+  }, [canResetCones, canResetTrack])
 
   const handleResetApply = () => {
     const {
@@ -122,18 +168,30 @@ export default function ConeMap() {
     } = resetOptions
     if (!resetConesEnabled && !resetTrackEnabled && !resetCameraEnabled) return
 
-    if (resetConesEnabled && hasStreamedCones) {
-      const resetCones = initialConesRef.current ?? liveCones
-      dispatch({ type: 'reset', cones: resetCones })
-      liveConesInitializedRef.current = false
+    if (resetConesEnabled && canResetCones) {
+      if (importedMode) {
+        dispatch({ type: 'reset', cones: importedData?.cones ?? [] })
+      } else {
+        const resetCones = initialConesRef.current ?? liveCones
+        dispatch({ type: 'reset', cones: resetCones })
+        liveConesInitializedRef.current = false
+        initialConesRef.current = null
+      }
       if (moveSelectedEnabled) setMoveSelectedEnabled()
       setEditAnchorEl(null)
       setDeleteOpen(false)
     }
 
-    if (resetTrackEnabled && hasStreamedTrack) {
-      const resetTrack = initialTrackRef.current ?? track
-      setTrackOverride(resetTrack.length > 0 ? resetTrack : null)
+    if (resetTrackEnabled && canResetTrack) {
+      if (importedMode) {
+        setTrackOverride(importedData?.track ?? [])
+      } else {
+        setTrackOverride(null)
+        initialTrackRef.current = null
+      }
+    }
+    if ((resetConesEnabled || resetTrackEnabled) && !importedMode) {
+      setFetchToken((value) => value + 1)
     }
 
     if (resetCameraEnabled) {
@@ -144,6 +202,7 @@ export default function ConeMap() {
   }
 
   const handleResetOpen = (event: MouseEvent<HTMLElement>) => {
+    setResetOptions({ cones: false, track: false, camera: false })
     setResetAnchorEl(event.currentTarget)
   }
 
@@ -170,61 +229,57 @@ export default function ConeMap() {
     liveConesInitializedRef.current = false
     initialConesRef.current = null
     initialTrackRef.current = null
+    setTrackMeta(null)
     dispatch({ type: 'reset', cones: [] })
+    setFetchToken((value) => value + 1)
   }
 
   const handleExport = () => {
-    const payload = {
-      cones: present.cones,
-      track: renderedTrack,
+    if (trackSelfIntersects(renderedTrack)) {
+      setExportError(t('coneMap.toast.trackHasLoop'))
+      return
     }
+    if (trackCrossesConeBoundary(renderedTrack, present.cones)) {
+      setExportError(t('coneMap.toast.trackOutsideCones'))
+      return
+    }
+    const colorViolation = findConeColorViolation(renderedTrack, present.cones)
+    if (colorViolation) {
+      setExportError(t(`coneMap.toast.${colorViolation}`))
+      return
+    }
+    const payload = buildFsdsTrackFile(present.cones, renderedTrack, trackMeta)
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = 'track-map.json'
+    link.download = `${payload.name}.json`
     document.body.appendChild(link)
     link.click()
     link.remove()
     URL.revokeObjectURL(url)
-    setExportSuccess('Export completed successfully.')
+    setExportSuccess(t('coneMap.toast.exportSuccess'))
   }
 
   const handleImportClick = () => {
     importInputRef.current?.click()
   }
 
-  const parseImportedCones = (value: unknown): ConeData[] | null => {
-    if (!Array.isArray(value)) return null
-    const cones: ConeData[] = []
-    for (const item of value) {
-      if (!item || typeof item !== 'object') return null
-      const record = item as Record<string, unknown>
-      if (typeof record.id !== 'string') return null
-      if (typeof record.x !== 'number' || typeof record.y !== 'number') return null
-      if (typeof record.color !== 'number') return null
-      if (typeof record.source !== 'string') return null
-      cones.push({
-        id: record.id,
-        x: record.x,
-        y: record.y,
-        color: record.color as ConeColor,
-        source: record.source,
-      } as ConeData)
+  const handleSelectImported = () => {
+    if (!importedData) {
+      handleImportClick()
+      return
     }
-    return cones
-  }
-
-  const parseImportedTrack = (value: unknown): TrackPoint[] | null => {
-    if (!Array.isArray(value)) return null
-    const points: TrackPoint[] = []
-    for (const item of value) {
-      if (!item || typeof item !== 'object') return null
-      const record = item as Record<string, unknown>
-      if (typeof record.x !== 'number' || typeof record.y !== 'number') return null
-      points.push({ x: record.x, y: record.y })
-    }
-    return points
+    restoredRef.current = true
+    setImportedMode(true)
+    dispatch({ type: 'reset', cones: importedData.cones })
+    dispatch({ type: 'select', id: null })
+    setTrackOverride(importedData.track)
+    setTrackMeta(importedData.meta ?? null)
+    if (moveSelectedEnabled) setMoveSelectedEnabled()
+    setEditAnchorEl(null)
+    setDeleteOpen(false)
+    setResetToken((value) => value + 1)
   }
 
   const handleImportChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -232,132 +287,145 @@ export default function ConeMap() {
     if (!file) return
     try {
       const text = await file.text()
-      const parsed = JSON.parse(text) as { cones?: unknown; track?: unknown }
-      const conesProvided = Object.prototype.hasOwnProperty.call(parsed, 'cones')
-      const trackPoints = parseImportedTrack(parsed.track)
-      if (!trackPoints) {
-        setImportError('Invalid import file. Missing track data.')
-        return
+      const raw = JSON.parse(text)
+
+      let importedCones: ConeData[]
+      let trackPoints: TrackPoint[]
+      let successMessage: string
+      let importedMeta: FsdsTrackMeta | undefined
+
+      const fsds = parseFsdsTrackFile(raw)
+      if (fsds) {
+        importedCones = fsds.cones
+        trackPoints = fsds.track
+        importedMeta = fsds.meta
+        successMessage = t('coneMap.toast.importedConesAndTrack', {
+          cones: importedCones.length,
+          points: trackPoints.length,
+        })
+      } else {
+        const parsed = raw as { cones?: unknown; track?: unknown }
+        const points = parseImportedTrack(parsed.track)
+        if (!points) {
+          setImportError(t('coneMap.toast.missingTrack'))
+          return
+        }
+        trackPoints = points
+
+        if (Object.prototype.hasOwnProperty.call(parsed, 'cones')) {
+          const cones = parseImportedCones(parsed.cones)
+          if (!cones) {
+            setImportError(t('coneMap.toast.invalidFile'))
+            return
+          }
+          importedCones = cones
+          successMessage = t('coneMap.toast.importedConesAndTrack', {
+            cones: cones.length,
+            points: trackPoints.length,
+          })
+        } else {
+          importedCones = []
+          successMessage = t('coneMap.toast.importedTrack', { points: trackPoints.length })
+        }
       }
 
-      dispatch({ type: 'reset', cones: [] })
-      setTrackOverride(null)
+      dispatch({ type: 'reset', cones: importedCones })
       dispatch({ type: 'select', id: null })
       if (moveSelectedEnabled) setMoveSelectedEnabled()
       setEditAnchorEl(null)
       setDeleteOpen(false)
-
-      if (conesProvided) {
-        const cones = parseImportedCones(parsed.cones)
-        if (!cones) {
-          setImportError('Invalid import file.')
-          return
-        }
-        dispatch({ type: 'reset', cones })
-        setImportSuccess(`Imported ${cones.length} cones and ${trackPoints.length} track points.`)
-      } else {
-        setImportSuccess(`Imported ${trackPoints.length} track points.`)
-      }
+      setImportSuccess(successMessage)
       setTrackOverride(trackPoints)
+      setTrackMeta(importedMeta ?? null)
       setResetToken((value) => value + 1)
       setImportedMode(true)
+
+      const persisted: ImportedTrackData = {
+        cones: importedCones,
+        track: trackPoints,
+        meta: importedMeta,
+      }
+      saveImportedData(persisted)
+      setImportedData(persisted)
+      restoredRef.current = true
     } catch (error) {
       console.error('Failed to import track map JSON', error)
-      setImportError('Failed to import JSON file.')
+      setImportError(t('coneMap.toast.importFailed'))
     } finally {
       event.target.value = ''
     }
   }
 
   return (
-    <Box
-      sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: 'calc(100vh - 88px)', p: 2 }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-        <Box>
-          <Typography variant="h4" sx={{ color: 'text.primary', fontWeight: 600 }}>
-            Track Editor
+    <Box className={styles.page}>
+      <Box className={styles.headerBar}>
+        <Box className={styles.infoPanel}>
+          <Typography variant="h4" className={styles.title}>
+            {t('coneMap.title')}
           </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Touch: One finger pan, two fingers rotate.
+          <Typography variant="body2" className={styles.muted}>
+            {t('coneMap.touchHint')}
           </Typography>
 
-          <Stack direction="row" spacing={0.5}>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-              Connection: {statusLabel}
-            </Typography>
-            {importedMode && (
-              <IconButton
-                size="small"
-                onClick={handleRefreshConnection}
-                aria-label="Refresh connection"
-                sx={{ p: 0.25, ml: 0.5 }}
-              >
-                <RefreshIcon fontSize="inherit" />
-              </IconButton>
-            )}
+          <Typography variant="caption" className={`${styles.muted} ${styles.block}`}>
+            {t('coneMap.connection', { status: statusLabel })}
+          </Typography>
+
+          <Stack direction="row" spacing={1} className={styles.sourceRow}>
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={importedMode ? 'imported' : 'zenoh'}
+              onChange={(_e, value) => {
+                if (value === 'zenoh') handleRefreshConnection()
+                else if (value === 'imported') handleSelectImported()
+              }}
+            >
+              <ToggleButton value="zenoh" className={styles.toggleButton}>
+                {t('coneMap.source.zenoh')}
+              </ToggleButton>
+              <ToggleButton value="imported" className={styles.toggleButton}>
+                {t('coneMap.source.imported')}
+              </ToggleButton>
+            </ToggleButtonGroup>
           </Stack>
         </Box>
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1} className={styles.actionPanel}>
           <Button variant="contained" size="small" onClick={handleImportClick}>
-            Import
+            {t('coneMap.import')}
           </Button>
           <Button variant="contained" size="small" onClick={handleExport}>
-            Export
+            {t('coneMap.export')}
           </Button>
           <Button variant="contained" size="small" onClick={handleResetOpen}>
-            Reset
+            {t('coneMap.reset')}
           </Button>
+          {hasInputData && (
+            <IconButton
+              size="small"
+              onClick={(e) => setEditAnchorEl(e.currentTarget)}
+              className={styles.editButton}
+              aria-label={t('coneMap.edit')}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
         </Stack>
       </Box>
 
-      <Box sx={{ position: 'relative', flex: 1, minHeight: 0 }}>
-        <Stack
-          direction={{ xs: 'column', md: 'row' }}
-          spacing={2}
-          sx={{ position: 'absolute', inset: 0, minHeight: 0 }}
-        >
-          <Paper sx={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' }}>
-            {/* Top-right edit button */}
-            {hasInputData && (
-              <Box sx={{ position: 'absolute', top: 10, right: 10, zIndex: 9 }}>
-                <IconButton
-                  size="small"
-                  onClick={(e) => setEditAnchorEl(e.currentTarget)}
-                  sx={{
-                    bgcolor: 'rgba(18, 18, 18, 0.75)',
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    backdropFilter: 'blur(6px)',
-                    '&:hover': { bgcolor: 'rgba(18, 18, 18, 0.9)' },
-                  }}
-                  aria-label="Edit"
-                >
-                  <EditIcon fontSize="small" />
-                </IconButton>
-              </Box>
-            )}
-
+      <Box className={styles.canvasArea}>
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} className={styles.splitStack}>
+          <Paper className={styles.scenePaper}>
             {isImportedEmpty && (
-              <Box
-                sx={{
-                  position: 'absolute',
-                  inset: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  pointerEvents: 'none',
-                  zIndex: 2,
-                }}
-              >
-                <Typography variant="h6" sx={{ color: 'text.secondary' }}>
-                  No data
+              <Box className={styles.emptyOverlay}>
+                <Typography variant="h6" className={styles.muted}>
+                  {t('coneMap.noData')}
                 </Typography>
               </Box>
             )}
 
-            <Box sx={{ width: '100%', height: '100%' }}>
-              <ConeMapScene
+            <Box className={styles.sceneWrap}>
+              <TrackEditorScene
                 key={resetToken}
                 cones={present.cones}
                 track={renderedTrack}
@@ -368,6 +436,10 @@ export default function ConeMap() {
                 onMove={(id, x, y): boolean => {
                   if (!moveSelectedEnabled) return false
                   if (present.selectedId !== id) return false
+                  if (wouldOverlapCone(present.cones, id, x, y)) {
+                    setMoveError(t('coneMap.toast.coneOverlap'))
+                    return true
+                  }
                   dispatch({ type: 'moveCone', id, x, y })
                   return true
                 }}
@@ -385,24 +457,16 @@ export default function ConeMap() {
           transformOrigin={{ vertical: 'top', horizontal: 'right' }}
           slotProps={{
             paper: {
-              sx: {
-                width: { xs: 'calc(100vw - 24px)', sm: 360 },
-                maxWidth: 420,
-                p: 2,
-                bgcolor: 'rgba(18, 18, 18, 0.95)',
-                backdropFilter: 'blur(10px)',
-                border: '1px solid',
-                borderColor: 'divider',
-              },
+              className: `${styles.popoverPaper} ${styles.editPopoverPaper}`,
             },
           }}
         >
           <Stack spacing={2}>
-            <Typography variant="h6">Edit</Typography>
+            <Typography variant="h6">{t('coneMap.edit')}</Typography>
 
             <Stack spacing={1}>
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                Visibility
+              <Typography variant="caption" className={styles.muted}>
+                {t('coneMap.visibility')}
               </Typography>
               <FormControlLabel
                 control={
@@ -412,7 +476,7 @@ export default function ConeMap() {
                     size="small"
                   />
                 }
-                label="Cones"
+                label={t('coneMap.cones')}
               />
               <FormControlLabel
                 control={
@@ -422,7 +486,7 @@ export default function ConeMap() {
                     size="small"
                   />
                 }
-                label="Track"
+                label={t('coneMap.track')}
               />
             </Stack>
 
@@ -439,7 +503,7 @@ export default function ConeMap() {
                   }
                   fullWidth
                 >
-                  Undo
+                  {t('coneMap.undo')}
                 </Button>
                 <Button
                   variant="outlined"
@@ -447,7 +511,7 @@ export default function ConeMap() {
                   disabled={history.future.length === 0 || !showCones}
                   fullWidth
                 >
-                  Redo
+                  {t('coneMap.redo')}
                 </Button>
               </Stack>
             )}
@@ -461,61 +525,41 @@ export default function ConeMap() {
                   disabled={!present.selectedId || !showCones}
                   fullWidth
                 >
-                  Delete
+                  {t('coneMap.delete')}
                 </Button>
               </Stack>
             )}
 
             {hasConeData && (
-              <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)}>
-                <DialogTitle>Delete selected cone?</DialogTitle>
-                <DialogContent>
-                  <DialogContentText>
-                    This will permanently remove the selected cone from the map.
-                  </DialogContentText>
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        checked={skipDeleteDialog}
-                        onChange={(e) => handleSkipDeleteChange(e.target.checked)}
-                      />
-                    }
-                    label="Do not ask me again"
-                  />
-                </DialogContent>
-                <DialogActions>
-                  <Button onClick={() => setDeleteOpen(false)}>Cancel</Button>
-                  <Button
-                    color="error"
-                    variant="contained"
-                    onClick={() => {
-                      if (present.selectedId) {
-                        dispatch({ type: 'removeCone', id: present.selectedId })
-                      }
-                      setDeleteOpen(false)
-                    }}
-                  >
-                    Delete
-                  </Button>
-                </DialogActions>
-              </Dialog>
+              <DeleteConeDialog
+                open={deleteOpen}
+                skipFutureConfirm={skipDeleteDialog}
+                onSkipChange={handleSkipDeleteChange}
+                onClose={() => setDeleteOpen(false)}
+                onConfirm={() => {
+                  if (present.selectedId) {
+                    dispatch({ type: 'removeCone', id: present.selectedId })
+                  }
+                  setDeleteOpen(false)
+                }}
+              />
             )}
 
             {hasConeData && (
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <Stack direction="row" spacing={1} className={styles.moveRow}>
                 <Button
                   variant={moveSelectedEnabled ? 'contained' : 'outlined'}
                   onClick={() => setMoveSelectedEnabled()}
                   disabled={!present.selectedId || !showCones}
                 >
-                  Move
+                  {t('coneMap.move')}
                 </Button>
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                <Typography variant="caption" className={styles.muted}>
                   {present.selectedId
                     ? moveSelectedEnabled
-                      ? 'Tap the new position on the ground'
-                      : 'Enable click-to-place'
-                    : 'Select a cone first'}
+                      ? t('coneMap.moveHint.tapPosition')
+                      : t('coneMap.moveHint.enablePlace')
+                    : t('coneMap.moveHint.selectFirst')}
                 </Typography>
               </Stack>
             )}
@@ -530,22 +574,14 @@ export default function ConeMap() {
           transformOrigin={{ vertical: 'top', horizontal: 'right' }}
           slotProps={{
             paper: {
-              sx: {
-                width: { xs: 'calc(100vw - 24px)', sm: 320 },
-                maxWidth: 360,
-                p: 2,
-                bgcolor: 'rgba(18, 18, 18, 0.95)',
-                backdropFilter: 'blur(10px)',
-                border: '1px solid',
-                borderColor: 'divider',
-              },
+              className: `${styles.popoverPaper} ${styles.resetPopoverPaper}`,
             },
           }}
         >
           <Stack spacing={2}>
-            <Typography variant="subtitle1">Reset</Typography>
+            <Typography variant="subtitle1">{t('coneMap.reset')}</Typography>
             <FormGroup>
-              {hasStreamedCones && (
+              {canResetCones && (
                 <FormControlLabel
                   control={
                     <Checkbox
@@ -555,10 +591,10 @@ export default function ConeMap() {
                       }
                     />
                   }
-                  label="Cones"
+                  label={t('coneMap.resetOptions.cones')}
                 />
               )}
-              {hasStreamedTrack && (
+              {canResetTrack && (
                 <FormControlLabel
                   control={
                     <Checkbox
@@ -568,7 +604,7 @@ export default function ConeMap() {
                       }
                     />
                   }
-                  label="Tracking Line"
+                  label={t('coneMap.resetOptions.trackingLine')}
                 />
               )}
               <FormControlLabel
@@ -580,7 +616,7 @@ export default function ConeMap() {
                     }
                   />
                 }
-                label="Camera"
+                label={t('coneMap.resetOptions.camera')}
               />
             </FormGroup>
             <Button
@@ -588,7 +624,7 @@ export default function ConeMap() {
               onClick={handleResetApply}
               disabled={!resetOptions.cones && !resetOptions.track && !resetOptions.camera}
             >
-              Reset
+              {t('coneMap.reset')}
             </Button>
           </Stack>
         </Popover>
@@ -597,42 +633,49 @@ export default function ConeMap() {
           ref={importInputRef}
           type="file"
           accept="application/json"
-          style={{ display: 'none' }}
+          className={styles.hiddenInput}
           onChange={handleImportChange}
         />
 
-        <Snackbar
+        <Toast
           open={Boolean(importError)}
+          severity="error"
+          message={importError ?? ''}
           autoHideDuration={6000}
           onClose={() => setImportError(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        >
-          <Alert severity="error" onClose={() => setImportError(null)}>
-            {importError}
-          </Alert>
-        </Snackbar>
+        />
 
-        <Snackbar
+        <Toast
           open={Boolean(importSuccess)}
+          severity="success"
+          message={importSuccess ?? ''}
           autoHideDuration={4000}
           onClose={() => setImportSuccess(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        >
-          <Alert severity="success" onClose={() => setImportSuccess(null)}>
-            {importSuccess}
-          </Alert>
-        </Snackbar>
+        />
 
-        <Snackbar
+        <Toast
           open={Boolean(exportSuccess)}
+          severity="success"
+          message={exportSuccess ?? ''}
           autoHideDuration={4000}
           onClose={() => setExportSuccess(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        >
-          <Alert severity="success" onClose={() => setExportSuccess(null)}>
-            {exportSuccess}
-          </Alert>
-        </Snackbar>
+        />
+
+        <Toast
+          open={Boolean(exportError)}
+          severity="error"
+          message={exportError ?? ''}
+          autoHideDuration={6000}
+          onClose={() => setExportError(null)}
+        />
+
+        <Toast
+          open={Boolean(moveError)}
+          severity="error"
+          message={moveError ?? ''}
+          autoHideDuration={4000}
+          onClose={() => setMoveError(null)}
+        />
       </Box>
     </Box>
   )

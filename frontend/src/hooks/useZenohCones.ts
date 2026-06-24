@@ -19,7 +19,7 @@ type TrackMessage = {
 
 const trackReader = getReader('fs_msgs/Track')
 
-export function useZenohCones(session: Session | null) {
+export function useZenohCones(session: Session | null, fetchToken = 0) {
   const { contract } = useZenohSession()
   const [cones, setCones] = useState<ConeData[]>([])
   const [track, setTrack] = useState<TrackPoint[]>([])
@@ -86,9 +86,25 @@ export function useZenohCones(session: Session | null) {
       void trackSubRef.current?.undeclare().catch(() => {})
       trackSubRef.current = undefined
     }
-  }, [session, contract])
+  }, [session, contract, fetchToken])
 
   return { cones, track }
+}
+
+// Convert FSDS cone color codes to Prism cone color codes
+function fsMsgsColorToConeColor(value: unknown): ConeColor {
+  switch (value) {
+    case 0:
+      return 2
+    case 1:
+      return 1
+    case 2:
+      return 4
+    case 3:
+      return 3
+    default:
+      return 0
+  }
 }
 
 function normalizeTrackCones(msg: TrackMessage): ConeData[] {
@@ -104,7 +120,7 @@ function normalizeTrackCones(msg: TrackMessage): ConeData[] {
         x: pos.x,
         y: pos.y,
         z: pos.z ?? 0,
-        color: (typeof cone.color === 'number' ? cone.color : 0) as ConeColor,
+        color: fsMsgsColorToConeColor(cone.color),
         source: 'live',
       },
     ]

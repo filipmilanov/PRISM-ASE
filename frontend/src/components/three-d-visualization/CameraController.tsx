@@ -280,10 +280,10 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
     }, [])
 
     const fitTrackInView = useCallback(
-      (centerline: Vec3[], halfWidth: number) => {
-        if (centerline.length < 2) return
+      (centerline: Vec3[], halfWidth: number): boolean => {
+        if (centerline.length < 2) return false
         const ctrl = controlsRef.current
-        if (!ctrl) return
+        if (!ctrl) return false
         const perspCam = camera as THREE.PerspectiveCamera
 
         // Frame the track outline plus buffer: centerline points and left/right
@@ -309,7 +309,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           if (r2 > maxR2) maxR2 = r2
         }
         const radius = Math.sqrt(maxR2)
-        if (radius < FIT_MIN_TRACK_RADIUS) return
+        if (radius < FIT_MIN_TRACK_RADIUS) return false
 
         const elevRad = (DEFAULT_ELEVATION_DEG * Math.PI) / 180
         const fovV = perspCam.fov * (Math.PI / 180)
@@ -489,6 +489,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         ctrl.target.copy(target)
         camera.position.copy(camPos)
         ctrl.update()
+        return true
       },
       [camera],
     )
@@ -509,19 +510,8 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       [mode, toggle, fitTrackInView],
     )
 
-    // Auto-fit on first centerline data.
+    // Auto-fit on first centerline data; retry until OrbitControls is ready.
     const didInitialFitRef = useRef(false)
-    useEffect(() => {
-      if (
-        !didInitialFitRef.current &&
-        centerline &&
-        centerline.length >= 2 &&
-        (halfWidth ?? 0) >= 0
-      ) {
-        didInitialFitRef.current = true
-        fitTrackInView(centerline, halfWidth ?? 0)
-      }
-    }, [centerline, halfWidth, fitTrackInView])
 
     // Canvas pointer/wheel listeners active only in chase mode.
     useEffect(() => {
@@ -581,6 +571,16 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
     useFrame((_state, dt) => {
       const ctrl = controlsRef.current
       if (!ctrl) return
+
+      if (
+        !didInitialFitRef.current &&
+        centerline &&
+        centerline.length >= 2 &&
+        (halfWidth ?? 0) >= 0 &&
+        fitTrackInView(centerline, halfWidth ?? 0)
+      ) {
+        didInitialFitRef.current = true
+      }
 
       // Animated transition from chase back to the saved free-camera view.
       const t = freeRestoreRef.current

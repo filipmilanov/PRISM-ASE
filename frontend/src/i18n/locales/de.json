@@ -25,7 +25,8 @@
     "connecting": "Verbindet",
     "error": "Fehler",
     "errorReason": "Fehler: {{reason}}",
-    "disconnected": "Getrennt"
+    "disconnected": "Getrennt",
+    "controlUnavailable": "Steuerungsverbindung nicht verfügbar"
   },
   "parameterPanel": {
     "columnParameter": "Parameter",
@@ -43,9 +44,12 @@
     "simulationRunning": "Simulation läuft",
     "resume": "Fortsetzen",
     "pause": "Pausieren",
-    "confirmReset": "Zurücksetzen bestätigen",
+    "confirmReset": "Simulation zurücksetzen bestätigen",
     "cancel": "Abbrechen",
-    "reset": "Zurücksetzen",
+    "reset": "Simulation zurücksetzen",
+    "engageSafetyStop": "Safety-Stop aktivieren",
+    "disengageSafetyStop": "Safety-Stop deaktivieren",
+    "safetyStopStateUnknown": "Safety-Stop-Status unbekannt",
     "loadRandomTrack": "Zufällige Strecke laden",
     "lengthM": "Länge (m)",
     "widthM": "Breite (m)",
@@ -62,6 +66,7 @@
     "notRecordingDescription": "Durchsuche aufgezeichnete Segmente im Rerun-Sources-Panel und spiele sie ab. Klicke auf Aufzeichnen, um ein neues Segment zu erfassen.",
     "connectionStatus": "Verbindungsstatus",
     "zenoh": "Zenoh",
+    "control": "Steuerung",
     "rerun": "Rerun",
     "layout": "Layout",
     "customizeLayout": "Visualisierungspanels anpassen",
@@ -89,6 +94,7 @@
   "sidebar": {
     "connection": "Verbindung & Simulationssteuerung",
     "parameterTuning": "Parameter-Tuning",
+    "configDiff": "Konfigurationen vergleichen",
     "telemetry": "Telemetrieaufzeichnung",
     "rosTopics": "ROS-Topics",
     "threeDVisualization": "3D-Visualisierung",
@@ -108,12 +114,17 @@
     "connectToSubscribe": "Zenoh ist nicht verbunden — stelle eine Verbindung her, um Topics zu abonnieren.",
     "subscriberError": "Abonnementfehler: {{message}}",
     "deserializationError": "Deserialisierungsfehler: {{message}}",
-    "fsdsTopicsOnly": "Hier werden nur /fsds/*-Topics angezeigt."
+    "fsdsTopicsOnly": "Hier werden nur /fsds/*-Topics angezeigt.",
+    "browserConnecting": "Verbindung zum Topic-Stream wird hergestellt…",
+    "browserError": "Verbindung zum Topic-Stream fehlgeschlagen – erneuter Versuch…"
   },
   "threeDVisualization": {
     "waitingForConnection": "Warte auf Zenoh-Verbindung...",
     "freeCamera": "Freie Kamera",
     "chaseCamera": "Verfolgungskamera",
+    "switchToEditor": "Zum Editor wechseln",
+    "switchToViewer": "Zum Betrachter wechseln",
+    "cameraDisabledInEditor": "Kamerasteuerung im Editor-Modus deaktiviert",
     "segmentParamTuning": "Parameter-Abstimmung",
     "segments": "Segmente",
     "noSegmentSelected": "Segment auswählen, um Parameter abzustimmen",
@@ -130,6 +141,7 @@
     "racelineOptimizerUnavailable": "Raceline-Optimierer ist nicht verfügbar.",
     "racelineOptimizerNoTrack": "Lade eine Strecke, bevor die Raceline optimiert wird.",
     "racelineOptimizationFailed": "Raceline-Optimierung fehlgeschlagen.",
+    "racelineOptimizationTimedOut": "Raceline-Optimierung hat Zeitlimit überschritten.",
     "racelineApplyFailed": "Optimierte Raceline konnte nicht übernommen werden.",
     "racelineResetFailed": "Raceline konnte nicht auf die Centerline zurückgesetzt werden.",
     "racelineResetApplied": "Raceline auf Centerline zurückgesetzt.",
@@ -181,6 +193,43 @@
     "oldLabel": "Aktuell",
     "newLabel": "Neu",
     "empty": "Keine Änderungen"
+  },
+  "configDiff": {
+    "title": "Konfigurationen vergleichen",
+    "subtitle": "Zwei exportierte Parameterkonfigurationen ablegen, um sie gegenüberzustellen, oder die aktuellen Werte verwenden.",
+    "value": {
+      "on": "Ein",
+      "off": "Aus"
+    },
+    "errors": {
+      "parseFailed": "Datei konnte nicht gelesen oder verarbeitet werden",
+      "invalidFile": "Keine gültige Parameterkonfigurationsdatei",
+      "emptyConfig": "Diese Konfiguration enthält keine Parameter"
+    },
+    "zone": {
+      "titleA": "Konfiguration A",
+      "titleB": "Konfiguration B",
+      "dropHint": "Konfigurationsdatei hier ablegen oder zum Durchsuchen klicken",
+      "useCurrent": "Aktuelle Parameter verwenden",
+      "currentTaken": "Aktuelle Parameter sind bereits im anderen Feld geladen",
+      "currentLabel": "Aktuelle Parameter",
+      "currentSource": "Live-Editorwerte",
+      "fileSource": "Importierte Datei",
+      "clear": "Konfiguration entfernen",
+      "paramCount": "{{count}} Parameter"
+    },
+    "summary": {
+      "changed": "{{count}} geändert",
+      "onlyA": "{{count}} nur in A",
+      "onlyB": "{{count}} nur in B",
+      "same": "{{count}} identisch"
+    },
+    "diff": {
+      "placeholder": "Konfiguration in beide Felder laden, um die Unterschiede zu sehen.",
+      "onlyDifferences": "Nur Unterschiede anzeigen",
+      "noDifferences": "Die beiden Konfigurationen sind identisch.",
+      "parameter": "Parameter"
+    }
   },
   "parameterEditor": {
     "title": "Parameter-Tuning",

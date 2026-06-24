@@ -6,21 +6,32 @@ FSDS_PROJECT="${FSDS_PROJECT:-prism-demo-fsds}"
 DV_PROJECT="${DV_PROJECT:-prism-demo-dv}"
 
 VISUAL_OUTPUT=0
-SKIP_BUILD=0
+NO_GPU=0
+REBUILD_SCOPE=""
 FORCE_KEYSTORE=0
+START_UNPAUSED=0
 FRONTEND_MODE="local"
 REMOTE_FSDS=""
 
 usage() {
   cat <<'EOF'
-Usage: ./run-prism-demo.sh [--visual-output] [--skip-building-images] [--force-generate-keystore] [--frontend <mode>] [--remote-fsds <host>]
+Usage: ./run-prism-demo.sh [--visual-output] [--no-gpu] [--rebuild <scope>] [--force-generate-keystore] [--frontend <mode>] [--remote-fsds <host>]
 
 Starts the full PRISM demo: FSDS simulator, ROS2 DV stack, and frontend dev server.
 
 Options:
   --visual-output           X11 simulator rendering (requires DISPLAY and NVIDIA GPU).
-  --skip-building-images    Skip building DV stack Docker images.
+  --no-gpu                  Force CPU-only headless mode (ignored if --remote-fsds is used).
+  --rebuild <scope>         Control image (re)building. Default (flag omitted) does an
+                            incremental DV stack build and leaves FSDS images as-is.
+                              dv:   clean rebuild of the DV stack (compose build --no-cache;
+                                    ccache/build caches persist, so compiles stay fast).
+                              all:  clean DV rebuild AND rebuild FSDS images (delegates to
+                                    'simulator/run-fsds.sh build-images', incremental).
+                              none: build nothing; require existing images.
   --force-generate-keystore Force regeneration of the SROS2 keystore (deletes existing).
+  --start-unpaused          Start simulation running instead of paused (default: paused).
+                            Ignored when --remote-fsds is used.
   --frontend <mode>         Frontend mode: 'local' (default), 'container', or 'none'.
                               local:     Run Vite dev server on the host.
                               container: Run Vite in a Docker container on prism-net.
@@ -38,12 +49,24 @@ while [[ $# -gt 0 ]]; do
       VISUAL_OUTPUT=1
       shift
       ;;
-    --skip-building-images)
-      SKIP_BUILD=1
+    --no-gpu)
+      NO_GPU=1
       shift
+      ;;
+    --rebuild)
+      REBUILD_SCOPE="$2"
+      if [[ ! "$REBUILD_SCOPE" =~ ^(dv|all|none)$ ]]; then
+        echo "Error: --rebuild must be 'dv', 'all', or 'none'" >&2
+        exit 2
+      fi
+      shift 2
       ;;
     --force-generate-keystore)
       FORCE_KEYSTORE=1
+      shift
+      ;;
+    --start-unpaused)
+      START_UNPAUSED=1
       shift
       ;;
     --frontend)
@@ -70,6 +93,22 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if [[ "${VISUAL_OUTPUT}" == "1" && "${NO_GPU}" == "1" ]]; then
+  echo "Error: --visual-output cannot be combined with --no-gpu." >&2
+  exit 2
+fi
+
+# Map --rebuild scope to build flags:
+BUILD_DV=1
+BUILD_FSDS=0
+CLEAN_BUILD=0
+case "${REBUILD_SCOPE}" in
+  none) BUILD_DV=0 ;;
+  dv)   CLEAN_BUILD=1 ;;
+  all)  CLEAN_BUILD=1; BUILD_FSDS=1 ;;
+  "")   : ;;  # default: incremental DV build
+esac
+
 # ---------------------------------------------------------------------------
 # Compose file assembly
 # ---------------------------------------------------------------------------
@@ -92,8 +131,7 @@ if [[ "${VISUAL_OUTPUT}" == "1" ]]; then
     -f "${ROOT_DIR}/simulator/fsds/compose/docker-compose.x11.yml"
   )
 else
-  # Auto-detect no GPU for headless mode
-  if ! nvidia-smi >/dev/null 2>&1; then
+  if [[ "${NO_GPU}" == "1" ]] || ! nvidia-smi >/dev/null 2>&1; then
     FSDS_COMPOSE_FILES+=(
       -f "${ROOT_DIR}/simulator/fsds/compose/docker-compose.headless-nogpu.yml"
     )
@@ -212,9 +250,22 @@ require_dv_images() {
     echo "ERROR: required DV stack images are not present:" >&2
     printf '  %s\n' "${missing[@]}" >&2
     echo "" >&2
-    echo "Build them by running without --skip-building-images, or explicitly with:" >&2
+    echo "Build them by running with '--rebuild dv' (or omit --rebuild for incremental), or explicitly with:" >&2
     echo "  docker compose -p ${DV_PROJECT} -f ${ROOT_DIR}/ros2-dv-stack/docker-compose.yml build" >&2
     exit 1
+  fi
+}
+
+build_dv_images() {
+  if [[ "${BUILD_DV}" != "1" ]]; then
+    return
+  fi
+  if [[ "${CLEAN_BUILD}" == "1" ]]; then
+    echo "Building DV stack images (clean, --no-cache)..."
+    "${DV_COMPOSE[@]}" build --no-cache
+  else
+    echo "Building DV stack images..."
+    "${DV_COMPOSE[@]}" build
   fi
 }
 
@@ -291,10 +342,14 @@ echo "DV project:   ${DV_PROJECT}"
 echo ""
 
 if [[ -z "${REMOTE_FSDS}" ]]; then
+  if [[ "${BUILD_FSDS}" == "1" ]]; then
+    echo "Rebuilding FSDS images (incremental, via run-fsds.sh build-images)..."
+    "${ROOT_DIR}/simulator/run-fsds.sh" build-images
+  fi
   require_fsds_images
 fi
 
-if [[ "${SKIP_BUILD}" == "1" ]]; then
+if [[ "${BUILD_DV}" != "1" ]]; then
   require_dv_images
 fi
 
@@ -334,16 +389,10 @@ if [[ -n "${REMOTE_FSDS}" ]]; then
   )
 
   # --- Build DV images ---
-  if [[ "${SKIP_BUILD}" != "1" ]]; then
-    echo "Building DV stack images..."
-    "${DV_COMPOSE[@]}" build
-  fi
+  build_dv_images
 else
   # --- Build DV images ---
-  if [[ "${SKIP_BUILD}" != "1" ]]; then
-    echo "Building DV stack images..."
-    "${DV_COMPOSE[@]}" build
-  fi
+  build_dv_images
 
   echo ""
   echo "Starting FSDS simulator stack..."
@@ -357,39 +406,44 @@ else
   # Give the bridge a moment to fully initialise ROS2 topics
   sleep 3
 
-  # --- Pause simulation ---
-  echo ""
-  echo "Pausing simulation (resume from frontend)..."
-  CONTROL_CONTAINER="$(container_for_service "${FSDS_PROJECT}" "fsds-control")"
-  if [[ -n "${CONTROL_CONTAINER}" ]]; then
-    # Wait for the service to be discoverable before calling it
-    echo -n "  Waiting for pause_simulation service "
-    deadline=$((SECONDS + 60))
-    while [[ "${SECONDS}" -lt "${deadline}" ]]; do
-      if docker exec "${CONTROL_CONTAINER}" bash -lc \
-        "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
-         source /opt/fsds/ros_ws/install/setup.bash && \
-         ros2 service list 2>/dev/null | grep -q '/fsds/prism/pause_simulation'" \
-        >/dev/null 2>&1; then
-        echo " found"
+  if [[ "${START_UNPAUSED}" != "1" ]]; then
+    # --- Pause simulation ---
+    echo ""
+    echo "Pausing simulation (resume from frontend)..."
+    CONTROL_CONTAINER="$(container_for_service "${FSDS_PROJECT}" "fsds-control")"
+    if [[ -n "${CONTROL_CONTAINER}" ]]; then
+      # Wait for the service to be discoverable before calling it
+      echo -n "  Waiting for pause_simulation service "
+      deadline=$((SECONDS + 60))
+      while [[ "${SECONDS}" -lt "${deadline}" ]]; do
         if docker exec "${CONTROL_CONTAINER}" bash -lc \
           "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
            source /opt/fsds/ros_ws/install/setup.bash && \
-           timeout 10 ros2 service call /fsds/prism/pause_simulation sim_control/srv/PauseSimulation '{pause: true}'" \
+           ros2 service list 2>/dev/null | grep -q '/fsds/prism/pause_simulation'" \
           >/dev/null 2>&1; then
-          echo "  Simulation paused."
-          break
-        else
-          echo "  Warning: service call failed." >&2
-          break
+          echo " found"
+          if docker exec "${CONTROL_CONTAINER}" bash -lc \
+            "source /opt/ros/\${ROS_DISTRO:-kilted}/setup.bash && \
+             source /opt/fsds/ros_ws/install/setup.bash && \
+             timeout 10 ros2 service call /fsds/prism/pause_simulation sim_control/srv/PauseSimulation '{pause: true}'" \
+            >/dev/null 2>&1; then
+            echo "  Simulation paused."
+            break
+          else
+            echo "  Warning: service call failed." >&2
+            break
+          fi
         fi
+        sleep 2
+        echo -n "."
+      done
+      if [[ "${SECONDS}" -ge "${deadline}" ]]; then
+        echo " timed out" >&2
       fi
-      sleep 2
-      echo -n "."
-    done
-    if [[ "${SECONDS}" -ge "${deadline}" ]]; then
-      echo " timed out" >&2
     fi
+  else
+    echo ""
+    echo "Simulation running (--start-unpaused)."
   fi
 fi
 

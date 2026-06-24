@@ -279,7 +279,7 @@ export function ParameterTuningPage() {
   }, [fetchParameters])
 
   useEffect(() => {
-    if (isConnected && keyExprs) fetchRef.current()
+    if (isConnected && keyExprs) fetchRef.current(false)
   }, [isConnected, keyExprs])
 
   const hasDirty = dirtyNames().length > 0

@@ -449,15 +449,8 @@ export async function createBrowserRerunEncoder(
   )
 }
 
-const BIGINT_SAFE = BigInt(Number.MAX_SAFE_INTEGER)
-
 function stampNsAsNumber(stampNs: bigint | null): number {
   if (stampNs === null) return Date.now() * NANOSECONDS_PER_MILLISECOND
-  if (stampNs > BIGINT_SAFE || stampNs < -BIGINT_SAFE) {
-    console.warn(
-      `Timestamp precision loss: nanosecond timestamp ${stampNs} exceeds ` +
-        `Number.MAX_SAFE_INTEGER (${Number.MAX_SAFE_INTEGER}). Sub-nanosecond precision will be lost.`,
-    )
-  }
+  // Timestamps exceed MAX_SAFE_INTEGER; ~µs precision is adequate for visualization.
   return Number(stampNs)
 }

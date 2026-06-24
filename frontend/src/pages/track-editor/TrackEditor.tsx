@@ -76,9 +76,7 @@ export default function TrackEditor() {
   const [trackOverride, setTrackOverride] = useState<TrackPoint[] | null>(null)
   const renderedTrack = trackOverride ?? track
 
-  const [trackMeta, setTrackMeta] = useState<FsdsTrackMeta | null>(
-    () => importedData?.meta ?? null,
-  )
+  const [trackMeta, setTrackMeta] = useState<FsdsTrackMeta | null>(() => importedData?.meta ?? null)
 
   const [resetToken, setResetToken] = useState(0)
   const importInputRef = useRef<HTMLInputElement | null>(null)

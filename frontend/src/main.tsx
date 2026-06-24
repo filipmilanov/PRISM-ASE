@@ -305,7 +305,7 @@ export function Shell() {
             </Tooltip>
             <Tooltip title={!drawerHovered ? t('sidebar.configDiff') : ''} placement="right">
               <ListItemButton
-                onClick={() => requestNavigate('/config-diff')}
+                onClick={() => requestNavigate('/compare-configurations')}
                 sx={{
                   color: (t) => t.palette.text.primary,
                   justifyContent: drawerHovered ? 'initial' : 'center',
@@ -402,7 +402,7 @@ createRoot(rootElement).render(
                     <Route path="/parameters" element={<ParameterTuningPage />} />
                     <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
                     <Route path="*" element={<PageNotFound />} />
-                    <Route path="/config-diff" element={<ConfigDiffPage />} />
+                    <Route path="/compare-configurations" element={<ConfigDiffPage />} />
                   </Route>
                 </Routes>
               </RecordingGuardProvider>

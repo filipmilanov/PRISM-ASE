@@ -94,7 +94,7 @@
   "sidebar": {
     "connection": "Connection & Simulation Control",
     "parameterTuning": "Parameter Tuning",
-    "configDiff": "Configuration Diff",
+    "configDiff": "Compare Configurations",
     "telemetry": "Telemetry Recording",
     "rosTopics": "ROS Topics",
     "threeDVisualization": "3D Visualization",
@@ -195,7 +195,7 @@
     "empty": "No changes"
   },
   "configDiff": {
-    "title": "Configuration Diff",
+    "title": "Compare Configurations",
     "subtitle": "Drop two exported parameter configurations to compare them side by side, or use the live values.",
     "value": {
       "on": "On",

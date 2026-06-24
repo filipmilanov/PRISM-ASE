@@ -1,12 +1,40 @@
-import { useMemo, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, Grid, Line } from '@react-three/drei'
 import * as THREE from 'three'
 
-import type { ConeData, TrackPoint } from './types'
-import { ConeMesh } from './ConeMesh'
+import type { ConeData, TrackPoint } from '../types'
+import { ConeMesh } from '../ConeMesh'
+import { CONE_RENDER_SCALE } from '../ConeModels'
+import styles from './TrackEditorScene.module.css'
 
-export function ConeMapScene(props: {
+type OrbitControlsLike = { target: THREE.Vector3; update: () => void }
+
+type SceneFraming = { center: THREE.Vector3; radius: number }
+
+function CameraFitter({ framing }: { framing: SceneFraming | null }) {
+  const camera = useThree((s) => s.camera)
+  const controls = useThree((s) => s.controls) as OrbitControlsLike | null
+  const fittedRef = useRef(false)
+
+  useEffect(() => {
+    if (fittedRef.current || !controls || !framing) return
+
+    const { center, radius } = framing
+    const fov = ((camera as THREE.PerspectiveCamera).fov * Math.PI) / 180
+    const distance = Math.max(radius / Math.tan(fov / 2), 5) * 0.6
+
+    camera.position.set(center.x, center.y + distance, center.z + distance)
+    controls.target.copy(center)
+    controls.update()
+
+    fittedRef.current = true
+  }, [framing, camera, controls])
+
+  return null
+}
+
+export function TrackEditorScene(props: {
   cones: ConeData[]
   track: TrackPoint[]
   showCones: boolean
@@ -29,13 +57,34 @@ export function ConeMapScene(props: {
 
   const canEditTrack = showTrack && track.length >= 2
   const isTrackEditing = trackSelected && canEditTrack
+  const framing = useMemo<SceneFraming | null>(() => {
+    let minX = Number.POSITIVE_INFINITY
+    let maxX = Number.NEGATIVE_INFINITY
+    let minZ = Number.POSITIVE_INFINITY
+    let maxZ = Number.NEGATIVE_INFINITY
+    const add = (x: number, z: number) => {
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (z < minZ) minZ = z
+      if (z > maxZ) maxZ = z
+    }
+    for (const c of cones) add(c.x, -c.y)
+    for (const p of track) add(p.x, -p.y)
+    if (!Number.isFinite(minX)) return null
+    const center = new THREE.Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2)
+    const radius = Math.max(maxX - minX, maxZ - minZ) / 2 || 1
+    return { center, radius }
+  }, [cones, track])
+
+  const minDistance = framing ? Math.max(framing.radius * 0.3, 2) : 2
+  const maxDistance = framing ? Math.max(framing.radius * 3, 20) : 500
 
   const isSectorReady = sectorStartIndex !== null && sectorEndIndex !== null
   const isSectorEditing = canEditTrack && (isSectorReady || sectorStartIndex !== null)
 
   const trackCurvePoints = useMemo(() => {
     if (!canEditTrack) return null
-    const controls = track.map((point) => new THREE.Vector3(point.x, 0.02, point.y))
+    const controls = track.map((point) => new THREE.Vector3(point.x, 0.02, -point.y))
     const curve = new THREE.CatmullRomCurve3(controls, true, 'centripetal', 0.5)
     const resolution = Math.max(track.length * 8, 64)
     return curve.getPoints(resolution)
@@ -122,8 +171,8 @@ export function ConeMapScene(props: {
 
   return (
     <Canvas
-      style={{ width: '100%', height: '100%', touchAction: 'none' }}
-      camera={{ position: [0, 50, 50], fov: 45, near: 0.01, far: 1000 }}
+      className={styles.canvas}
+      camera={{ position: [0, 50, 50], fov: 45, near: 0.1, far: 1000 }}
       onPointerMissed={() => {
         clearSectorSelection()
         onSelect(null)
@@ -133,6 +182,8 @@ export function ConeMapScene(props: {
         gl.setClearColor('#0b0e14')
       }}
     >
+      <CameraFitter framing={framing} />
+
       <ambientLight intensity={0.7} />
       <directionalLight intensity={0.8} position={[5, 10, 5]} />
 
@@ -155,6 +206,9 @@ export function ConeMapScene(props: {
           lineWidth={isTrackEditing ? 6 : 4}
           transparent={true}
           opacity={isTrackEditing ? 1 : 0.95}
+          depthTest={false}
+          depthWrite={false}
+          renderOrder={10}
           onPointerEnter={() => {
             document.body.style.cursor = 'pointer'
           }}
@@ -167,7 +221,7 @@ export function ConeMapScene(props: {
             ignoreGroundClickRef.current = true
 
             onSelect(null)
-            const idx = pickClosestTrackIndex(ev.point.x, ev.point.z)
+            const idx = pickClosestTrackIndex(ev.point.x, -ev.point.z)
             if (sectorStartIndex === null) {
               setSectorStartIndex(idx)
               setTrackSelected(true)
@@ -189,16 +243,21 @@ export function ConeMapScene(props: {
       )}
 
       {sectorStartIndex !== null && (
-        <mesh position={[track[sectorStartIndex].x, 0.05, track[sectorStartIndex].y]}>
+        <mesh
+          position={[track[sectorStartIndex].x, 0.05, -track[sectorStartIndex].y]}
+          renderOrder={11}
+        >
           <sphereGeometry args={[0.2, 24, 24]} />
-          <meshStandardMaterial color="red" />
+          {/* Draw on top of the track line, which uses depthTest=false. */}
+          <meshStandardMaterial color="red" transparent depthTest={false} depthWrite={false} />
         </mesh>
       )}
 
       {sectorEndIndex !== null && (
-        <mesh position={[track[sectorEndIndex].x, 0.05, track[sectorEndIndex].y]}>
+        <mesh position={[track[sectorEndIndex].x, 0.05, -track[sectorEndIndex].y]} renderOrder={11}>
           <sphereGeometry args={[0.2, 24, 24]} />
-          <meshStandardMaterial color="red" />
+          {/* Draw on top of the track line, which uses depthTest=false. */}
+          <meshStandardMaterial color="red" transparent depthTest={false} depthWrite={false} />
         </mesh>
       )}
 
@@ -218,7 +277,7 @@ export function ConeMapScene(props: {
           if (!showCones) return
           if (selectedId) {
             const p = ev.point
-            const moved = onMove(selectedId, p.x, p.z)
+            const moved = onMove(selectedId, p.x, -p.z)
             if (!moved) onSelect(null)
           } else {
             onSelect(null)
@@ -233,7 +292,7 @@ export function ConeMapScene(props: {
             return
           }
           const dx = p.x - dragAnchorRef.current.x
-          const dy = p.z - dragAnchorRef.current.z
+          const dy = dragAnchorRef.current.z - p.z
           if (dx === 0 && dy === 0) return
           bendSectorBy(dx, dy)
         }}
@@ -247,7 +306,7 @@ export function ConeMapScene(props: {
         cones.map((cone) => (
           <group
             key={cone.id}
-            position={[cone.x, 0, cone.y]}
+            position={[cone.x, 0, -cone.y]}
             onPointerEnter={() => {
               document.body.style.cursor = 'pointer'
             }}
@@ -260,7 +319,7 @@ export function ConeMapScene(props: {
               onSelect(cone.id)
             }}
           >
-            <ConeMesh cone={cone} selected={cone.id === selectedId} scale={0.6} />
+            <ConeMesh cone={cone} selected={cone.id === selectedId} scale={CONE_RENDER_SCALE} />
           </group>
         ))}
 
@@ -269,6 +328,8 @@ export function ConeMapScene(props: {
         enableRotate={!isSectorEditing}
         enablePan={!isSectorEditing}
         enableZoom={true}
+        minDistance={minDistance}
+        maxDistance={maxDistance}
         enableDamping
         dampingFactor={0.1}
         rotateSpeed={0.7}

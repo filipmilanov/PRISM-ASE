@@ -305,5 +305,58 @@
       "cancel": "Abbrechen",
       "dontAskAgain": "Nicht mehr anzeigen"
     }
+  },
+  "coneMap": {
+    "title": "Streckeneditor",
+    "touchHint": "Touch: Ein Finger zum Verschieben, zwei Finger zum Drehen.",
+    "connection": "Verbindung: {{status}}",
+    "notConnected": "NICHT VERBUNDEN",
+    "source": {
+      "zenoh": "Live Stream",
+      "imported": "Importierte Daten"
+    },
+    "import": "Importieren",
+    "export": "Exportieren",
+    "reset": "Zurücksetzen",
+    "edit": "Bearbeiten",
+    "noData": "Keine Daten",
+    "visibility": "Sichtbarkeit",
+    "cones": "Pylonen",
+    "track": "Strecke",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "delete": "Löschen",
+    "move": "Verschieben",
+    "moveHint": {
+      "tapPosition": "Tippen Sie auf die neue Position auf dem Boden",
+      "enablePlace": "Klicken zum Platzieren aktivieren",
+      "selectFirst": "Zuerst eine Pylone auswählen"
+    },
+    "resetOptions": {
+      "cones": "Pylonen",
+      "trackingLine": "Streckenlinie",
+      "camera": "Kamera"
+    },
+    "deleteDialog": {
+      "title": "Ausgewählte Pylone löschen?",
+      "description": "Dadurch wird die ausgewählte Pylone dauerhaft von der Karte entfernt.",
+      "doNotAskAgain": "Nicht erneut fragen",
+      "cancel": "Abbrechen",
+      "confirm": "Löschen"
+    },
+    "toast": {
+      "exportSuccess": "Export erfolgreich abgeschlossen.",
+      "trackOutsideCones": "Export nicht möglich: Die Streckenlinie kreuzt die Pylonengrenze. Halten Sie sie innerhalb der Pylonen.",
+      "trackHasLoop": "Export nicht möglich: Die Streckenlinie überschneidet sich selbst. Schleifen sind nicht erlaubt.",
+      "coneOverlap": "Pylone kann dort nicht platziert werden: Sie würde eine andere Pylone überlappen.",
+      "blueNotLeft": "Export nicht möglich: Blaue Pylonen müssen auf der linken Seite der Strecke sein.",
+      "yellowNotRight": "Export nicht möglich: Gelbe Pylonen müssen auf der rechten Seite der Strecke sein.",
+      "orangeNotOnStart": "Export nicht möglich: Orange Pylonen müssen auf der Start-Ziel-Linie sein.",
+      "missingTrack": "Ungültige Importdatei. Streckendaten fehlen.",
+      "invalidFile": "Ungültige Importdatei.",
+      "importedConesAndTrack": "{{cones}} Pylonen und {{points}} Streckenpunkte importiert.",
+      "importedTrack": "{{points}} Streckenpunkte importiert.",
+      "importFailed": "Import der JSON-Datei fehlgeschlagen."
+    }
   }
 }

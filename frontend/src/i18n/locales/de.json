@@ -94,6 +94,7 @@
   "sidebar": {
     "connection": "Verbindung & Simulationssteuerung",
     "parameterTuning": "Parameter-Tuning",
+    "configDiff": "Konfigurationen vergleichen",
     "telemetry": "Telemetrieaufzeichnung",
     "rosTopics": "ROS-Topics",
     "threeDVisualization": "3D-Visualisierung",
@@ -192,6 +193,43 @@
     "oldLabel": "Aktuell",
     "newLabel": "Neu",
     "empty": "Keine Änderungen"
+  },
+  "configDiff": {
+    "title": "Konfigurationen vergleichen",
+    "subtitle": "Zwei exportierte Parameterkonfigurationen ablegen, um sie gegenüberzustellen, oder die aktuellen Werte verwenden.",
+    "value": {
+      "on": "Ein",
+      "off": "Aus"
+    },
+    "errors": {
+      "parseFailed": "Datei konnte nicht gelesen oder verarbeitet werden",
+      "invalidFile": "Keine gültige Parameterkonfigurationsdatei",
+      "emptyConfig": "Diese Konfiguration enthält keine Parameter"
+    },
+    "zone": {
+      "titleA": "Konfiguration A",
+      "titleB": "Konfiguration B",
+      "dropHint": "Konfigurationsdatei hier ablegen oder zum Durchsuchen klicken",
+      "useCurrent": "Aktuelle Parameter verwenden",
+      "currentTaken": "Aktuelle Parameter sind bereits im anderen Feld geladen",
+      "currentLabel": "Aktuelle Parameter",
+      "currentSource": "Live-Editorwerte",
+      "fileSource": "Importierte Datei",
+      "clear": "Konfiguration entfernen",
+      "paramCount": "{{count}} Parameter"
+    },
+    "summary": {
+      "changed": "{{count}} geändert",
+      "onlyA": "{{count}} nur in A",
+      "onlyB": "{{count}} nur in B",
+      "same": "{{count}} identisch"
+    },
+    "diff": {
+      "placeholder": "Konfiguration in beide Felder laden, um die Unterschiede zu sehen.",
+      "onlyDifferences": "Nur Unterschiede anzeigen",
+      "noDifferences": "Die beiden Konfigurationen sind identisch.",
+      "parameter": "Parameter"
+    }
   },
   "parameterEditor": {
     "title": "Parameter-Tuning",

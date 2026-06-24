@@ -13,4 +13,4 @@ float64 throttle_cmd            # normalized 0..1
 float64 brake_cmd               # normalized 0..1
 float64 integrator              # longitudinal PI integrator state (clamped to ±i_max)
 bool    longitudinal_saturated  # true when anti-windup freezes the integrator
-uint8   controller_mode         # 0=normal, 1=safe_stop_odom_timeout, 2=safe_stop_max_laps, 3=safe_stop_no_trajectory
+uint8   controller_mode         # 0=normal, 1=safe_stop_odom_timeout, 2=safe_stop_max_laps, 3=safe_stop_no_trajectory, 4=safe_stop_manual

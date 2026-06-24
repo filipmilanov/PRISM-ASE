@@ -80,6 +80,8 @@ uint64 step`,
 
   'std_msgs/String': `string data`,
 
+  'std_msgs/Bool': `bool data`,
+
   'std_msgs/Header': `builtin_interfaces/Time stamp
 string frame_id
 ${'='.repeat(80)}
@@ -131,6 +133,18 @@ float64 z`,
 
   'fs_msgs/SetRaceline_Response': `bool successful
 string reason`,
+
+  'fs_msgs/GetSafetyStop_Request': ``,
+
+  'fs_msgs/GetSafetyStop_Response': `bool successful
+string reason
+bool engaged`,
+
+  'fs_msgs/SetSafetyStop_Request': `bool engage`,
+
+  'fs_msgs/SetSafetyStop_Response': `bool successful
+string reason
+bool engaged`,
 
   'fs_msgs/OptimizeRaceline_Request': `string track_json
 string objective`,

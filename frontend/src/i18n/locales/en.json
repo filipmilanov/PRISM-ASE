@@ -25,7 +25,8 @@
     "connecting": "Connecting",
     "error": "Error",
     "errorReason": "Error: {{reason}}",
-    "disconnected": "Disconnected"
+    "disconnected": "Disconnected",
+    "controlUnavailable": "Control link unavailable"
   },
   "parameterPanel": {
     "columnParameter": "Parameter",
@@ -43,9 +44,12 @@
     "simulationRunning": "Simulation is running",
     "resume": "Resume",
     "pause": "Pause",
-    "confirmReset": "Confirm Reset",
+    "confirmReset": "Confirm Reset Simulation",
     "cancel": "Cancel",
-    "reset": "Reset",
+    "reset": "Reset Simulation",
+    "engageSafetyStop": "Engage Safety Stop",
+    "disengageSafetyStop": "Disengage Safety Stop",
+    "safetyStopStateUnknown": "Safety Stop state unknown",
     "loadRandomTrack": "Load Random Track",
     "lengthM": "Length (m)",
     "widthM": "Width (m)",
@@ -62,6 +66,7 @@
     "notRecordingDescription": "Browse and replay recorded segments using the Rerun Sources panel. Click Record to capture a new segment.",
     "connectionStatus": "Connection Status",
     "zenoh": "Zenoh",
+    "control": "Control",
     "rerun": "Rerun",
     "layout": "Layout",
     "customizeLayout": "Customize visualization panels",
@@ -89,6 +94,7 @@
   "sidebar": {
     "connection": "Connection & Simulation Control",
     "parameterTuning": "Parameter Tuning",
+    "configDiff": "Compare Configurations",
     "telemetry": "Telemetry Recording",
     "rosTopics": "ROS Topics",
     "threeDVisualization": "3D Visualization",
@@ -108,7 +114,9 @@
     "connectToSubscribe": "Zenoh not connected — connect to subscribe.",
     "subscriberError": "Subscription error: {{message}}",
     "deserializationError": "Deserialization error: {{message}}",
-    "fsdsTopicsOnly": "Only /fsds/* topics are shown here."
+    "fsdsTopicsOnly": "Only /fsds/* topics are shown here.",
+    "browserConnecting": "Connecting to the topic stream…",
+    "browserError": "Topic stream connection failed — retrying…"
   },
   "threeDVisualization": {
     "waitingForConnection": "Waiting for Zenoh connection...",
@@ -133,6 +141,7 @@
     "racelineOptimizerUnavailable": "Raceline optimizer is unavailable.",
     "racelineOptimizerNoTrack": "Load a track before optimizing the raceline.",
     "racelineOptimizationFailed": "Raceline optimization failed.",
+    "racelineOptimizationTimedOut": "Raceline optimization timed out.",
     "racelineApplyFailed": "Failed to apply optimized raceline.",
     "racelineResetFailed": "Failed to reset raceline to centerline.",
     "racelineResetApplied": "Raceline reset to centerline.",
@@ -184,6 +193,43 @@
     "oldLabel": "Current",
     "newLabel": "New",
     "empty": "No changes"
+  },
+  "configDiff": {
+    "title": "Compare Configurations",
+    "subtitle": "Drop two exported parameter configurations to compare them side by side, or use the live values.",
+    "value": {
+      "on": "On",
+      "off": "Off"
+    },
+    "errors": {
+      "parseFailed": "Failed to read or parse this file",
+      "invalidFile": "Not a valid parameter configuration file",
+      "emptyConfig": "This configuration contains no parameters"
+    },
+    "zone": {
+      "titleA": "Configuration A",
+      "titleB": "Configuration B",
+      "dropHint": "Drop a configuration file here, or click to browse",
+      "useCurrent": "Use current parameters",
+      "currentTaken": "Current parameters are already loaded in the other slot",
+      "currentLabel": "Current parameters",
+      "currentSource": "Live editor values",
+      "fileSource": "Imported file",
+      "clear": "Remove configuration",
+      "paramCount": "{{count}} parameters"
+    },
+    "summary": {
+      "changed": "{{count}} changed",
+      "onlyA": "{{count}} only in A",
+      "onlyB": "{{count}} only in B",
+      "same": "{{count}} identical"
+    },
+    "diff": {
+      "placeholder": "Load a configuration into both slots to see the differences.",
+      "onlyDifferences": "Only show differences",
+      "noDifferences": "The two configurations are identical.",
+      "parameter": "Parameter"
+    }
   },
   "parameterEditor": {
     "title": "Parameter Tuning",
@@ -266,7 +312,7 @@
     "connection": "Connection: {{status}}",
     "notConnected": "NOT CONNECTED",
     "source": {
-      "zenoh": "Streamed Data",
+      "zenoh": "Live Stream",
       "imported": "Imported Data"
     },
     "import": "Import",
@@ -301,6 +347,8 @@
     "toast": {
       "exportSuccess": "Export completed successfully.",
       "trackOutsideCones": "Cannot export: the track line crosses the cone boundary. Keep it inside the cones.",
+      "trackHasLoop": "Cannot export: the track line loops back on itself. Loops are not allowed.",
+      "coneOverlap": "Cannot move the cone there: it would overlap another cone.",
       "blueNotLeft": "Cannot export: blue cones must be on the left side of the track.",
       "yellowNotRight": "Cannot export: yellow cones must be on the right side of the track.",
       "orangeNotOnStart": "Cannot export: orange cones must be on the start-finish line.",

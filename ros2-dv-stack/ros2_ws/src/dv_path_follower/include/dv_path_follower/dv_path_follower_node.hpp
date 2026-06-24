@@ -13,8 +13,11 @@
 #include <fs_msgs/msg/extra_info.hpp>
 #include <fs_msgs/msg/track.hpp>
 #include <fs_msgs/srv/get_raceline.hpp>
+#include <fs_msgs/srv/get_safety_stop.hpp>
 #include <fs_msgs/srv/set_raceline.hpp>
+#include <fs_msgs/srv/set_safety_stop.hpp>
 #include <geometry_msgs/msg/point.hpp>
+#include <std_msgs/msg/bool.hpp>
 #include <std_msgs/msg/header.hpp>
 
 #include <atomic>
@@ -43,6 +46,13 @@ private:
   void get_raceline_callback(
     const std::shared_ptr<fs_msgs::srv::GetRaceline::Request> request,
     std::shared_ptr<fs_msgs::srv::GetRaceline::Response> response);
+  void set_safety_stop_callback(
+    const std::shared_ptr<fs_msgs::srv::SetSafetyStop::Request> request,
+    std::shared_ptr<fs_msgs::srv::SetSafetyStop::Response> response);
+  void get_safety_stop_callback(
+    const std::shared_ptr<fs_msgs::srv::GetSafetyStop::Request> request,
+    std::shared_ptr<fs_msgs::srv::GetSafetyStop::Response> response);
+  void publish_safety_stop_state();
 
   rcl_interfaces::msg::SetParametersResult
   on_set_parameters(const std::vector<rclcpp::Parameter> & params);
@@ -50,6 +60,7 @@ private:
   bool is_odom_valid() const;
   bool is_track_valid() const;
   void publish_safe_stop(uint8_t controller_mode);
+  void publish_safe_stop(uint8_t controller_mode, double steering_cmd, double target_speed_mps);
   void recreate_control_timer();
   EffectiveControlParams current_global_control_params() const;
   void apply_raceline_locked(
@@ -66,8 +77,11 @@ private:
   std::vector<rclcpp::Subscription<fs_msgs::msg::ExtraInfo>::SharedPtr> extra_info_subs_;
   rclcpp::Publisher<fs_msgs::msg::ControlCommand>::SharedPtr control_pub_;
   rclcpp::Publisher<fs_msgs::msg::ControllerProbe>::SharedPtr controller_probe_pub_;
+  rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr safety_stop_state_pub_;
   rclcpp::Service<fs_msgs::srv::SetRaceline>::SharedPtr set_raceline_srv_;
   rclcpp::Service<fs_msgs::srv::GetRaceline>::SharedPtr get_raceline_srv_;
+  rclcpp::Service<fs_msgs::srv::SetSafetyStop>::SharedPtr set_safety_stop_srv_;
+  rclcpp::Service<fs_msgs::srv::GetSafetyStop>::SharedPtr get_safety_stop_srv_;
   rclcpp::TimerBase::SharedPtr control_timer_;
 
   mutable std::mutex state_mutex_;
@@ -80,6 +94,7 @@ private:
   bool competition_mode_warned_{false};
   int max_laps_{-1};
   std::atomic<bool> max_laps_reached_{false};
+  std::atomic<bool> manual_safety_stop_engaged_{true};
 
   PurePursuit pure_pursuit_;
   LongitudinalController longitudinal_;

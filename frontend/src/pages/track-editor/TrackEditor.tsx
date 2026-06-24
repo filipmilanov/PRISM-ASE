@@ -32,6 +32,7 @@ import { useTranslation } from 'react-i18next'
 import { useZenohCones } from '../../hooks/useZenohCones.ts'
 import { useZenohSession } from '../../context/useZenohSession.ts'
 import {
+  buildFsdsTrackFile,
   loadImportedData,
   loadSourceMode,
   parseFsdsTrackFile,
@@ -40,10 +41,12 @@ import {
   saveImportedData,
   saveSourceMode,
 } from '../../components/cone-map/trackStorage'
-import type { ImportedTrackData } from '../../components/cone-map/trackStorage'
+import type { FsdsTrackMeta, ImportedTrackData } from '../../components/cone-map/trackStorage'
 import {
   findConeColorViolation,
   trackCrossesConeBoundary,
+  trackSelfIntersects,
+  wouldOverlapCone,
 } from '../../components/cone-map/trackValidation'
 import styles from './TrackEditor.module.css'
 
@@ -72,6 +75,10 @@ export default function TrackEditor() {
 
   const [trackOverride, setTrackOverride] = useState<TrackPoint[] | null>(null)
   const renderedTrack = trackOverride ?? track
+
+  const [trackMeta, setTrackMeta] = useState<FsdsTrackMeta | null>(
+    () => importedData?.meta ?? null,
+  )
 
   const [resetToken, setResetToken] = useState(0)
   const importInputRef = useRef<HTMLInputElement | null>(null)
@@ -113,6 +120,7 @@ export default function TrackEditor() {
     restoredRef.current = true
     dispatch({ type: 'reset', cones: importedData.cones })
     setTrackOverride(importedData.track)
+    setTrackMeta(importedData.meta ?? null)
   }, [importedMode, importedData])
 
   const present = history.present
@@ -142,6 +150,7 @@ export default function TrackEditor() {
   const [importSuccess, setImportSuccess] = useState<string | null>(null)
   const [exportSuccess, setExportSuccess] = useState<string | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [moveError, setMoveError] = useState<string | null>(null)
   const editOpen = Boolean(editAnchorEl)
   const resetOpen = Boolean(resetAnchorEl)
 
@@ -222,11 +231,16 @@ export default function TrackEditor() {
     liveConesInitializedRef.current = false
     initialConesRef.current = null
     initialTrackRef.current = null
+    setTrackMeta(null)
     dispatch({ type: 'reset', cones: [] })
     setFetchToken((value) => value + 1)
   }
 
   const handleExport = () => {
+    if (trackSelfIntersects(renderedTrack)) {
+      setExportError(t('coneMap.toast.trackHasLoop'))
+      return
+    }
     if (trackCrossesConeBoundary(renderedTrack, present.cones)) {
       setExportError(t('coneMap.toast.trackOutsideCones'))
       return
@@ -236,15 +250,12 @@ export default function TrackEditor() {
       setExportError(t(`coneMap.toast.${colorViolation}`))
       return
     }
-    const payload = {
-      cones: present.cones,
-      track: renderedTrack,
-    }
+    const payload = buildFsdsTrackFile(present.cones, renderedTrack, trackMeta)
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = 'track-map.json'
+    link.download = `${payload.name}.json`
     document.body.appendChild(link)
     link.click()
     link.remove()
@@ -266,6 +277,7 @@ export default function TrackEditor() {
     dispatch({ type: 'reset', cones: importedData.cones })
     dispatch({ type: 'select', id: null })
     setTrackOverride(importedData.track)
+    setTrackMeta(importedData.meta ?? null)
     if (moveSelectedEnabled) setMoveSelectedEnabled()
     setEditAnchorEl(null)
     setDeleteOpen(false)
@@ -282,11 +294,13 @@ export default function TrackEditor() {
       let importedCones: ConeData[]
       let trackPoints: TrackPoint[]
       let successMessage: string
+      let importedMeta: FsdsTrackMeta | undefined
 
       const fsds = parseFsdsTrackFile(raw)
       if (fsds) {
         importedCones = fsds.cones
         trackPoints = fsds.track
+        importedMeta = fsds.meta
         successMessage = t('coneMap.toast.importedConesAndTrack', {
           cones: importedCones.length,
           points: trackPoints.length,
@@ -324,10 +338,15 @@ export default function TrackEditor() {
       setDeleteOpen(false)
       setImportSuccess(successMessage)
       setTrackOverride(trackPoints)
+      setTrackMeta(importedMeta ?? null)
       setResetToken((value) => value + 1)
       setImportedMode(true)
 
-      const persisted: ImportedTrackData = { cones: importedCones, track: trackPoints }
+      const persisted: ImportedTrackData = {
+        cones: importedCones,
+        track: trackPoints,
+        meta: importedMeta,
+      }
       saveImportedData(persisted)
       setImportedData(persisted)
       restoredRef.current = true
@@ -419,6 +438,10 @@ export default function TrackEditor() {
                 onMove={(id, x, y): boolean => {
                   if (!moveSelectedEnabled) return false
                   if (present.selectedId !== id) return false
+                  if (wouldOverlapCone(present.cones, id, x, y)) {
+                    setMoveError(t('coneMap.toast.coneOverlap'))
+                    return true
+                  }
                   dispatch({ type: 'moveCone', id, x, y })
                   return true
                 }}
@@ -646,6 +669,14 @@ export default function TrackEditor() {
           message={exportError ?? ''}
           autoHideDuration={6000}
           onClose={() => setExportError(null)}
+        />
+
+        <Toast
+          open={Boolean(moveError)}
+          severity="error"
+          message={moveError ?? ''}
+          autoHideDuration={4000}
+          onClose={() => setMoveError(null)}
         />
       </Box>
     </Box>

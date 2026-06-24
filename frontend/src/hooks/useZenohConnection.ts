@@ -16,12 +16,22 @@ export interface ZenohConnection {
   session: Session | null
 }
 
-export function useZenohConnection(routerUrl: string): ZenohConnection {
+export function useZenohConnection(
+  routerUrl: string,
+  enabled = true,
+  retryOnFailure = true,
+  attemptKey: unknown = 0,
+): ZenohConnection {
   const [status, setStatus] = useState<ConnectionStatus>('disconnected')
   const [error, setError] = useState<string | null>(null)
   const [session, setSession] = useState<Session | null>(null)
+  const [connectedAttemptKey, setConnectedAttemptKey] = useState<unknown>(attemptKey)
 
   useEffect(() => {
+    if (!enabled) {
+      return
+    }
+
     let cancelled = false
     let currentSession: Session | null = null
     let timeoutId: ReturnType<typeof setTimeout> | null = null
@@ -65,6 +75,7 @@ export function useZenohConnection(routerUrl: string): ZenohConnection {
         currentSession = newSession
 
         if (!cancelled) {
+          setConnectedAttemptKey(attemptKey)
           setSession(newSession)
           setStatus('connected')
           setError(null)
@@ -81,16 +92,19 @@ export function useZenohConnection(routerUrl: string): ZenohConnection {
         if (!cancelled) {
           const message = err instanceof Error ? err.message : 'Connection failed'
           console.error('[zenoh] Connection failed:', message)
+          // Report 'error' instead of perpetual 'connecting' when retries are off.
+          setConnectedAttemptKey(attemptKey)
           setError(message)
           setStatus('error')
 
-          // Schedule retry
-          console.info(
-            `[zenoh] Retrying connection in ${ZENOH_RETRY_DELAY_MS / MILLISECONDS_PER_SECOND}s...`,
-          )
-          retryTimeoutId = setTimeout(() => {
-            connect()
-          }, ZENOH_RETRY_DELAY_MS)
+          if (retryOnFailure) {
+            console.info(
+              `[zenoh] Retrying connection in ${ZENOH_RETRY_DELAY_MS / MILLISECONDS_PER_SECOND}s...`,
+            )
+            retryTimeoutId = setTimeout(() => {
+              connect()
+            }, ZENOH_RETRY_DELAY_MS)
+          }
         }
       }
     }
@@ -113,7 +127,14 @@ export function useZenohConnection(routerUrl: string): ZenohConnection {
       }
       setSession(null)
     }
-  }, [routerUrl])
+  }, [routerUrl, enabled, retryOnFailure, attemptKey])
 
-  return { status, error, routerUrl, session }
+  const sessionMatchesAttempt = Object.is(connectedAttemptKey, attemptKey)
+
+  return {
+    status: enabled ? (sessionMatchesAttempt ? status : 'connecting') : 'disconnected',
+    error: enabled ? error : null,
+    routerUrl,
+    session: enabled && sessionMatchesAttempt ? session : null,
+  }
 }

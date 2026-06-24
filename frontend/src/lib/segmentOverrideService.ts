@@ -2,6 +2,7 @@ import Ajv from 'ajv'
 import type { Session } from '@eclipse-zenoh/zenoh-ts'
 import { getReader, getWriter } from './cdr'
 import { callService, ZenohQueryTransport } from './zenoh-client'
+import type { SubscriptionScope } from './zenoh-subscription'
 import { PARAM_TYPE, SEGMENT_OVERRIDE_SAFE_PARAM_NAMES } from '../constants'
 import type { SegmentOverrides } from '../components/three-d-visualization/SegmentParamPanel'
 import type { TrackSegment } from '../components/three-d-visualization/trackSegments'
@@ -192,33 +193,27 @@ export async function setSegmentOverridesJson(
 }
 
 export async function subscribeSegmentOverrideEvents(
-  session: Session,
+  scope: SubscriptionScope,
   parameterEventsKeyExpr: string,
   onJson: (json: string) => void,
-): Promise<() => void> {
+): Promise<void> {
   const reader = getReader('rcl_interfaces/ParameterEvent')
 
-  const sub = await session.declareSubscriber(parameterEventsKeyExpr, {
-    handler: (sample) => {
-      try {
-        const payload = sample.payload().toBytes()
-        const event = reader.readMessage(payload) as {
-          node?: string
-          new_parameters?: Parameter[]
-          changed_parameters?: Parameter[]
-        }
-        if (event.node && event.node !== '/dv_path_follower') return
-        const params = [...(event.new_parameters ?? []), ...(event.changed_parameters ?? [])]
-        const param = params.find((p) => p.name === SEGMENT_OVERRIDES_PARAM)
-        if (!param) return
-        onJson(param.value.string_value)
-      } catch {
-        // Ignore non-matching or malformed parameter events.
+  await scope.declare('segment-override-events', parameterEventsKeyExpr, (sample) => {
+    try {
+      const payload = sample.payload().toBytes()
+      const event = reader.readMessage(payload) as {
+        node?: string
+        new_parameters?: Parameter[]
+        changed_parameters?: Parameter[]
       }
-    },
+      if (event.node && event.node !== '/dv_path_follower') return
+      const params = [...(event.new_parameters ?? []), ...(event.changed_parameters ?? [])]
+      const param = params.find((p) => p.name === SEGMENT_OVERRIDES_PARAM)
+      if (!param) return
+      onJson(param.value.string_value)
+    } catch {
+      // Ignore non-matching or malformed parameter events.
+    }
   })
-
-  return () => {
-    sub.undeclare()
-  }
 }

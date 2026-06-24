@@ -1,6 +1,18 @@
 import { createRoot } from 'react-dom/client'
 import './i18n'
 
+// Suppress zenoh-ts "inexistant subscriber" warnings that fire during normal
+// React lifecycle transitions when subscribers are undeclared but in-flight
+// samples from the zenoh router still arrive.
+if (typeof window !== 'undefined') {
+  const originalWarn = console.warn.bind(console)
+  console.warn = function (...args: unknown[]) {
+    const msg = String(args[0] ?? '')
+    if (msg.includes('inexistant') && msg.includes('subscriber')) return
+    originalWarn(...args)
+  }
+}
+
 if (import.meta.env.DEV) {
   void (async () => {
     const [React, ReactDOM, axe] = await Promise.all([
@@ -16,12 +28,13 @@ import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
-import { useState, memo, lazy, Suspense } from 'react'
+import { useState, lazy, Suspense } from 'react'
 
 import EditRoadIcon from '@mui/icons-material/EditRoad'
 import HubIcon from '@mui/icons-material/Hub'
 import TimelineIcon from '@mui/icons-material/Timeline'
 import TuneIcon from '@mui/icons-material/Tune'
+import DifferenceIcon from '@mui/icons-material/Difference'
 import ListAltIcon from '@mui/icons-material/ListAlt'
 import ViewInArIcon from '@mui/icons-material/ViewInAr'
 import Box from '@mui/material/Box'
@@ -37,6 +50,7 @@ import Tooltip from '@mui/material/Tooltip'
 
 import HomePage from './pages/HomePage.tsx'
 import { ParameterTuningPage } from './pages/ParameterTuningPage.tsx'
+import { ConfigDiffPage } from './pages/ConfigDiffPage.tsx'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
 
 const TelemetryView = lazy(() => import('./components/telemetry-view/TelemetryView.tsx'))
@@ -47,6 +61,7 @@ const ThreeDVisualizationPage = lazy(() =>
   })),
 )
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
+import { ShellControlButtons } from './components/shell/ShellControlButtons'
 import { ZenohSessionProvider } from './context/ZenohSessionContext'
 import { ParameterStateProvider } from './context/ParameterStateContext'
 import { SimControlStateProvider } from './context/SimControlStateContext'
@@ -63,7 +78,7 @@ const ZENOH_ROUTER_URL = resolveZenohRouterUrl(
   import.meta.env.VITE_ZENOH_ROUTER_URL,
 )
 
-export const Shell = memo(function Shell() {
+export function Shell() {
   const { t } = useTranslation()
   const location = useLocation()
   const [drawerHovered, setDrawerHovered] = useState(false)
@@ -111,7 +126,8 @@ export const Shell = memo(function Shell() {
               </Box>
             </Box>
           </Typography>
-          <Box sx={{ ml: 'auto' }}>
+          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
+            <ShellControlButtons />
             <LanguageSelector />
           </Box>
         </Toolbar>
@@ -140,31 +156,6 @@ export const Shell = memo(function Shell() {
         <Toolbar />
         <Box sx={{ overflow: 'auto' }}>
           <List component="nav">
-            <Tooltip title={!drawerHovered ? t('sidebar.coneMap') : ''} placement="right">
-              <ListItemButton
-                onClick={() => requestNavigate('/track-editor')}
-                sx={{
-                  color: (t) => t.palette.text.primary,
-                  justifyContent: drawerHovered ? 'initial' : 'center',
-                }}
-              >
-                <ListItemIcon
-                  sx={{
-                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <EditRoadIcon />
-                </ListItemIcon>
-                {drawerHovered && (
-                  <ListItemText
-                    primary={t('Track Editor')}
-                    slotProps={{ primary: { noWrap: true } }}
-                  />
-                )}
-              </ListItemButton>
-            </Tooltip>
-
             <Tooltip title={!drawerHovered ? t('sidebar.connection') : ''} placement="right">
               <ListItemButton
                 onClick={() => requestNavigate('/zenoh')}
@@ -184,6 +175,30 @@ export const Shell = memo(function Shell() {
                 {drawerHovered && (
                   <ListItemText
                     primary={t('sidebar.connection')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
+            <Tooltip title={!drawerHovered ? t('sidebar.rosTopics') : ''} placement="right">
+              <ListItemButton
+                onClick={() => requestNavigate('/topics')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ListAltIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.rosTopics')}
                     slotProps={{ primary: { noWrap: true } }}
                   />
                 )}
@@ -213,9 +228,9 @@ export const Shell = memo(function Shell() {
                 )}
               </ListItemButton>
             </Tooltip>
-            <Tooltip title={!drawerHovered ? t('sidebar.rosTopics') : ''} placement="right">
+            <Tooltip title={!drawerHovered ? t('sidebar.coneMap') : ''} placement="right">
               <ListItemButton
-                onClick={() => requestNavigate('/topics')}
+                onClick={() => requestNavigate('/track-editor')}
                 sx={{
                   color: (t) => t.palette.text.primary,
                   justifyContent: drawerHovered ? 'initial' : 'center',
@@ -227,11 +242,11 @@ export const Shell = memo(function Shell() {
                     justifyContent: 'center',
                   }}
                 >
-                  <ListAltIcon />
+                  <EditRoadIcon />
                 </ListItemIcon>
                 {drawerHovered && (
                   <ListItemText
-                    primary={t('sidebar.rosTopics')}
+                    primary={t('Track Editor')}
                     slotProps={{ primary: { noWrap: true } }}
                   />
                 )}
@@ -288,6 +303,30 @@ export const Shell = memo(function Shell() {
                 )}
               </ListItemButton>
             </Tooltip>
+            <Tooltip title={!drawerHovered ? t('sidebar.configDiff') : ''} placement="right">
+              <ListItemButton
+                onClick={() => requestNavigate('/compare-configurations')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <DifferenceIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.configDiff')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
           </List>
         </Box>
 
@@ -336,7 +375,7 @@ export const Shell = memo(function Shell() {
       </Box>
     </Box>
   )
-})
+}
 
 const rootElement = document.getElementById('root')
 if (!rootElement) {
@@ -350,7 +389,7 @@ createRoot(rootElement).render(
       <ZenohSessionProvider routerUrl={ZENOH_ROUTER_URL}>
         <ParameterStateProvider>
           <SimControlStateProvider>
-            <BrowserRouter unstable_useTransitions={false}>
+            <BrowserRouter>
               <RecordingGuardProvider>
                 <Routes>
                   <Route element={<Shell />}>
@@ -363,6 +402,7 @@ createRoot(rootElement).render(
                     <Route path="/parameters" element={<ParameterTuningPage />} />
                     <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
                     <Route path="*" element={<PageNotFound />} />
+                    <Route path="/compare-configurations" element={<ConfigDiffPage />} />
                   </Route>
                 </Routes>
               </RecordingGuardProvider>

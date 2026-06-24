@@ -1,6 +1,6 @@
 .page {
   position: relative;
-  height: calc(100vh - 88px);
+  height: calc(100vh - var(--prism-app-bar-height));
   overflow: hidden;
 }
 

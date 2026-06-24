@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Session, Sample } from '@eclipse-zenoh/zenoh-ts'
 import type { ConeColor, ConeData, TrackPoint } from '../components/cone-map/types'
 import { getReader } from '../zenoh/cdr'
@@ -19,12 +19,16 @@ type TrackMessage = {
 
 const trackReader = getReader('fs_msgs/Track')
 
-type Subscriber = Awaited<ReturnType<Session['declareSubscriber']>>
-
 export function useZenohCones(session: Session | null, fetchToken = 0) {
   const { contract } = useZenohSession()
   const [cones, setCones] = useState<ConeData[]>([])
   const [track, setTrack] = useState<TrackPoint[]>([])
+  const trackSubRef = useRef<Awaited<ReturnType<Session['declareSubscriber']>> | undefined>(
+    undefined,
+  )
+  // Capture only the first sample to avoid feeding live updates into the editor
+  // and preventing React Router navigation transitions from completing.
+  const capturedRef = useRef(false)
 
   useEffect(() => {
     if (!session || !contract) return
@@ -36,55 +40,51 @@ export function useZenohCones(session: Session | null, fetchToken = 0) {
       return
     }
 
-    let cancelled = false
-    let subscriber: Subscriber | undefined
-    let received = false
-
-    const stop = () => {
-      subscriber?.undeclare()
-      subscriber = undefined
-    }
+    capturedRef.current = false
 
     session
       .declareSubscriber(trackMeta.zenohKeyExpr, {
         handler: (sample: Sample) => {
-          if (received) return
+          if (capturedRef.current) return
           try {
             const msg = trackReader.readMessage(sample.payload().toBytes()) as TrackMessage
 
-            // Cones
             const nextCones = normalizeTrackCones(msg)
 
-            // Centerline from the same message
             const centerline = msg.centerline ?? []
             const points: TrackPoint[] = centerline.flatMap((p) => {
               if (typeof p?.x !== 'number' || typeof p?.y !== 'number') return []
               return [{ x: p.x, y: p.y, z: p.z ?? 0 }]
             })
-            // Ignore empty heartbeat messages; wait for one that carries data.
+
+            // Skip empty samples; wait for actual track data.
             if (nextCones.length === 0 && points.length === 0) return
 
+            capturedRef.current = true
             setCones(nextCones)
             if (points.length > 0) setTrack(points)
-            received = true
-            stop()
+
+            // Snapshot captured; drop subscription.
+            void trackSubRef.current?.undeclare().catch(() => {})
+            trackSubRef.current = undefined
           } catch (err) {
             console.error('[useZenohCones] Failed to decode Track', err)
           }
         },
       })
       .then((s) => {
-        if (cancelled || received) {
-          s.undeclare()
+        // First sample may have arrived before declaration resolved.
+        if (capturedRef.current) {
+          void s.undeclare().catch(() => {})
           return
         }
-        subscriber = s
+        trackSubRef.current = s
       })
       .catch((err) => console.error('[useZenohCones] Failed to subscribe to track', err))
 
     return () => {
-      cancelled = true
-      stop()
+      void trackSubRef.current?.undeclare().catch(() => {})
+      trackSubRef.current = undefined
     }
   }, [session, contract, fetchToken])
 

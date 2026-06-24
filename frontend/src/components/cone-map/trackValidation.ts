@@ -1,4 +1,5 @@
-import type { ConeData, TrackPoint } from './types'
+import type { ConeColor, ConeData, TrackPoint } from './types'
+import { CONE_FOOTPRINT_RADIUS } from './ConeModels'
 
 type Point = { x: number; y: number }
 
@@ -55,7 +56,39 @@ function polylineSegments(points: Point[]): [Point, Point][] {
   return segments
 }
 
-// True when the track centerline crosses either cone wall
+// Detects overlapping of the cones
+export function wouldOverlapCone(
+  cones: ConeData[],
+  movingId: string,
+  x: number,
+  y: number,
+): boolean {
+  const moving = cones.find((cone) => cone.id === movingId)
+  if (!moving) return false
+  const movingRadius = CONE_FOOTPRINT_RADIUS[moving.color as ConeColor]
+  for (const other of cones) {
+    if (other.id === movingId) continue
+    const minDistance = movingRadius + CONE_FOOTPRINT_RADIUS[other.color as ConeColor]
+    if (Math.hypot(other.x - x, other.y - y) < minDistance) return true
+  }
+  return false
+}
+
+// Detects loops in the tracking line
+export function trackSelfIntersects(track: TrackPoint[]): boolean {
+  if (track.length < 4) return false
+  const segments = polylineSegments(track)
+  for (let i = 0; i < segments.length; i += 1) {
+    for (let j = i + 2; j < segments.length; j += 1) {
+      const [a, b] = segments[i]
+      const [c, d] = segments[j]
+      if (segmentsCross(a, b, c, d)) return true
+    }
+  }
+  return false
+}
+
+// Detects a crossing of the track line with the cone boundary
 export function trackCrossesConeBoundary(track: TrackPoint[], cones: ConeData[]): boolean {
   if (track.length < 2 || cones.length === 0) return false
 

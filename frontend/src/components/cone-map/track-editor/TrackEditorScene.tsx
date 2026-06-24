@@ -5,6 +5,7 @@ import * as THREE from 'three'
 
 import type { ConeData, TrackPoint } from '../types'
 import { ConeMesh } from '../ConeMesh'
+import { CONE_RENDER_SCALE } from '../ConeModels'
 import styles from './TrackEditorScene.module.css'
 
 type OrbitControlsLike = { target: THREE.Vector3; update: () => void }
@@ -318,7 +319,7 @@ export function TrackEditorScene(props: {
               onSelect(cone.id)
             }}
           >
-            <ConeMesh cone={cone} selected={cone.id === selectedId} scale={1.5} />
+            <ConeMesh cone={cone} selected={cone.id === selectedId} scale={CONE_RENDER_SCALE} />
           </group>
         ))}
 

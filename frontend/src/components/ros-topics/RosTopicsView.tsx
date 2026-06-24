@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Sample, Subscriber } from '@eclipse-zenoh/zenoh-ts'
+import type { Sample, Session, Subscriber } from '@eclipse-zenoh/zenoh-ts'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import CircularProgress from '@mui/material/CircularProgress'
 
 import { useZenohSession } from '../../context/useZenohSession'
-import { getReader } from '../../zenoh/cdr'
+import { decodeInWorker } from '../../lib/cdr-worker-client'
 import { SCHEMAS } from '../../generated/schemas'
 import { TopicList, type TopicEntry } from './TopicList'
 import { TopicValueCard, type TopicSampleData } from './TopicValueCard'
 import { RELATIVE_TIME_REFRESH_MS, THIRTY_FPS_FLUSH_INTERVAL_MS } from '../../constants'
 
 const EXCLUDED_TOPICS = new Set(['/parameter_events'])
-type TopicSubscriber = Subscriber | null
 
 /**
  * Converts a rosType from the protocol contract (which may contain /msg/ or /srv/
@@ -29,17 +28,17 @@ function rosTypeToSchemaKey(rosType: string): string {
 
 export default function RosTopicsView({ isVisible }: { isVisible: boolean }) {
   const { t } = useTranslation()
-  const { contract, session, status } = useZenohSession()
+  const { contract, session, status, error: sessionError } = useZenohSession()
 
   const [selectedTopics, setSelectedTopics] = useState<Set<string>>(new Set())
   const [topicSamples, setTopicSamples] = useState<Map<string, TopicSampleData>>(new Map())
   const [topicErrors, setTopicErrors] = useState<Map<string, string>>(new Map())
   const [now, setNow] = useState(0)
 
-  // Non-reactive tracking of active subscribers and currently-selected set.
-  const subscribersRef = useRef<Map<string, TopicSubscriber>>(new Map())
   const selectedRef = useRef<Set<string>>(new Set())
   const subscriptionGenerationRef = useRef(0)
+  const subscribersRef = useRef<Map<string, Subscriber | null>>(new Map())
+  const sharedSessionRef = useRef<Session | null>(null)
 
   // Pending topic-sample updates accumulated since the last flush.
   const pendingSamplesRef = useRef<Map<string, TopicSampleData>>(new Map())
@@ -69,6 +68,7 @@ export default function RosTopicsView({ isVisible }: { isVisible: boolean }) {
   }, [contract])
 
   const hasSession = status === 'connected'
+  const topicBrowserEnabled = isVisible && hasSession && selectedTopics.size > 0
 
   // Keep selectedRef in sync.
   useEffect(() => {
@@ -83,19 +83,6 @@ export default function RosTopicsView({ isVisible }: { isVisible: boolean }) {
     pendingSamplesRef.current = new Map()
     pendingErrorsRef.current = new Map()
   }, [])
-
-  // Tear down all active subscribers (stable ref-based callback).
-  const teardownAll = useCallback(() => {
-    subscriptionGenerationRef.current += 1
-    clearFlushTimer()
-    const subs = subscribersRef.current
-    for (const [, subscriber] of subs) {
-      if (subscriber) {
-        void subscriber.undeclare()
-      }
-    }
-    subs.clear()
-  }, [clearFlushTimer])
 
   // Flush accumulated topic samples and errors to React state,
   // throttled to at most once per THIRTY_FPS_FLUSH_INTERVAL_MS.
@@ -142,17 +129,36 @@ export default function RosTopicsView({ isVisible }: { isVisible: boolean }) {
     }, delay)
   }, [])
 
-  // Sync subscribers with selected topics.
+  // Per-topic subscribe/unsubscribe; only a session reconnect rebuilds all.
   useEffect(() => {
-    if (!isVisible || !session || !contract || !hasSession) {
-      teardownAll()
+    // Session changed: discard old subscribers and bump generation.
+    if (sharedSessionRef.current !== session) {
+      sharedSessionRef.current = session
+      subscribersRef.current = new Map()
+      subscriptionGenerationRef.current += 1
+    }
+
+    if (!topicBrowserEnabled || !session || !contract) {
+      clearFlushTimer()
       return
     }
 
-    // Declare subscribers for newly selected topics.
-    for (const rosPath of selectedTopics) {
-      if (subscribersRef.current.has(rosPath)) continue
+    const generation = subscriptionGenerationRef.current
+    const subs = subscribersRef.current
 
+    // At most one decode in-flight per topic; latest sample overwrites pending.
+    const topicInFlight = new Map<string, boolean>()
+    const topicPendingBytes = new Map<string, Uint8Array | null>()
+
+    // Undeclare deselected topics (fire-and-forget).
+    for (const [rosPath, subscriber] of subs) {
+      if (selectedTopics.has(rosPath)) continue
+      if (subscriber) void subscriber.undeclare().catch(() => {})
+      subs.delete(rosPath)
+    }
+
+    for (const rosPath of selectedTopics) {
+      if (subs.has(rosPath)) continue
       const meta = contract.interfaces.topics[rosPath]
       if (!meta) continue
 
@@ -163,86 +169,111 @@ export default function RosTopicsView({ isVisible }: { isVisible: boolean }) {
         continue
       }
 
-      let reader: ReturnType<typeof getReader>
-      try {
-        reader = getReader(schemaKey)
-      } catch {
-        pendingErrorsRef.current.set(rosPath, t('rosTopics.noSchema'))
-        scheduleFlush()
-        continue
-      }
-
-      const keyExpr = meta.zenohKeyExpr
-
-      // Track that we're subscribing so rapid toggles don't create duplicates.
-      subscribersRef.current.set(rosPath, null)
-      const subscriptionGeneration = subscriptionGenerationRef.current
-
-      session
-        .declareSubscriber(keyExpr, {
+      // Prevent duplicate subscriber declarations.
+      subs.set(rosPath, null)
+      void session
+        .declareSubscriber(meta.zenohKeyExpr, {
           handler: (sample: Sample) => {
+            if (
+              generation !== subscriptionGenerationRef.current ||
+              !selectedRef.current.has(rosPath)
+            ) {
+              return
+            }
             try {
-              const payload = sample.payload().toBytes()
-              const value = reader.readMessage(payload) as Record<string, unknown>
-              pendingSamplesRef.current.set(rosPath, { value, receivedAtMs: Date.now() })
-              pendingErrorsRef.current.set(rosPath, null) // Signal: clear any error for this topic
-              scheduleFlush()
-            } catch (err) {
-              const message = err instanceof Error ? err.message : String(err)
-              pendingSamplesRef.current.delete(rosPath)
-              pendingErrorsRef.current.set(
-                rosPath,
-                t('rosTopics.deserializationError', { message }),
-              )
-              scheduleFlush()
+              const bytes = sample.payload().toBytes()
+              // Coalesce: at most one decode per topic, latest overwrites pending.
+              if (topicInFlight.get(rosPath)) {
+                topicPendingBytes.set(rosPath, bytes)
+                return
+              }
+
+              const doDecode = (payload: Uint8Array) => {
+                topicInFlight.set(rosPath, true)
+                topicPendingBytes.set(rosPath, null)
+                const buf = (payload.buffer as ArrayBuffer).slice(
+                  payload.byteOffset,
+                  payload.byteOffset + payload.byteLength,
+                )
+                void decodeInWorker(schemaKey, buf)
+                  .then((raw) => {
+                    const pending = topicPendingBytes.get(rosPath)
+                    topicPendingBytes.set(rosPath, null)
+                    if (pending) {
+                      // Drain pending buffer first (FIFO).
+                      doDecode(pending)
+                    } else {
+                      topicInFlight.set(rosPath, false)
+                    }
+                    if (
+                      generation !== subscriptionGenerationRef.current ||
+                      !selectedRef.current.has(rosPath)
+                    ) {
+                      return
+                    }
+                    const value = raw as Record<string, unknown>
+                    pendingSamplesRef.current.set(rosPath, { value, receivedAtMs: Date.now() })
+                    pendingErrorsRef.current.set(rosPath, null)
+                    scheduleFlush()
+                  })
+                  .catch((err: unknown) => {
+                    const pending = topicPendingBytes.get(rosPath)
+                    topicPendingBytes.set(rosPath, null)
+                    if (pending) {
+                      doDecode(pending)
+                    } else {
+                      topicInFlight.set(rosPath, false)
+                    }
+                    if (
+                      generation !== subscriptionGenerationRef.current ||
+                      !selectedRef.current.has(rosPath)
+                    ) {
+                      return
+                    }
+                    const message = err instanceof Error ? err.message : String(err)
+                    pendingSamplesRef.current.delete(rosPath)
+                    pendingErrorsRef.current.set(
+                      rosPath,
+                      t('rosTopics.deserializationError', { message }),
+                    )
+                    scheduleFlush()
+                  })
+              }
+              doDecode(bytes)
+            } catch {
+              /* ignore */
             }
           },
         })
         .then((subscriber) => {
-          // Guard: if this topic was deselected while the subscription was
-          // being established, undeclare and remove immediately.
-          if (subscriptionGeneration !== subscriptionGenerationRef.current || !isVisible) {
-            void subscriber.undeclare()
-            return
-          }
-          if (!selectedRef.current.has(rosPath)) {
-            void subscriber.undeclare()
-            subscribersRef.current.delete(rosPath)
-            return
-          }
-          subscribersRef.current.set(rosPath, subscriber)
-        })
-        .catch((err: unknown) => {
+          // Topic deselected mid-declaration: tear down.
           if (
-            subscriptionGeneration !== subscriptionGenerationRef.current ||
+            generation !== subscriptionGenerationRef.current ||
             !selectedRef.current.has(rosPath)
           ) {
+            void subscriber.undeclare().catch(() => {})
+            if (subs.get(rosPath) === null) subs.delete(rosPath)
             return
           }
+          subs.set(rosPath, subscriber)
+        })
+        .catch((err: unknown) => {
+          if (generation !== subscriptionGenerationRef.current) return
+          subs.delete(rosPath)
           const message = err instanceof Error ? err.message : String(err)
-          subscribersRef.current.delete(rosPath)
-          setTopicErrors((prev) => {
-            const next = new Map(prev)
-            next.set(rosPath, t('rosTopics.subscriberError', { message }))
-            return next
-          })
+          pendingErrorsRef.current.set(rosPath, t('rosTopics.subscriberError', { message }))
+          scheduleFlush()
         })
     }
+  }, [session, topicBrowserEnabled, contract, selectedTopics, clearFlushTimer, scheduleFlush, t])
 
-    // Undeclare subscribers for deselected topics.
-    for (const [rosPath, subscriber] of subscribersRef.current) {
-      if (selectedTopics.has(rosPath)) continue
-      if (subscriber) {
-        void subscriber.undeclare()
-      }
-      subscribersRef.current.delete(rosPath)
-    }
-  }, [session, contract, selectedTopics, hasSession, isVisible, teardownAll, t, scheduleFlush])
-
-  // Cleanup on unmount and when connection/visibility changes.
+  // Stop flush timer on unmount; bump generation to silence handlers.
   useEffect(() => {
-    return () => teardownAll()
-  }, [session, contract, hasSession, isVisible, teardownAll])
+    return () => {
+      subscriptionGenerationRef.current += 1
+      clearFlushTimer()
+    }
+  }, [clearFlushTimer])
 
   // Periodically re-render to update "X.Xs ago" labels.
   useEffect(() => {
@@ -307,27 +338,46 @@ export default function RosTopicsView({ isVisible }: { isVisible: boolean }) {
               </Typography>
             </Box>
           ) : (
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
-                gap: 2,
-                alignContent: 'start',
-              }}
-            >
-              {selectedArray.map((rosPath) => {
-                const meta = contract.interfaces.topics[rosPath]
-                return (
-                  <TopicValueCard
-                    key={rosPath}
-                    rosPath={rosPath}
-                    rosType={meta?.rosType ?? 'unknown'}
-                    sample={topicSamples.get(rosPath) ?? null}
-                    error={topicErrors.get(rosPath) ?? null}
-                    now={now}
-                  />
-                )
-              })}
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {status !== 'connected' && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  {status !== 'error' && (
+                    <CircularProgress size={16} aria-label={t('loader.ariaLabel')} />
+                  )}
+                  <Typography
+                    variant="body2"
+                    color={status === 'error' ? 'error' : 'text.secondary'}
+                  >
+                    {status === 'error'
+                      ? sessionError
+                        ? t('rosTopics.subscriberError', { message: sessionError })
+                        : t('rosTopics.browserError')
+                      : t('rosTopics.browserConnecting')}
+                  </Typography>
+                </Box>
+              )}
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
+                  gap: 2,
+                  alignContent: 'start',
+                }}
+              >
+                {selectedArray.map((rosPath) => {
+                  const meta = contract.interfaces.topics[rosPath]
+                  return (
+                    <TopicValueCard
+                      key={rosPath}
+                      rosPath={rosPath}
+                      rosType={meta?.rosType ?? 'unknown'}
+                      sample={topicSamples.get(rosPath) ?? null}
+                      error={topicErrors.get(rosPath) ?? null}
+                      now={now}
+                    />
+                  )
+                })}
+              </Box>
             </Box>
           )}
         </Box>

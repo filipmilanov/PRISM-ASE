@@ -61,6 +61,7 @@ const ThreeDVisualizationPage = lazy(() =>
   })),
 )
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
+import { ShellControlButtons } from './components/shell/ShellControlButtons'
 import { ZenohSessionProvider } from './context/ZenohSessionContext'
 import { ParameterStateProvider } from './context/ParameterStateContext'
 import { SimControlStateProvider } from './context/SimControlStateContext'
@@ -126,6 +127,7 @@ export function Shell() {
             </Box>
           </Typography>
           <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
+            <ShellControlButtons />
             <LanguageSelector />
           </Box>
         </Toolbar>

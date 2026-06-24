@@ -95,7 +95,7 @@ function persistCachedCarPose(carPose: Pose3D, lastPersistedAtRef: { current: nu
 
 export function ThreeDVisualizationPage() {
   const { t } = useTranslation()
-  const { contract, session, status } = useZenohSession()
+  const { contract, session, status, resetGeneration } = useZenohSession()
   const hasSession = status === 'connected'
 
   // Toggled during raceline service calls to free the TCP link.
@@ -129,6 +129,14 @@ export function ThreeDVisualizationPage() {
   const [centerline, setCenterline] = useState<Vec3[]>(() => initialTrackState?.centerline ?? [])
   const [laps, setLaps] = useState<number>(-1)
 
+  // Clear the active segment highlight when the simulation is reset.
+  useEffect(() => {
+    if (resetGeneration !== lastResetGenerationRef.current) {
+      lastResetGenerationRef.current = resetGeneration
+      setLaps(-1)
+    }
+  }, [resetGeneration])
+
   // Restore car pose from sessionStorage on mount (visible before first odom message).
   useEffect(() => {
     if (carPoseRef.current === null && initialTrackState?.carPose) {
@@ -144,6 +152,7 @@ export function ThreeDVisualizationPage() {
   )
 
   const streamGenerationRef = useRef(0)
+  const lastResetGenerationRef = useRef(resetGeneration)
   const lastCenterlineRef = useRef<Vec3[] | null>(initialTrackState?.centerline ?? null)
   const lastTrackFingerprintRef = useRef<string | null>(initialTrackState?.trackFingerprint ?? null)
   const mountedRef = useRef(true)

@@ -1,7 +1,7 @@
 /**
  * Shared MUI `sx` objects for HUD overlay elements in the 3D visualization.
- * These replace duplicated inline sx blocks across CameraToggleHUD,
- * ModeToggleHUD, EditorModeToggleHUD, and the optimizer trigger button.
+ * These replace duplicated inline sx blocks across the camera buttons,
+ * the mode toggle, the editor tools, and the optimizer trigger button.
  */
 
 import type { SxProps, Theme } from '@mui/material'
@@ -19,6 +19,21 @@ export const hudIconButtonSx: SxProps<Theme> = {
     color: 'grey.700',
   },
   transition: 'color 0.2s, background-color 0.2s',
+}
+
+/**
+ * Container for the right-edge control column. Both the viewer's camera buttons
+ * and the editor's tools render into this same slot (same position + size), so
+ * switching modes swaps the column contents in place rather than shifting layout.
+ */
+export const hudControlColumnSx: SxProps<Theme> = {
+  position: 'absolute',
+  top: 'var(--prism-camera-toggle-hud-top)',
+  right: 'var(--prism-overlay-panel-gap)',
+  zIndex: 'var(--prism-overlay-panel-z-index)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 0.5,
 }
 
 /** Base sx for an overlay panel Paper (param panels, segment list). */

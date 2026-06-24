@@ -28,6 +28,11 @@ import {
   setSegmentOverridesJson,
   subscribeSegmentOverrideEvents,
 } from '../lib/segmentOverrideService'
+import {
+  clearPendingEdits,
+  loadPendingEdits,
+  savePendingEdits,
+} from '../components/three-d-visualization/editorStateStorage'
 import { createSubscriptionScope } from '../lib/zenoh-subscription'
 import {
   centerlineToClosedRaceline,
@@ -264,6 +269,16 @@ export function TrackDataProvider({
   // Hydrate backend overrides once when re-entering an unchanged track.
   const segmentInitialHydrationDoneRef = useRef(false)
   const pendingExternalSegmentResyncRef = useRef(false)
+
+  // Unapplied (dirty) editor edits saved on the previous unmount, re-applied once
+  // on mount if they belong to the current track. Loaded exactly once.
+  const pendingEditsLoadedRef = useRef(false)
+  const pendingEditsRestoreRef = useRef<ReturnType<typeof loadPendingEdits>>(null)
+  if (!pendingEditsLoadedRef.current) {
+    pendingEditsLoadedRef.current = true
+    pendingEditsRestoreRef.current = loadPendingEdits()
+  }
+  const pendingEditsRestoreDoneRef = useRef(false)
   const segmentOverrideFlushInFlightRef = useRef(false)
   const segmentOverrideLocalWriteGenerationRef = useRef(0)
   const modeRef = useRef<'viewer' | 'editor'>('viewer')
@@ -370,6 +385,34 @@ export function TrackDataProvider({
     return serializeSegmentOverrides(segments, segmentNames, segmentOverrides)
   }, [segments, segmentNames, segmentOverrides])
 
+  // ---- persist unapplied editor edits on unmount/pagehide ------------------
+  // Always-current snapshots so the cleanup reads the latest values.
+  const segmentOverridesDirtyRef = useRef(segmentOverridesDirty)
+  segmentOverridesDirtyRef.current = segmentOverridesDirty
+  const getCurrentSegmentOverrideJsonRef = useRef(getCurrentSegmentOverrideJson)
+  getCurrentSegmentOverrideJsonRef.current = getCurrentSegmentOverrideJson
+
+  useEffect(() => {
+    const save = () => {
+      // Only dirty edits are unapplied; a clean state has nothing to preserve and
+      // any previously stored pending edits are stale, so drop them.
+      if (segmentOverridesDirtyRef.current) {
+        savePendingEdits({
+          trackFingerprint: trackFingerprintRef.current,
+          json: getCurrentSegmentOverrideJsonRef.current(),
+        })
+      } else {
+        clearPendingEdits()
+      }
+    }
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      // Component unmount (e.g. switching panels): persist any unapplied edits.
+      save()
+    }
+  }, [])
+
   // ---- flush overrides to backend ------------------------------------------
   const flushSegmentOverrides = useCallback(async () => {
     const serviceSession: Session | null = callSession
@@ -423,6 +466,35 @@ export function TrackDataProvider({
     }
     return true
   }, [segmentOverridesDirty, flushSegmentOverrides])
+
+  // ---- Effect: restore unapplied editor edits on mount ---------------------
+  // Runs before the track-change hydration effect below so it can block the
+  // one-time backend hydration from overwriting the restored edits.
+  useEffect(() => {
+    if (pendingEditsRestoreDoneRef.current) return
+    const pending = pendingEditsRestoreRef.current
+    if (!pending) {
+      pendingEditsRestoreDoneRef.current = true
+      return
+    }
+    // Wait until the track is identified so edits are only re-applied to the same
+    // track they were made on.
+    if (trackFingerprint == null) return
+    pendingEditsRestoreDoneRef.current = true
+    pendingEditsRestoreRef.current = null
+    if (pending.trackFingerprint !== trackFingerprint) return
+    // Re-apply as dirty local state; the next mode toggle (or the user) flushes it
+    // to the backend. Suppress the one-time backend hydration and a spurious
+    // track-change resync so neither clobbers the restored edits.
+    segmentInitialHydrationDoneRef.current = true
+    lastSyncedTrackFingerprintRef.current = trackFingerprint
+    hydrateSegmentOverrides(pending.json)
+    // The edits were never applied to the backend, so there's no prior backend
+    // state to roll back to on a failed flush.
+    lastAppliedSegmentOverridesJsonRef.current = null
+    setSegmentOverridesDirty(true)
+    setSegmentOverridesHydrated(true)
+  }, [trackFingerprint, hydrateSegmentOverrides])
 
   // ---- Effect: track change → reset overrides ------------------------------
   useEffect(() => {

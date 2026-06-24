@@ -30,10 +30,11 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
 import { useState, lazy, Suspense } from 'react'
 
-import MapIcon from '@mui/icons-material/Map'
+import EditRoadIcon from '@mui/icons-material/EditRoad'
 import HubIcon from '@mui/icons-material/Hub'
 import TimelineIcon from '@mui/icons-material/Timeline'
 import TuneIcon from '@mui/icons-material/Tune'
+import DifferenceIcon from '@mui/icons-material/Difference'
 import ListAltIcon from '@mui/icons-material/ListAlt'
 import ViewInArIcon from '@mui/icons-material/ViewInAr'
 import Box from '@mui/material/Box'
@@ -49,6 +50,7 @@ import Tooltip from '@mui/material/Tooltip'
 
 import HomePage from './pages/HomePage.tsx'
 import { ParameterTuningPage } from './pages/ParameterTuningPage.tsx'
+import { ConfigDiffPage } from './pages/ConfigDiffPage.tsx'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
 
 const TelemetryView = lazy(() => import('./components/telemetry-view/TelemetryView.tsx'))
@@ -68,7 +70,7 @@ import { Loader } from './components/loader/Loader'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { resolveZenohRouterUrl } from './zenoh/config'
-import ConeMap from './pages/ConeMap.tsx'
+import TrackEditor from './pages/track-editor/TrackEditor.tsx'
 import PageNotFound from './pages/PageNotFound.tsx'
 
 const ZENOH_ROUTER_URL = resolveZenohRouterUrl(
@@ -229,7 +231,7 @@ export function Shell() {
             </Tooltip>
             <Tooltip title={!drawerHovered ? t('sidebar.coneMap') : ''} placement="right">
               <ListItemButton
-                onClick={() => requestNavigate('/cone-map')}
+                onClick={() => requestNavigate('/track-editor')}
                 sx={{
                   color: (t) => t.palette.text.primary,
                   justifyContent: drawerHovered ? 'initial' : 'center',
@@ -241,7 +243,7 @@ export function Shell() {
                     justifyContent: 'center',
                   }}
                 >
-                  <MapIcon />
+                  <EditRoadIcon />
                 </ListItemIcon>
                 {drawerHovered && (
                   <ListItemText
@@ -297,6 +299,30 @@ export function Shell() {
                 {drawerHovered && (
                   <ListItemText
                     primary={t('sidebar.telemetry')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
+            <Tooltip title={!drawerHovered ? t('sidebar.configDiff') : ''} placement="right">
+              <ListItemButton
+                onClick={() => requestNavigate('/compare-configurations')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <DifferenceIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.configDiff')}
                     slotProps={{ primary: { noWrap: true } }}
                   />
                 )}
@@ -371,12 +397,13 @@ createRoot(rootElement).render(
                     <Route index element={<Navigate to="/home" replace />} />
                     <Route path="/home" element={<HomePage />} />
                     <Route path="/telemetry" element={null} />
-                    <Route path="/cone-map" element={<ConeMap />} />
+                    <Route path="/track-editor" element={<TrackEditor />} />
                     <Route path="/topics" element={null} />
                     <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
                     <Route path="/parameters" element={<ParameterTuningPage />} />
                     <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
                     <Route path="*" element={<PageNotFound />} />
+                    <Route path="/compare-configurations" element={<ConfigDiffPage />} />
                   </Route>
                 </Routes>
               </RecordingGuardProvider>

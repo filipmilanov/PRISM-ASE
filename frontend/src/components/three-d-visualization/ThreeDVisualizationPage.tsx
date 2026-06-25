@@ -10,12 +10,17 @@ import { TrackDataProvider } from '../../context/TrackDataContext'
 import { contractKeyExprs } from '../../lib/contractKeyExprs'
 import { getReader } from '../../zenoh/cdr'
 import { decodeInWorker } from '../../lib/cdr-worker-client'
-import { normalizeExtraInfo, normalizeOdometry } from '../../zenoh/normalize'
+import {
+  normalizeControlCommand,
+  normalizeExtraInfo,
+  normalizeOdometry,
+} from '../../zenoh/normalize'
 import { useThrottledState } from '../../hooks/useThrottledState'
 import { useZenohChannel } from '../../hooks/useZenohChannel'
 import { ThreeDScene } from './ThreeDScene'
 import type { ConeDatum } from './ConeModels'
 import type { Pose3D, Quat, Vec3 } from '../../zenoh/types'
+import { yawFromQuat } from '../../zenoh/types'
 import {
   FS_CONE_COLOR_BLUE,
   FS_CONE_COLOR_ORANGE_BIG,
@@ -25,16 +30,27 @@ import {
 } from '../../constants'
 import { createTrackFingerprint, type TrackFingerprintCone } from '../../lib/trackFingerprint'
 import { createSubscriptionScope } from '../../lib/zenoh-subscription'
+import type { TelemetrySnapshot } from './TelemetryHUD'
 
 const ODOM_TOPIC = '/fsds/testing_only/odom'
 const TRACK_TOPIC = '/fsds/prism/testing_only/track'
 const EXTRA_INFO_TOPIC = '/fsds/prism/testing_only/extra_info'
 const LOADED_TRACK_TOPIC = '/fsds/prism/loaded_track'
+const CONTROL_CMD_TOPIC = '/fsds/control_command'
+const CLOCK_TOPIC = '/clock'
+const TELEMETRY_FLUSH_INTERVAL_MS = 66 // ~15 Hz
 
 const TRACK_STATE_STORAGE_KEY = 'prism.track-state'
 // Stored separately to avoid parsing the bulk track JSON on each update.
 const CAR_POSE_STORAGE_KEY = 'prism.car-pose'
 const CAR_POSE_PERSIST_INTERVAL_MS = 500
+
+// Telemetry fields derived purely from odometry; the control-command-derived
+// fields (steering/throttle/brake) are merged in at flush time.
+type TelemetryCore = Pick<
+  TelemetrySnapshot,
+  'speedMps' | 'yawDeg' | 'yawRateDegPerS' | 'posX' | 'posY'
+>
 
 type CachedTrackState = {
   cones: ConeDatum[]
@@ -123,11 +139,50 @@ export function ThreeDVisualizationPage() {
   )
   const carPoseRef = odomRef
 
+  // Live control command (steering/throttle/brake) — drives the wheel-steering
+  // visualization and the steering/throttle/brake telemetry fields.
+  const controlCmdMeta = contract?.interfaces?.topics?.[CONTROL_CMD_TOPIC]
+  const controlCmdRef = useZenohChannel<{ steering: number; throttle: number; brake: number }>(
+    session,
+    controlCmdMeta?.zenohKeyExpr ?? null,
+    'fs_msgs/ControlCommand',
+    (raw) => {
+      const cmd = normalizeControlCommand(raw)
+      return { steering: cmd.steering, throttle: cmd.throttle, brake: cmd.brake }
+    },
+    () => streamEnabled,
+  )
+
+  // Second odometry channel feeding the telemetry HUD: decodes the velocity the
+  // pose channel discards. useZenohChannel decodes at rAF (~60 Hz), so this stays
+  // cheap and leaves the pose path above untouched.
+  const telemetryCoreRef = useZenohChannel<TelemetryCore>(
+    session,
+    odomMeta?.zenohKeyExpr ?? null,
+    'nav_msgs/Odometry',
+    (raw) => {
+      const datum = normalizeOdometry(raw)
+      return {
+        speedMps: Math.hypot(datum.velocity.linear.x, datum.velocity.linear.y),
+        yawDeg: (yawFromQuat(datum.pose.orientation) * 180) / Math.PI,
+        yawRateDegPerS: (datum.velocity.angular.z * 180) / Math.PI,
+        posX: datum.pose.position.x,
+        posY: datum.pose.position.y,
+      }
+    },
+    () => streamEnabled,
+  )
+
+  // Simulation clock seconds — updated on every /clock message; drives LapTimer.
+  const simTimeSecRef = useRef(0)
+
   const [cones, setConesBatched] = useThrottledState<ConeDatum[]>(
     () => initialTrackState?.cones ?? [],
   )
   const [centerline, setCenterline] = useState<Vec3[]>(() => initialTrackState?.centerline ?? [])
   const [laps, setLaps] = useState<number>(-1)
+  const [dooCounter, setDooCounter] = useState<number>(0)
+  const [telemetry, setTelemetry] = useState<TelemetrySnapshot | null>(null)
 
   // Clear the active segment highlight when the simulation is reset.
   useEffect(() => {
@@ -272,7 +327,7 @@ export function ThreeDVisualizationPage() {
         }
       }
 
-      // Extra info (lap counter): low-frequency, no throttle needed.
+      // Extra info (lap counter + knocked-cone counter): low-frequency, no throttle.
       const extraInfoMeta = contract!.interfaces.topics[EXTRA_INFO_TOPIC]
       if (extraInfoMeta) {
         try {
@@ -283,11 +338,12 @@ export function ThreeDVisualizationPage() {
               try {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
-                const nextLaps = normalizeExtraInfo(value).laps
+                const { laps: nextLaps, dooCounter: nextDoo } = normalizeExtraInfo(value)
                 // Ignore transient invalid laps; keep last valid value.
                 if (nextLaps >= 0) {
                   setLaps(nextLaps)
                 }
+                setDooCounter(nextDoo)
               } catch {
                 /* ignore */
               }
@@ -320,6 +376,36 @@ export function ThreeDVisualizationPage() {
           /* ignore */
         }
       }
+
+      // Simulation clock — drives LapTimer's pause-aware timing. Falls back to
+      // contract.zenoh.topics when not present in interfaces.topics.
+      const clockKeyExpr =
+        contract!.interfaces.topics[CLOCK_TOPIC]?.zenohKeyExpr ??
+        contract!.zenoh.topics[CLOCK_TOPIC]
+      if (clockKeyExpr) {
+        try {
+          const reader = getReader('rosgraph_msgs/Clock')
+          void scope
+            .declare(`3d:${CLOCK_TOPIC}`, clockKeyExpr, (sample: Sample) => {
+              if (!mountedRef.current || streamGeneration !== streamGenerationRef.current) return
+              try {
+                const payload = sample.payload().toBytes()
+                const msg = reader.readMessage(payload) as {
+                  clock?: { sec?: number; nanosec?: number }
+                }
+                const stamp = msg.clock
+                if (stamp && typeof stamp.sec === 'number' && typeof stamp.nanosec === 'number') {
+                  simTimeSecRef.current = stamp.sec + stamp.nanosec / 1e9
+                }
+              } catch {
+                /* ignore */
+              }
+            })
+            .catch(() => {})
+        } catch {
+          /* ignore */
+        }
+      }
     }
 
     subscribeAll()
@@ -329,6 +415,24 @@ export function ThreeDVisualizationPage() {
       deactivateStream()
     }
   }, [session, streamEnabled, contract, deactivateStream, applyStaticTrackJson, setConesBatched])
+
+  // Compose the telemetry HUD snapshot at ~15 Hz from the odometry-derived core
+  // plus the latest control command. Both sources are stable refs.
+  useEffect(() => {
+    if (!hasSession) return
+    const id = setInterval(() => {
+      const core = telemetryCoreRef.current
+      if (!core) return
+      const cmd = controlCmdRef.current
+      setTelemetry({
+        ...core,
+        steeringNorm: cmd?.steering ?? null,
+        throttle: cmd?.throttle ?? null,
+        brake: cmd?.brake ?? null,
+      })
+    }, TELEMETRY_FLUSH_INTERVAL_MS)
+    return () => clearInterval(id)
+  }, [hasSession, telemetryCoreRef, controlCmdRef])
 
   // Persist live track to sessionStorage for reload during paused sim.
   useEffect(() => {
@@ -406,7 +510,16 @@ export function ThreeDVisualizationPage() {
         serviceCallActiveRef={serviceCallActiveRef}
         bumpServiceCallTick={bumpServiceCallTick}
       >
-        <ThreeDScene carPoseRef={carPoseRef} cones={cones} centerline={centerline} laps={laps} />
+        <ThreeDScene
+          carPoseRef={carPoseRef}
+          controlCmdRef={controlCmdRef}
+          cones={cones}
+          centerline={centerline}
+          laps={laps}
+          dooCounter={dooCounter}
+          telemetry={telemetry}
+          simTimeSecRef={simTimeSecRef}
+        />
       </TrackDataProvider>
     </Box>
   )

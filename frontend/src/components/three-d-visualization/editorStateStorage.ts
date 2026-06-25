@@ -89,3 +89,27 @@ export function clearPendingEdits(): void {
     // Best-effort only.
   }
 }
+
+// Driven-path toggle
+
+const DRIVEN_PATH_KEY = 'prism.3d-driven-path'
+
+export function loadDrivenPathEnabled(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    const raw = window.sessionStorage.getItem(DRIVEN_PATH_KEY)
+    if (!raw) return false
+    return JSON.parse(raw) as boolean
+  } catch {
+    return false
+  }
+}
+
+export function saveDrivenPathEnabled(enabled: boolean): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(DRIVEN_PATH_KEY, JSON.stringify(enabled))
+  } catch {
+    // Best-effort only.
+  }
+}

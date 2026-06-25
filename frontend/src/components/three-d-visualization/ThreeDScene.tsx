@@ -12,6 +12,7 @@ import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong'
 import AltRouteIcon from '@mui/icons-material/AltRoute'
 import ContentCutIcon from '@mui/icons-material/ContentCut'
 import TuneIcon from '@mui/icons-material/Tune'
+import RouteOutlinedIcon from '@mui/icons-material/RouteOutlined'
 import { ContactShadows, Html } from '@react-three/drei'
 import { Toast } from '../alert/Toast'
 import { enuPositionToThree } from './coords'
@@ -21,6 +22,8 @@ import { InfiniteGrid } from './InfiniteGrid'
 import { CarModel } from './CarModel'
 import { CarPoseDriver } from './CarPoseDriver'
 import { createCarRenderPose, type CarRenderPose } from './carRenderPose'
+import { DrivenPathRecorder, createDrivenPathBuffer, type DrivenPathBuffer } from './useDrivenPathRecorder'
+import { DrivenPathLine } from './DrivenPathLine'
 import { ConeModels, type ConeDatum } from './ConeModels'
 import { LoadingSpinner } from './LoadingSpinner'
 import { CameraController, type CameraControllerHandle, type CameraMode } from './CameraController'
@@ -32,7 +35,12 @@ import { SeamLines } from './SeamLines'
 import { SegmentShading } from './SegmentShading'
 import { SegmentLabels } from './SegmentLabels'
 import { hudControlColumnSx, hudIconButtonSx } from './hudStyles'
-import { loadEditorMode, saveEditorMode } from './editorStateStorage'
+import {
+  loadEditorMode,
+  saveEditorMode,
+  loadDrivenPathEnabled,
+  saveDrivenPathEnabled,
+} from './editorStateStorage'
 import { SegmentListPanel } from './SegmentListPanel'
 import { SegmentParamPanel, type SegmentParamOverride } from './SegmentParamPanel'
 import { ViewerParamPanel } from './ViewerParamPanel'
@@ -63,6 +71,7 @@ import {
   HEMI_INTENSITY,
   HEMI_SKY_COLOR,
   MERGE_ANIMATION_DURATION_MS,
+  RACELINE_LINE_WIDTH,
   SCENE_BG,
   SHADOW_BLUR,
   SHADOW_FAR,
@@ -82,6 +91,7 @@ interface ThreeDSceneProps {
   centerline: Vec3[]
   laps: number
   dooCounter: number
+  resetGeneration: number
   telemetry: TelemetrySnapshot | null
   simTimeSecRef: MutableRefObject<number>
 }
@@ -93,6 +103,7 @@ export function ThreeDScene({
   centerline,
   laps,
   dooCounter,
+  resetGeneration,
   telemetry,
   simTimeSecRef,
 }: ThreeDSceneProps) {
@@ -117,6 +128,8 @@ export function ThreeDScene({
   const [editorSubMode, setEditorSubMode] = useState<'split-merge' | 'select-edit'>(
     () => persistedMode?.editorSubMode ?? 'split-merge',
   )
+  const [drivenPathEnabled, setDrivenPathEnabled] = useState(() => loadDrivenPathEnabled())
+  const drivenPathBufferRef = useRef<DrivenPathBuffer>(createDrivenPathBuffer())
   const { setMode: setTrackDataMode, refreshOptimizerStatus } = ctx
 
   // Always-current snapshots for the unmount/pagehide save (avoid stale closures).
@@ -140,6 +153,11 @@ export function ThreeDScene({
   useEffect(() => {
     setTrackDataMode(mode)
   }, [mode, setTrackDataMode])
+
+  // Persist driven-path toggle across panel switches / page reloads.
+  useEffect(() => {
+    saveDrivenPathEnabled(drivenPathEnabled)
+  }, [drivenPathEnabled])
 
   useEffect(() => {
     if (mode === 'editor') {
@@ -422,6 +440,13 @@ export function ThreeDScene({
           {/* First useFrame in the tree: updates the shared smoothed car pose
               before the car mesh and chase camera read it the same frame. */}
           <CarPoseDriver sourceRef={carPoseRef} renderRef={carRenderPoseRef} />
+          <DrivenPathRecorder
+            carRenderPoseRef={carRenderPoseRef}
+            bufferRef={drivenPathBufferRef}
+            laps={laps}
+            resetGeneration={resetGeneration}
+            enabled
+          />
           <fog attach="fog" args={[SCENE_BG, FOG_NEAR, FOG_FAR]} />
 
           <hemisphereLight args={[HEMI_SKY_COLOR, HEMI_GROUND_COLOR, HEMI_INTENSITY]} />
@@ -447,6 +472,9 @@ export function ThreeDScene({
             <>
               <ConeModels cones={cones} />
               <CarModel renderPoseRef={carRenderPoseRef} controlCmdRef={controlCmdRef} />
+              {drivenPathEnabled && (
+                <DrivenPathLine bufferRef={drivenPathBufferRef} enabled />
+              )}
               {centerline.length >= 2 && (
                 <>
                   <TrackLines
@@ -454,6 +482,9 @@ export function ThreeDScene({
                     racelinePoints={ctx.visibleRaceline}
                     halfWidth={halfWidth}
                     showBorders={false}
+                    racelineLineWidth={
+                      drivenPathEnabled ? RACELINE_LINE_WIDTH / 2 : undefined
+                    }
                   />
                   <SeamLines
                     centerlinePoints={centerline}
@@ -587,6 +618,27 @@ export function ThreeDScene({
           in the editor, then re-center at the bottom. */}
       <Box sx={hudControlColumnSx}>
         <CameraViewMenu cameraRef={cameraRef} activeMode={cameraMode} disabled={!isViewer} />
+        {isViewer && (
+          <Tooltip
+            title={
+              drivenPathEnabled
+                ? t('threeDVisualization.drivenPathHide')
+                : t('threeDVisualization.drivenPathShow')
+            }
+            placement="left"
+          >
+            <IconButton
+              onClick={() => setDrivenPathEnabled((prev) => !prev)}
+              size="small"
+              sx={{
+                ...hudIconButtonSx,
+                ...(drivenPathEnabled && { color: 'primary.main' }),
+              }}
+            >
+              <RouteOutlinedIcon />
+            </IconButton>
+          </Tooltip>
+        )}
         {!isViewer && (
           <>
             <Tooltip title={editorModeLabel} placement="left">

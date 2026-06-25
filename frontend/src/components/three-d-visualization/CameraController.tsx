@@ -602,18 +602,17 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       }
     }, [centerline, halfWidth, fitTrackInView])
 
-    // Capture the current view into sessionStorage so a panel switch (component
-    // unmount) or page reload restores the same mode, angle, zoom and pan.
-    const saveCurrentView = useCallback(() => {
+    // Persist the current view (mode, angle, zoom, pan) so panel switches and
+    // page reloads restore it. Stored in a ref to avoid stale closures.
+    const saveViewRef = useRef<() => void>(() => {})
+
+    saveViewRef.current = () => {
       const ctrl = controlsRef.current
       const ms = mouseStateRef.current
       const ov = overviewStateRef.current
       const sf = savedFreeCameraRef.current
-      // Persist the viewer's chosen mode, not the editor's transient forced orbit.
       const mode = internalModeRef.current
 
-      // Free baseline: the live camera when actually in viewer-free, else the last
-      // saved free view, else the current camera as an unsaved fallback.
       let freePos: THREE.Vector3
       let freeTarget: THREE.Vector3
       let freeSaved: boolean
@@ -645,17 +644,16 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           saved: freeSaved,
         },
       })
-    }, [camera])
+    }
 
     useEffect(() => {
-      const onPageHide = () => saveCurrentView()
+      const onPageHide = () => saveViewRef.current()
       window.addEventListener('pagehide', onPageHide)
       return () => {
         window.removeEventListener('pagehide', onPageHide)
-        // Component unmount (e.g. switching panels): persist the latest view.
-        saveCurrentView()
+        saveViewRef.current()
       }
-    }, [saveCurrentView])
+    }, [])
 
     // Pointer and wheel events — active in chase and overview modes.
     useEffect(() => {
@@ -861,6 +859,12 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       }
 
       ctrl.update()
+      if (currentMode === 'free' && forceModeRef.current === undefined) {
+        const s = savedFreeCameraRef.current
+        s.cameraPos.copy(camera.position)
+        s.target.copy(ctrl.target)
+        s.saved = true
+      }
     })
 
     return (

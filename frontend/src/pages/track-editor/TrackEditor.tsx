@@ -275,7 +275,10 @@ export default function TrackEditor() {
 
   const sendConnected = status === 'connected' && controlStatus === 'connected'
   const canSendToFsds =
-    sendConnected && Boolean(controlSession) && Boolean(loadTrackKeyExpr) && renderedTrack.length > 0
+    sendConnected &&
+    Boolean(controlSession) &&
+    Boolean(loadTrackKeyExpr) &&
+    renderedTrack.length > 0
 
   const handleSendToFsds = () => {
     if (!controlSession || !loadTrackKeyExpr) {

@@ -3,3 +3,16 @@
   height: 100%;
   touch-action: none;
 }
+
+.track-invalid-x-html {
+  pointer-events: none;
+}
+
+.track-invalid-x {
+  color: #ff4444;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 0 6px rgba(255, 0, 0, 0.6);
+  user-select: none;
+}

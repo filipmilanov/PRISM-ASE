@@ -1,5 +1,12 @@
 import type { ConeColor, ConeData, TrackPoint } from './types'
-import { CONE_FOOTPRINT_RADIUS } from './ConeModels'
+import {
+  CONE_COLOR_BLUE,
+  CONE_COLOR_ORANGE_BIG,
+  CONE_COLOR_ORANGE_SMALL,
+  CONE_COLOR_UNKNOWN,
+  CONE_COLOR_YELLOW,
+  CONE_FOOTPRINT_RADIUS,
+} from './ConeModels'
 
 type Point = { x: number; y: number }
 
@@ -56,8 +63,7 @@ function polylineSegments(points: Point[]): [Point, Point][] {
   return segments
 }
 
-// Squared distance from point p to the segment [a, b].
-function pointSegmentDistanceSq(p: Point, a: Point, b: Point): number {
+export function pointSegmentDistanceSq(p: Point, a: Point, b: Point): number {
   const abx = b.x - a.x
   const aby = b.y - a.y
   const lenSq = abx * abx + aby * aby
@@ -70,7 +76,6 @@ function pointSegmentDistanceSq(p: Point, a: Point, b: Point): number {
   return dx * dx + dy * dy
 }
 
-// Detects overlapping of the cones
 export function wouldOverlapCone(
   cones: ConeData[],
   movingId: string,
@@ -88,12 +93,16 @@ export function wouldOverlapCone(
   return false
 }
 
-// Detects loops in the tracking line
 export function trackSelfIntersects(track: TrackPoint[]): boolean {
   if (track.length < 4) return false
-  const segments = polylineSegments(track)
+  const segments: [Point, Point][] = track.map((point, index) => [
+    point,
+    track[(index + 1) % track.length],
+  ])
   for (let i = 0; i < segments.length; i += 1) {
-    for (let j = i + 2; j < segments.length; j += 1) {
+    for (let j = i + 1; j < segments.length; j += 1) {
+      const adjacent = Math.abs(i - j) === 1 || (i === 0 && j === segments.length - 1)
+      if (adjacent) continue
       const [a, b] = segments[i]
       const [c, d] = segments[j]
       if (segmentsCross(a, b, c, d)) return true
@@ -102,7 +111,6 @@ export function trackSelfIntersects(track: TrackPoint[]): boolean {
   return false
 }
 
-// Detects a crossing of the track line with the cone boundary
 export function trackCrossesConeBoundary(track: TrackPoint[], cones: ConeData[]): boolean {
   if (track.length < 2 || cones.length === 0) return false
 
@@ -122,7 +130,6 @@ export function trackCrossesConeBoundary(track: TrackPoint[], cones: ConeData[])
   return false
 }
 
-// Detects whether the track line runs so close to a cone that the car will hit the cone
 export function trackTooCloseToCones(
   track: TrackPoint[],
   cones: ConeData[],
@@ -140,9 +147,13 @@ export function trackTooCloseToCones(
   return false
 }
 
-const BLUE_CONE_COLOR = 2
-const YELLOW_CONE_COLOR = 1
-const ORANGE_CONE_COLORS = new Set<number>([0, 3, 4])
+const BLUE_CONE_COLOR = CONE_COLOR_BLUE
+const YELLOW_CONE_COLOR = CONE_COLOR_YELLOW
+const ORANGE_CONE_COLORS = new Set<number>([
+  CONE_COLOR_UNKNOWN,
+  CONE_COLOR_ORANGE_SMALL,
+  CONE_COLOR_ORANGE_BIG,
+])
 const ORANGE_START_DISTANCE_FACTOR = 3
 export type ConeColorViolation = 'blueNotLeft' | 'yellowNotRight' | 'orangeNotOnStart'
 
@@ -174,4 +185,21 @@ export function findConeColorViolation(
     if (cone.color === YELLOW_CONE_COLOR && side > 0) return 'yellowNotRight'
   }
   return null
+}
+
+export type TrackValidationFailure =
+  | 'trackHasLoop'
+  | 'trackOutsideCones'
+  | 'trackTooCloseToCones'
+  | ConeColorViolation
+
+export function getTrackValidationFailure(
+  track: TrackPoint[],
+  cones: ConeData[],
+  carHalfWidth: number,
+): TrackValidationFailure | null {
+  if (trackSelfIntersects(track)) return 'trackHasLoop'
+  if (trackCrossesConeBoundary(track, cones)) return 'trackOutsideCones'
+  if (trackTooCloseToCones(track, cones, carHalfWidth)) return 'trackTooCloseToCones'
+  return findConeColorViolation(track, cones)
 }

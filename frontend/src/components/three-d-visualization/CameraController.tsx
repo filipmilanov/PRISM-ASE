@@ -33,6 +33,7 @@ export interface CameraControllerHandle {
   fitTrackInView: (centerline: Vec3[], halfWidth: number) => void
   /** Reset the active camera mode to its starting view (zoom/angle/pan). */
   recenter: () => void
+  setOrbitEnabled: (enabled: boolean) => void
 }
 
 interface CameraControllerProps {
@@ -567,6 +568,15 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       }
     }, [beginViewTransition, fitOverview, fitTrackInView])
 
+    const syncOrbitEnabled = useCallback((enabled: boolean) => {
+      const ctrl = controlsRef.current
+      if (ctrl) ctrl.enabled = enabled
+    }, [])
+
+    useLayoutEffect(() => {
+      syncOrbitEnabled(mode === 'free' && !orbitDisabled)
+    }, [mode, orbitDisabled, syncOrbitEnabled])
+
     useImperativeHandle(
       ref,
       () => ({
@@ -581,8 +591,9 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         clearDrag: () => {
           wasDraggingRef.current = false
         },
+        setOrbitEnabled: syncOrbitEnabled,
       }),
-      [mode, setMode, toggle, fitTrackInView, recenter],
+      [mode, setMode, toggle, fitTrackInView, recenter, syncOrbitEnabled],
     )
 
     // Skip the one-time track fit when restoring a persisted viewer session: the

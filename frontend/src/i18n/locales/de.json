@@ -321,7 +321,10 @@
       "imported": "Importierte Daten"
     },
     "import": "Importieren",
+    "importFromFile": "Aus Datei importieren",
+    "importFromSimulator": "Aus Simulator importieren",
     "export": "Exportieren",
+    "exportToFile": "In Datei exportieren",
     "reset": "Zurücksetzen",
     "edit": "Bearbeiten",
     "noData": "Keine Daten",
@@ -331,6 +334,8 @@
     "undo": "Rückgängig",
     "redo": "Wiederholen",
     "delete": "Löschen",
+    "deleteCone": "Pylone löschen",
+    "addCone": "Pylone hinzufügen",
     "move": "Verschieben",
     "moveHint": {
       "tapPosition": "Tippen Sie auf die neue Position auf dem Boden",
@@ -339,7 +344,7 @@
     },
     "resetOptions": {
       "cones": "Pylonen",
-      "trackingLine": "Streckenlinie",
+      "trackingLine": "Centerline",
       "camera": "Kamera"
     },
     "deleteDialog": {
@@ -348,6 +353,12 @@
       "doNotAskAgain": "Nicht erneut fragen",
       "cancel": "Abbrechen",
       "confirm": "Löschen"
+    },
+    "sendDialog": {
+      "title": "Strecke an Simulator senden?",
+      "description": "Der Simulator wird zurückgesetzt, bevor diese Strecke geladen wird.",
+      "cancel": "Abbrechen",
+      "confirm": "Senden"
     },
     "toast": {
       "exportSuccess": "Export erfolgreich abgeschlossen.",
@@ -363,10 +374,19 @@
       "importedConesAndTrack": "{{cones}} Pylonen und {{points}} Streckenpunkte importiert.",
       "importedTrack": "{{points}} Streckenpunkte importiert.",
       "importFailed": "Import der JSON-Datei fehlgeschlagen.",
+      "simulatorNoData": "Keine Streckendaten vom Simulator verfügbar.",
+      "drag": {
+        "trackOutsideCones": "Anwenden nicht möglich: Die Streckenlinie kreuzt die Pylonengrenze. Halten Sie sie innerhalb der Pylonen.",
+        "trackTooCloseToCones": "Anwenden nicht möglich: Die Streckenlinie verläuft zu nah an einer Pylone — das Fahrzeug würde sie berühren. Halten Sie einen größeren Abstand zu den Pylonen.",
+        "trackHasLoop": "Anwenden nicht möglich: Die Streckenlinie überschneidet sich selbst. Schleifen sind nicht erlaubt.",
+        "blueNotLeft": "Anwenden nicht möglich: Blaue Pylonen müssen auf der linken Seite der Strecke sein.",
+        "yellowNotRight": "Anwenden nicht möglich: Gelbe Pylonen müssen auf der rechten Seite der Strecke sein.",
+        "orangeNotOnStart": "Anwenden nicht möglich: Orange Pylonen müssen auf der Start-Ziel-Linie sein."
+      },
       "sendSuccess": "Strecke in den Simulator geladen.",
       "sendFailed": "Strecke konnte nicht in den Simulator geladen werden.",
       "sendNotConnected": "Senden nicht möglich: keine Verbindung zum Simulator."
     },
-    "sendToFsds": "In Simulator laden"
+    "sendToFsds": "An Simulator senden"
   }
 }

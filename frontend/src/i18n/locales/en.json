@@ -320,7 +320,10 @@
       "imported": "Imported Data"
     },
     "import": "Import",
+    "importFromFile": "Import from file",
+    "importFromSimulator": "Import from simulator",
     "export": "Export",
+    "exportToFile": "Export to file",
     "reset": "Reset",
     "edit": "Edit",
     "noData": "No data",
@@ -330,6 +333,8 @@
     "undo": "Undo",
     "redo": "Redo",
     "delete": "Delete",
+    "deleteCone": "Delete cone",
+    "addCone": "Add cone",
     "move": "Move",
     "moveHint": {
       "tapPosition": "Tap the new position on the ground",
@@ -338,7 +343,7 @@
     },
     "resetOptions": {
       "cones": "Cones",
-      "trackingLine": "Tracking Line",
+      "trackingLine": "Centerline",
       "camera": "Camera"
     },
     "deleteDialog": {
@@ -347,6 +352,12 @@
       "doNotAskAgain": "Do not ask me again",
       "cancel": "Cancel",
       "confirm": "Delete"
+    },
+    "sendDialog": {
+      "title": "Send track to simulator?",
+      "description": "The simulator will be reset before this track is loaded.",
+      "cancel": "Cancel",
+      "confirm": "Send"
     },
     "toast": {
       "exportSuccess": "Export completed successfully.",
@@ -362,10 +373,19 @@
       "importedConesAndTrack": "Imported {{cones}} cones and {{points}} track points.",
       "importedTrack": "Imported {{points}} track points.",
       "importFailed": "Failed to import JSON file.",
+      "simulatorNoData": "No simulator track data available.",
+      "drag": {
+        "trackOutsideCones": "Cannot apply: the track line crosses the cone boundary. Keep it inside the cones.",
+        "trackTooCloseToCones": "Cannot apply: the track line runs too close to a cone — the car would hit it. Keep a wider gap from the cones.",
+        "trackHasLoop": "Cannot apply: the track line loops back on itself. Loops are not allowed.",
+        "blueNotLeft": "Cannot apply: blue cones must be on the left side of the track.",
+        "yellowNotRight": "Cannot apply: yellow cones must be on the right side of the track.",
+        "orangeNotOnStart": "Cannot apply: orange cones must be on the start-finish line."
+      },
       "sendSuccess": "Track loaded into the simulator.",
       "sendFailed": "Failed to load the track into the simulator.",
       "sendNotConnected": "Cannot send: not connected to the simulator."
     },
-    "sendToFsds": "Load in Simulator"
+    "sendToFsds": "Send to simulator"
   }
 }

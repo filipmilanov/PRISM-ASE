@@ -1,5 +1,12 @@
 import type { ConeColor } from './types'
 
+// Editor cone-color constants - NOT interchangeable with ROS fs_msgs values.
+export const CONE_COLOR_UNKNOWN: ConeColor = 0
+export const CONE_COLOR_YELLOW: ConeColor = 1
+export const CONE_COLOR_BLUE: ConeColor = 2
+export const CONE_COLOR_ORANGE_SMALL: ConeColor = 3
+export const CONE_COLOR_ORANGE_BIG: ConeColor = 4
+
 export const CONE_MODEL_URL: Record<ConeColor, string> = {
   0: '/models/traffic-cone-mini-orange.glb',
   1: '/models/traffic-cone-mini-yellow.glb',

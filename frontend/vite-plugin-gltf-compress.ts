@@ -20,6 +20,11 @@ const FLAG_RULES: { match: (file: string) => boolean; flags: string[] }[] = [
     match: (f) => f.startsWith('traffic-cone-'),
     flags: [], // empty → fall through to use plain file copy below
   },
+  // Car model: preserve named nodes so wheel steering pivot re-parenting works.
+  {
+    match: (f) => f === 'tuwr_edge.glb',
+    flags: ['-cc', '-kn', '-vp 16', '-vt 16', '-vn 12', '-vc 12'],
+  },
 ]
 
 function flagsFor(file: string): string[] {

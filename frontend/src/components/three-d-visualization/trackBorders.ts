@@ -184,55 +184,6 @@ export function closestPointOnPolyline(
   return { index: bestIndex, t: bestT, point: bestPoint }
 }
 
-/**
- * Test whether a 3D point lies inside the track polygon formed by the left and
- * right borders. Uses the ray-casting algorithm in the XZ plane (three.js Y-up).
- * The polygon is: leftBorder (forward) + rightBorder (reversed).
- */
-export function isPointInsideTrack(
-  leftBorder: THREE.Vector3[],
-  rightBorder: THREE.Vector3[],
-  testPoint: THREE.Vector3,
-): boolean {
-  const n = leftBorder.length
-  if (n < 2 || rightBorder.length < 2) return false
-
-  // Build polygon: left border forward, right border reversed.
-  const poly: THREE.Vector3[] = []
-  for (let i = 0; i < n; i++) poly.push(leftBorder[i])
-  for (let i = rightBorder.length - 1; i >= 0; i--) poly.push(rightBorder[i])
-
-  return pointInPolygonXZ(poly, testPoint)
-}
-
-/** Ray-casting point-in-polygon test in the XZ plane. */
-function pointInPolygonXZ(polygon: THREE.Vector3[], p: THREE.Vector3): boolean {
-  const m = polygon.length
-  if (m < 3) return false
-
-  const px = p.x
-  const pz = p.z
-  let inside = false
-
-  for (let i = 0, j = m - 1; i < m; j = i++) {
-    const xi = polygon[i].x
-    const zi = polygon[i].z
-    const xj = polygon[j].x
-    const zj = polygon[j].z
-
-    // Does the edge straddle the horizontal line at pz?
-    if (zi < pz !== zj < pz) {
-      // Compute x-intersection of the edge with the horizontal line.
-      const xIntersect = xi + ((pz - zi) * (xj - xi)) / (zj - zi)
-      if (xIntersect > px) {
-        inside = !inside
-      }
-    }
-  }
-
-  return inside
-}
-
 // Centerline arc-length utilities
 
 /**

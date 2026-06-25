@@ -10,6 +10,8 @@ import MenuItem from '@mui/material/MenuItem'
 import CircularProgress from '@mui/material/CircularProgress'
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong'
 import AltRouteIcon from '@mui/icons-material/AltRoute'
+import ContentCutIcon from '@mui/icons-material/ContentCut'
+import TuneIcon from '@mui/icons-material/Tune'
 import { ContactShadows, Html } from '@react-three/drei'
 import { Toast } from '../alert/Toast'
 import { enuPositionToThree } from './coords'
@@ -17,21 +19,25 @@ import { useTrackData } from '../../context/TrackDataContext'
 import Box from '@mui/material/Box'
 import { InfiniteGrid } from './InfiniteGrid'
 import { CarModel } from './CarModel'
+import { CarPoseDriver } from './CarPoseDriver'
+import { createCarRenderPose, type CarRenderPose } from './carRenderPose'
 import { ConeModels, type ConeDatum } from './ConeModels'
 import { LoadingSpinner } from './LoadingSpinner'
-import { CameraController, type CameraControllerHandle } from './CameraController'
-import { CameraToggleHUD } from './CameraToggleHUD'
+import { CameraController, type CameraControllerHandle, type CameraMode } from './CameraController'
+import { CameraViewMenu } from './CameraViewMenu'
 import { ModeToggleHUD } from './ModeToggleHUD'
-import { EditorModeToggleHUD } from './EditorModeToggleHUD'
 import { TrackLines } from './TrackLines'
 import { EditorCrossSection } from './EditorCrossSection'
 import { SeamLines } from './SeamLines'
 import { SegmentShading } from './SegmentShading'
 import { SegmentLabels } from './SegmentLabels'
-import { hudIconButtonSx } from './hudStyles'
+import { hudControlColumnSx, hudIconButtonSx } from './hudStyles'
+import { loadEditorMode, saveEditorMode } from './editorStateStorage'
 import { SegmentListPanel } from './SegmentListPanel'
 import { SegmentParamPanel, type SegmentParamOverride } from './SegmentParamPanel'
 import { ViewerParamPanel } from './ViewerParamPanel'
+import { TelemetryHUD, type TelemetrySnapshot } from './TelemetryHUD'
+import { LapTimer } from './LapTimer'
 import {
   computeCumulativeLengths,
   createClosedLoopPoints,
@@ -71,23 +77,66 @@ const halfWidthCache = new WeakMap<Vec3[], number>()
 
 interface ThreeDSceneProps {
   carPoseRef: MutableRefObject<Pose3D | null>
+  controlCmdRef: MutableRefObject<{ steering: number; throttle: number; brake: number } | null>
   cones: ConeDatum[]
   centerline: Vec3[]
   laps: number
+  dooCounter: number
+  telemetry: TelemetrySnapshot | null
+  simTimeSecRef: MutableRefObject<number>
 }
 
-export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDSceneProps) {
+export function ThreeDScene({
+  carPoseRef,
+  controlCmdRef,
+  cones,
+  centerline,
+  laps,
+  dooCounter,
+  telemetry,
+  simTimeSecRef,
+}: ThreeDSceneProps) {
   const { t } = useTranslation()
   const ctx = useTrackData()
+
+  // Shared smoothed car pose (three.js space). CarPoseDriver damps it toward the
+  // raw odometry each frame; the car mesh and the chase camera both read it.
+  const carRenderPoseRef = useRef<CarRenderPose>(createCarRenderPose())
 
   const cameraRef = useRef<CameraControllerHandle>(null)
   const currentSRef = useRef<number | null>(null)
   const hoveredSegmentIndexRef = useRef<number | null>(null)
   const isCurrentSplitValidRef = useRef(false)
   const closestBoundaryIndexRef = useRef<number | null>(null)
-  const [mode, setMode] = useState<'viewer' | 'editor'>('viewer')
-  const [editorSubMode, setEditorSubMode] = useState<'split-merge' | 'select-edit'>('split-merge')
+
+  // Restore the viewer/editor mode (and sub-mode) once on mount, so leaving the
+  // page while editing returns you to the editor.
+  const [persistedMode] = useState(loadEditorMode)
+
+  const [mode, setMode] = useState<'viewer' | 'editor'>(() => persistedMode?.mode ?? 'viewer')
+  const [editorSubMode, setEditorSubMode] = useState<'split-merge' | 'select-edit'>(
+    () => persistedMode?.editorSubMode ?? 'split-merge',
+  )
   const { setMode: setTrackDataMode, refreshOptimizerStatus } = ctx
+
+  // Always-current snapshots for the unmount/pagehide save (avoid stale closures).
+  const modeStateRef = useRef(mode)
+  const editorSubModeRef = useRef(editorSubMode)
+  useEffect(() => {
+    modeStateRef.current = mode
+    editorSubModeRef.current = editorSubMode
+  })
+
+  useEffect(() => {
+    const save = () =>
+      saveEditorMode({ mode: modeStateRef.current, editorSubMode: editorSubModeRef.current })
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      // Component unmount (e.g. switching panels): persist the current mode.
+      save()
+    }
+  }, [])
   useEffect(() => {
     setTrackDataMode(mode)
   }, [mode, setTrackDataMode])
@@ -168,17 +217,15 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     return value
   }, [centerline, cones])
 
-  const [isFreeCamera, setIsFreeCamera] = useState(true)
+  const [cameraMode, setCameraMode] = useState<CameraMode>('free')
 
-  const handleCameraModeChange = useCallback((mode: 'free' | 'chase') => {
-    setIsFreeCamera(mode === 'free')
+  const handleCameraModeChange = useCallback((mode: CameraMode) => {
+    setCameraMode(mode)
   }, [])
 
   const handleReCenter = useCallback(() => {
-    if (centerline.length >= 2 && cameraRef.current) {
-      cameraRef.current.fitTrackInView(centerline, halfWidth)
-    }
-  }, [centerline, halfWidth])
+    cameraRef.current?.recenter()
+  }, [])
 
   const handleSplit = useCallback(
     (s: number) => {
@@ -280,6 +327,20 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     setEditorSubMode((prev) => (prev === 'split-merge' ? 'select-edit' : 'split-merge'))
   }, [])
 
+  const editorModeLabel = isSplitMerge
+    ? t('threeDVisualization.editorModeSplitMerge')
+    : t('threeDVisualization.editorModeSelectEdit')
+
+  // Re-center resets the active camera mode to its starting view; it sits at the
+  // bottom of whichever control column is active, in every mode.
+  const recenterButton = (
+    <Tooltip title={t('threeDVisualization.recenterCamera')} placement="left">
+      <IconButton onClick={handleReCenter} size="small" sx={hudIconButtonSx}>
+        <CenterFocusStrongIcon />
+      </IconButton>
+    </Tooltip>
+  )
+
   return (
     <Box
       sx={{
@@ -337,6 +398,11 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
       }}
     >
       <Canvas
+        // Cap the device pixel ratio: the scene is fragment-heavy (fog, shadows,
+        // transparency, the full-screen grid shader), so rendering at native 2–3×
+        // DPR on hi-DPI screens roughly quadruples shaded pixels for little visual
+        // gain. 1.5 keeps it crisp while protecting frame rate.
+        dpr={[1, 1.5]}
         frameloop="always"
         gl={{
           toneMapping: THREE.ACESFilmicToneMapping,
@@ -353,6 +419,9 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
       >
         {/* Defer all rendering until GLB assets are loaded. */}
         <Suspense fallback={<LoadingSpinner />}>
+          {/* First useFrame in the tree: updates the shared smoothed car pose
+              before the car mesh and chase camera read it the same frame. */}
+          <CarPoseDriver sourceRef={carPoseRef} renderRef={carRenderPoseRef} />
           <fog attach="fog" args={[SCENE_BG, FOG_NEAR, FOG_FAR]} />
 
           <hemisphereLight args={[HEMI_SKY_COLOR, HEMI_GROUND_COLOR, HEMI_INTENSITY]} />
@@ -377,7 +446,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
           {isViewer && (
             <>
               <ConeModels cones={cones} />
-              <CarModel carPoseRef={carPoseRef} />
+              <CarModel renderPoseRef={carRenderPoseRef} controlCmdRef={controlCmdRef} />
               {centerline.length >= 2 && (
                 <>
                   <TrackLines
@@ -399,6 +468,20 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
                     hoveredSegmentIndex={null}
                     selectedSegmentIndex={null}
                     activeSegmentIndex={segments.length <= 1 ? null : activeSegmentIndex}
+                  />
+                  {/* Read-only cross-section probe: reports hovered segment without
+                      drawing any split/merge UI. Drives the viewer param panel on hover. */}
+                  <EditorCrossSection
+                    centerlinePoints={centerline}
+                    halfWidth={halfWidth}
+                    segments={segments}
+                    splitBoundaries={ctx.splitBoundaries}
+                    onHoveredSegment={handleHoveredSegmentChange}
+                    onSplitValidityChange={handleSplitValidityChange}
+                    currentSRef={currentSRef}
+                    closestBoundaryIndexRef={closestBoundaryIndexRef}
+                    onHiddenSeamChange={handleHiddenSeamChange}
+                    readOnly
                   />
                 </>
               )}
@@ -435,7 +518,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
                 centerlinePoints={centerline}
                 halfWidth={halfWidth}
                 segments={segments}
-                hoveredSegmentIndex={isSplitMerge ? null : effectiveHoveredIndex}
+                hoveredSegmentIndex={null}
                 selectedSegmentIndex={isSplitMerge ? null : ctx.selectedSegmentIndex}
                 activeSegmentIndex={null}
               />
@@ -455,7 +538,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
 
           <CameraController
             ref={cameraRef}
-            carPoseRef={carPoseRef}
+            carRenderPoseRef={carRenderPoseRef}
             active={isViewer}
             forceMode={isViewer ? undefined : 'free'}
             orbitDisabled={!isViewer && effectiveHoveredIndex !== null}
@@ -473,10 +556,12 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         }}
         disabled={ctx.segmentOverridesSaving}
       />
-      {isViewer && activeSegmentIndex !== null && (
+      {isViewer && <TelemetryHUD telemetry={telemetry} />}
+      {isViewer && (
         <ViewerParamPanel
-          segmentName={ctx.segmentNames[activeSegmentIndex]}
-          overrides={ctx.segmentOverrides[ctx.segmentNames[activeSegmentIndex]]}
+          segmentName={ctx.segmentNames[activeSegmentIndex ?? 0] ?? null}
+          segmented={segments.length > 1}
+          overrides={ctx.segmentOverrides[ctx.segmentNames[activeSegmentIndex ?? 0]]}
         />
       )}
       {!isViewer && !isSplitMerge && selectedSegmentIndex !== null && (
@@ -498,83 +583,73 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
           onStopEditing={handleStopEditing}
         />
       )}
-      <CameraToggleHUD
-        cameraRef={cameraRef}
-        disabled={!isViewer}
-        sxTop="var(--prism-camera-toggle-hud-top)"
-      />
-      {!isViewer && <EditorModeToggleHUD mode={editorSubMode} onToggle={handleEditorModeToggle} />}
-      {!isViewer && (
-        <>
-          <Tooltip
-            title={
-              optimizerMenuAvailable
-                ? t('threeDVisualization.racelineOptimizer')
-                : optimizerDisabledReason
-            }
-            placement="left"
-          >
-            <span className="optimizer-trigger-wrap">
-              <IconButton
-                onClick={(event) => setOptimizerMenuAnchor(event.currentTarget)}
-                size="small"
-                disabled={!optimizerMenuAvailable}
-                sx={hudIconButtonSx}
-              >
-                {ctx.optimizerBusy ? <CircularProgress size={20} /> : <AltRouteIcon />}
+      {/* Right-rail control column: camera-view menu (both modes), then editor tools
+          in the editor, then re-center at the bottom. */}
+      <Box sx={hudControlColumnSx}>
+        <CameraViewMenu cameraRef={cameraRef} activeMode={cameraMode} disabled={!isViewer} />
+        {!isViewer && (
+          <>
+            <Tooltip title={editorModeLabel} placement="left">
+              <IconButton onClick={handleEditorModeToggle} size="small" sx={hudIconButtonSx}>
+                {isSplitMerge ? <ContentCutIcon /> : <TuneIcon />}
               </IconButton>
-            </span>
-          </Tooltip>
-          <Menu
-            anchorEl={optimizerMenuAnchor}
-            open={Boolean(optimizerMenuAnchor)}
-            onClose={() => setOptimizerMenuAnchor(null)}
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-          >
-            <MenuItem
-              disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mincurv')}
-              onClick={() => {
-                void ctx.optimizeRaceline('mincurv')
-              }}
+            </Tooltip>
+            <Tooltip
+              title={
+                optimizerMenuAvailable
+                  ? t('threeDVisualization.racelineOptimizer')
+                  : optimizerDisabledReason
+              }
+              placement="left"
             >
-              {t('threeDVisualization.racelineOptimizeMinCurv')}
-            </MenuItem>
-            <MenuItem
-              disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mintime')}
-              onClick={() => {
-                void ctx.optimizeRaceline('mintime')
-              }}
-            >
-              {t('threeDVisualization.racelineOptimizeMinTime')}
-            </MenuItem>
-            <MenuItem
-              disabled={!racelineResetAvailable}
-              onClick={() => {
-                void ctx.resetRacelineToCenterline()
-              }}
-            >
-              {t('threeDVisualization.racelineResetToCenterline')}
-            </MenuItem>
-          </Menu>
-        </>
-      )}
-      {isFreeCamera && (
-        <Tooltip title={t('threeDVisualization.recenterCamera')} placement="left">
-          <IconButton
-            onClick={handleReCenter}
-            size="small"
-            sx={{
-              position: 'absolute',
-              top: 'var(--prism-recenter-camera-hud-top)',
-              right: 'var(--prism-overlay-panel-gap)',
-              zIndex: 'var(--prism-overlay-panel-z-index)',
-              ...hudIconButtonSx,
+              <span style={{ display: 'inline-flex' }}>
+                <IconButton
+                  onClick={(event) => setOptimizerMenuAnchor(event.currentTarget)}
+                  size="small"
+                  disabled={!optimizerMenuAvailable}
+                  sx={hudIconButtonSx}
+                >
+                  {ctx.optimizerBusy ? <CircularProgress size={20} /> : <AltRouteIcon />}
+                </IconButton>
+              </span>
+            </Tooltip>
+          </>
+        )}
+        {recenterButton}
+      </Box>
+      {!isViewer && (
+        <Menu
+          anchorEl={optimizerMenuAnchor}
+          open={Boolean(optimizerMenuAnchor)}
+          onClose={() => setOptimizerMenuAnchor(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        >
+          <MenuItem
+            disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mincurv')}
+            onClick={() => {
+              void ctx.optimizeRaceline('mincurv')
             }}
           >
-            <CenterFocusStrongIcon />
-          </IconButton>
-        </Tooltip>
+            {t('threeDVisualization.racelineOptimizeMinCurv')}
+          </MenuItem>
+          <MenuItem
+            disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mintime')}
+            onClick={() => {
+              void ctx.optimizeRaceline('mintime')
+            }}
+          >
+            {t('threeDVisualization.racelineOptimizeMinTime')}
+          </MenuItem>
+          <MenuItem
+            disabled={!racelineResetAvailable}
+            onClick={() => {
+              void ctx.resetRacelineToCenterline()
+            }}
+          >
+            {t('threeDVisualization.racelineResetToCenterline')}
+          </MenuItem>
+        </Menu>
       )}
       <Toast
         open={ctx.segmentSaveError !== null}
@@ -588,6 +663,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         message={ctx.optimizerToast?.message ?? ''}
         onClose={() => ctx.setOptimizerToast(null)}
       />
+      <LapTimer laps={laps} dooCounter={dooCounter} simTimeSecRef={simTimeSecRef} />
     </Box>
   )
 }

@@ -22,7 +22,11 @@ import { InfiniteGrid } from './InfiniteGrid'
 import { CarModel } from './CarModel'
 import { CarPoseDriver } from './CarPoseDriver'
 import { createCarRenderPose, type CarRenderPose } from './carRenderPose'
-import { DrivenPathRecorder, createDrivenPathBuffer, type DrivenPathBuffer } from './useDrivenPathRecorder'
+import {
+  DrivenPathRecorder,
+  createDrivenPathBuffer,
+  type DrivenPathBuffer,
+} from './useDrivenPathRecorder'
 import { DrivenPathLine } from './DrivenPathLine'
 import { ConeModels, type ConeDatum } from './ConeModels'
 import { LoadingSpinner } from './LoadingSpinner'
@@ -472,9 +476,7 @@ export function ThreeDScene({
             <>
               <ConeModels cones={cones} />
               <CarModel renderPoseRef={carRenderPoseRef} controlCmdRef={controlCmdRef} />
-              {drivenPathEnabled && (
-                <DrivenPathLine bufferRef={drivenPathBufferRef} enabled />
-              )}
+              {drivenPathEnabled && <DrivenPathLine bufferRef={drivenPathBufferRef} enabled />}
               {centerline.length >= 2 && (
                 <>
                   <TrackLines
@@ -482,9 +484,7 @@ export function ThreeDScene({
                     racelinePoints={ctx.visibleRaceline}
                     halfWidth={halfWidth}
                     showBorders={false}
-                    racelineLineWidth={
-                      drivenPathEnabled ? RACELINE_LINE_WIDTH / 2 : undefined
-                    }
+                    racelineLineWidth={drivenPathEnabled ? RACELINE_LINE_WIDTH / 2 : undefined}
                   />
                   <SeamLines
                     centerlinePoints={centerline}

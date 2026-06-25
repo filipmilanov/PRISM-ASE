@@ -28,11 +28,14 @@ export const DrivenPathLine = memo(function DrivenPathLine({
   const tickRef = useRef(0)
   const lastVersionRef = useRef(-1)
   const segmentCapacityRef = useRef(INITIAL_SEGMENT_CAPACITY)
-  const positionsRef = useRef(new Float32Array(INITIAL_SEGMENT_CAPACITY * 6))
+
+  // Stable initial buffer — created once, replaced at runtime by ensureSegmentCapacity.
+  const initialPositions = useMemo(() => new Float32Array(INITIAL_SEGMENT_CAPACITY * 6), [])
+  const positionsRef = useRef(initialPositions)
 
   const { line, geometry, material } = useMemo(() => {
     const geometry = new LineSegmentsGeometry()
-    geometry.setPositions(positionsRef.current)
+    geometry.setPositions(initialPositions)
     setMaxInstanceCount(geometry, INITIAL_SEGMENT_CAPACITY)
     geometry.instanceCount = 0
 
@@ -48,7 +51,19 @@ export const DrivenPathLine = memo(function DrivenPathLine({
     line.renderOrder = PATH_RENDER_ORDER
     line.visible = false
     return { line, geometry, material }
-  }, [])
+  }, [initialPositions])
+
+  // Copy the memoized objects into refs so the rAF callback can mutate them
+  // without violating react-hooks/immutability (same pattern as CarModel).
+  const lineRef = useRef<LineSegments2 | null>(null)
+  const geometryRef = useRef<LineSegmentsGeometry | null>(null)
+  const materialRef = useRef<LineMaterial | null>(null)
+
+  useEffect(() => {
+    lineRef.current = line
+    geometryRef.current = geometry
+    materialRef.current = material
+  }, [line, geometry, material])
 
   useEffect(() => {
     material.resolution.set(size.width, size.height)
@@ -62,6 +77,10 @@ export const DrivenPathLine = memo(function DrivenPathLine({
   }, [geometry, material])
 
   useFrame(() => {
+    const curLine = lineRef.current
+    const curGeom = geometryRef.current
+    if (!curLine || !curGeom) return
+
     tickRef.current++
 
     if (tickRef.current % UPDATE_EVERY_N_FRAMES !== 0) return
@@ -71,26 +90,26 @@ export const DrivenPathLine = memo(function DrivenPathLine({
     lastVersionRef.current = buf.version
 
     if (!enabled) {
-      line.visible = false
-      geometry.instanceCount = 0
+      curLine.visible = false
+      curGeom.instanceCount = 0
       return
     }
 
     const activeSampleCount = buf.samples.length - buf.startIndex
     const segmentCount = activeSampleCount - 1
     if (segmentCount < 1) {
-      line.visible = false
-      geometry.instanceCount = 0
+      curLine.visible = false
+      curGeom.instanceCount = 0
       return
     }
 
-    ensureSegmentCapacity(segmentCount, geometry, positionsRef, segmentCapacityRef)
+    ensureSegmentCapacity(segmentCount, curGeom, positionsRef, segmentCapacityRef)
     writeSegments(buf, positionsRef.current)
 
-    const instanceStart = geometry.getAttribute('instanceStart') as THREE.InterleavedBufferAttribute
+    const instanceStart = curGeom.getAttribute('instanceStart') as THREE.InterleavedBufferAttribute
     instanceStart.data.needsUpdate = true
-    geometry.instanceCount = segmentCount
-    line.visible = true
+    curGeom.instanceCount = segmentCount
+    curLine.visible = true
   })
 
   return <primitive object={line} position={[0, DRIVEN_PATH_LINE_LIFT, 0]} />

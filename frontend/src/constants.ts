@@ -126,7 +126,7 @@ export const SEAM_LINE_WIDTH = 1.5
 // Driven path visualization
 export const DRIVEN_PATH_COLOR = '#90EE90' // light green
 export const DRIVEN_PATH_LINE_WIDTH = 2.5 // same as raceline
-export const DRIVEN_PATH_CAR_LENGTH_M = 1.80 // FSDS collision bounding-box length
+export const DRIVEN_PATH_CAR_LENGTH_M = 1.8 // FSDS collision bounding-box length
 export const DRIVEN_PATH_MIN_SAMPLE_DISTANCE_M = 0.25 // Manhattan-distance threshold for dedup
 export const DRIVEN_PATH_LINE_LIFT = 0.01 // avoids z-fighting with centerline
 

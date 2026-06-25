@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { ChangeEvent, MouseEvent } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
@@ -31,6 +31,8 @@ import { useTranslation } from 'react-i18next'
 
 import { useZenohCones } from '../../hooks/useZenohCones.ts'
 import { useZenohSession } from '../../context/useZenohSession.ts'
+import { contractKeyExprs } from '../../lib/contractKeyExprs'
+import { loadTrack } from '../../lib/simControl'
 import {
   buildFsdsTrackFile,
   loadImportedData,
@@ -46,8 +48,10 @@ import {
   findConeColorViolation,
   trackCrossesConeBoundary,
   trackSelfIntersects,
+  trackTooCloseToCones,
   wouldOverlapCone,
 } from '../../components/cone-map/trackValidation'
+import { CAR_HALF_WIDTH_M } from '../../constants'
 import styles from './TrackEditor.module.css'
 
 type HistoryAction =
@@ -58,7 +62,8 @@ type HistoryAction =
 
 export default function TrackEditor() {
   const { t } = useTranslation()
-  const { status, session } = useZenohSession()
+  const { status, session, controlStatus, controlSession, contract } = useZenohSession()
+  const loadTrackKeyExpr = useMemo(() => contractKeyExprs(contract)?.loadTrack ?? null, [contract])
   const [importedMode, setImportedMode] = useState(() => loadSourceMode() === 'imported')
   const [importedData, setImportedData] = useState<ImportedTrackData | null>(() =>
     loadImportedData(),
@@ -149,6 +154,9 @@ export default function TrackEditor() {
   const [exportSuccess, setExportSuccess] = useState<string | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
   const [moveError, setMoveError] = useState<string | null>(null)
+  const [sendSuccess, setSendSuccess] = useState<string | null>(null)
+  const [sendError, setSendError] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
   const editOpen = Boolean(editAnchorEl)
   const resetOpen = Boolean(resetAnchorEl)
 
@@ -243,6 +251,10 @@ export default function TrackEditor() {
       setExportError(t('coneMap.toast.trackOutsideCones'))
       return
     }
+    if (trackTooCloseToCones(renderedTrack, present.cones, CAR_HALF_WIDTH_M)) {
+      setExportError(t('coneMap.toast.trackTooCloseToCones'))
+      return
+    }
     const colorViolation = findConeColorViolation(renderedTrack, present.cones)
     if (colorViolation) {
       setExportError(t(`coneMap.toast.${colorViolation}`))
@@ -259,6 +271,53 @@ export default function TrackEditor() {
     link.remove()
     URL.revokeObjectURL(url)
     setExportSuccess(t('coneMap.toast.exportSuccess'))
+  }
+
+  const sendConnected = status === 'connected' && controlStatus === 'connected'
+  const canSendToFsds =
+    sendConnected && Boolean(controlSession) && Boolean(loadTrackKeyExpr) && renderedTrack.length > 0
+
+  const handleSendToFsds = () => {
+    if (!controlSession || !loadTrackKeyExpr) {
+      setSendError(t('coneMap.toast.sendNotConnected'))
+      return
+    }
+    if (trackSelfIntersects(renderedTrack)) {
+      setSendError(t('coneMap.toast.trackHasLoop'))
+      return
+    }
+    if (trackCrossesConeBoundary(renderedTrack, present.cones)) {
+      setSendError(t('coneMap.toast.trackOutsideCones'))
+      return
+    }
+    if (trackTooCloseToCones(renderedTrack, present.cones, CAR_HALF_WIDTH_M)) {
+      setSendError(t('coneMap.toast.trackTooCloseToCones'))
+      return
+    }
+    const colorViolation = findConeColorViolation(renderedTrack, present.cones)
+    if (colorViolation) {
+      setSendError(t(`coneMap.toast.${colorViolation}`))
+      return
+    }
+
+    const payload = buildFsdsTrackFile(present.cones, renderedTrack, trackMeta)
+    const trackJson = JSON.stringify(payload)
+    setSending(true)
+    void (async () => {
+      try {
+        const r = await loadTrack(controlSession, loadTrackKeyExpr, trackJson)
+        if (r.success) {
+          setSendSuccess(r.message || t('coneMap.toast.sendSuccess'))
+        } else {
+          setSendError(r.message || t('coneMap.toast.sendFailed'))
+        }
+      } catch (err) {
+        console.error('Failed to send track to FSDS', err)
+        setSendError(err instanceof Error ? err.message : t('coneMap.toast.sendFailed'))
+      } finally {
+        setSending(false)
+      }
+    })()
   }
 
   const handleImportClick = () => {
@@ -396,6 +455,14 @@ export default function TrackEditor() {
           </Button>
           <Button variant="contained" size="small" onClick={handleExport}>
             {t('coneMap.export')}
+          </Button>
+          <Button
+            variant="contained"
+            size="small"
+            onClick={handleSendToFsds}
+            disabled={!canSendToFsds || sending}
+          >
+            {t('coneMap.sendToFsds')}
           </Button>
           <Button variant="contained" size="small" onClick={handleResetOpen}>
             {t('coneMap.reset')}
@@ -675,6 +742,22 @@ export default function TrackEditor() {
           message={moveError ?? ''}
           autoHideDuration={4000}
           onClose={() => setMoveError(null)}
+        />
+
+        <Toast
+          open={Boolean(sendSuccess)}
+          severity="success"
+          message={sendSuccess ?? ''}
+          autoHideDuration={4000}
+          onClose={() => setSendSuccess(null)}
+        />
+
+        <Toast
+          open={Boolean(sendError)}
+          severity="error"
+          message={sendError ?? ''}
+          autoHideDuration={6000}
+          onClose={() => setSendError(null)}
         />
       </Box>
     </Box>

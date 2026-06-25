@@ -56,6 +56,20 @@ function polylineSegments(points: Point[]): [Point, Point][] {
   return segments
 }
 
+// Squared distance from point p to the segment [a, b].
+function pointSegmentDistanceSq(p: Point, a: Point, b: Point): number {
+  const abx = b.x - a.x
+  const aby = b.y - a.y
+  const lenSq = abx * abx + aby * aby
+  let t = lenSq > 0 ? ((p.x - a.x) * abx + (p.y - a.y) * aby) / lenSq : 0
+  t = Math.max(0, Math.min(1, t))
+  const cx = a.x + t * abx
+  const cy = a.y + t * aby
+  const dx = p.x - cx
+  const dy = p.y - cy
+  return dx * dx + dy * dy
+}
+
 // Detects overlapping of the cones
 export function wouldOverlapCone(
   cones: ConeData[],
@@ -103,6 +117,24 @@ export function trackCrossesConeBoundary(track: TrackPoint[], cones: ConeData[])
   for (const [a, b] of trackSegments) {
     for (const [c, d] of boundarySegments) {
       if (segmentsCross(a, b, c, d)) return true
+    }
+  }
+  return false
+}
+
+// Detects whether the track line runs so close to a cone that the car will hit the cone
+export function trackTooCloseToCones(
+  track: TrackPoint[],
+  cones: ConeData[],
+  carHalfWidth: number,
+): boolean {
+  if (track.length < 2 || cones.length === 0) return false
+  const segments = polylineSegments(track)
+  for (const cone of cones) {
+    const clearance = carHalfWidth + CONE_FOOTPRINT_RADIUS[cone.color as ConeColor]
+    const clearanceSq = clearance * clearance
+    for (const [a, b] of segments) {
+      if (pointSegmentDistanceSq(cone, a, b) < clearanceSq) return true
     }
   }
   return false

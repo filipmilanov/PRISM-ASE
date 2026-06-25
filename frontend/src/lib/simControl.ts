@@ -4,6 +4,7 @@
  */
 
 import type { Sample, Session } from '@eclipse-zenoh/zenoh-ts'
+import { ZENOH_TRACK_LOAD_SERVICE_CALL_TIMEOUT_MS } from '../constants'
 import { getReader, getWriter } from './cdr'
 import { callService, ZenohQueryTransport } from './zenoh-client'
 import type { SubscriptionScope } from './zenoh-subscription'
@@ -12,6 +13,7 @@ export type SimControlKeyExpressions = {
   pauseSimulation: string
   resetSimulation: string
   loadRandomTrack: string
+  loadTrack?: string
   getSafetyStop?: string
   setSafetyStop?: string
   safetyStopState?: string
@@ -26,6 +28,8 @@ type ResetRequest = Record<string, never>
 type ResetResponse = { success: boolean; message: string }
 type LoadRandomTrackRequest = { length: number; width: number; seed: number }
 type LoadRandomTrackResponse = { success: boolean; message: string; track_json: string }
+type LoadTrackRequest = { track_json: string }
+type LoadTrackResponse = { success: boolean; message: string }
 
 async function callSimControl<Req, Resp>(
   session: Session,
@@ -33,8 +37,9 @@ async function callSimControl<Req, Resp>(
   reqType: string,
   respType: string,
   request: Req,
+  timeoutMs?: number,
 ): Promise<Resp> {
-  const transport = new ZenohQueryTransport(session)
+  const transport = new ZenohQueryTransport(session, timeoutMs ? { timeoutMs } : {})
   return await callService(transport, keyExpr, getWriter(reqType), getReader(respType), request)
 }
 
@@ -102,6 +107,22 @@ export async function loadRandomTrack(
     'sim_control/LoadRandomTrack_Request',
     'sim_control/LoadRandomTrack_Response',
     { length, width, seed },
+    ZENOH_TRACK_LOAD_SERVICE_CALL_TIMEOUT_MS,
+  )
+}
+
+export async function loadTrack(
+  session: Session,
+  keyExpr: string,
+  trackJson: string,
+): Promise<LoadTrackResponse> {
+  return callSimControl<LoadTrackRequest, LoadTrackResponse>(
+    session,
+    keyExpr,
+    'sim_control/LoadTrack_Request',
+    'sim_control/LoadTrack_Response',
+    { track_json: trackJson },
+    ZENOH_TRACK_LOAD_SERVICE_CALL_TIMEOUT_MS,
   )
 }
 

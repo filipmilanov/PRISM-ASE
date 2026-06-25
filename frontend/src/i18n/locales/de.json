@@ -347,6 +347,7 @@
     "toast": {
       "exportSuccess": "Export erfolgreich abgeschlossen.",
       "trackOutsideCones": "Export nicht möglich: Die Streckenlinie kreuzt die Pylonengrenze. Halten Sie sie innerhalb der Pylonen.",
+      "trackTooCloseToCones": "Export nicht möglich: Die Streckenlinie verläuft zu nah an einer Pylone — das Fahrzeug würde sie berühren. Halten Sie einen größeren Abstand zu den Pylonen.",
       "trackHasLoop": "Export nicht möglich: Die Streckenlinie überschneidet sich selbst. Schleifen sind nicht erlaubt.",
       "coneOverlap": "Pylone kann dort nicht platziert werden: Sie würde eine andere Pylone überlappen.",
       "blueNotLeft": "Export nicht möglich: Blaue Pylonen müssen auf der linken Seite der Strecke sein.",
@@ -356,7 +357,11 @@
       "invalidFile": "Ungültige Importdatei.",
       "importedConesAndTrack": "{{cones}} Pylonen und {{points}} Streckenpunkte importiert.",
       "importedTrack": "{{points}} Streckenpunkte importiert.",
-      "importFailed": "Import der JSON-Datei fehlgeschlagen."
-    }
+      "importFailed": "Import der JSON-Datei fehlgeschlagen.",
+      "sendSuccess": "Strecke in den Simulator geladen.",
+      "sendFailed": "Strecke konnte nicht in den Simulator geladen werden.",
+      "sendNotConnected": "Senden nicht möglich: keine Verbindung zum Simulator."
+    },
+    "sendToFsds": "In Simulator laden"
   }
 }

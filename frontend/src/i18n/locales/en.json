@@ -347,6 +347,7 @@
     "toast": {
       "exportSuccess": "Export completed successfully.",
       "trackOutsideCones": "Cannot export: the track line crosses the cone boundary. Keep it inside the cones.",
+      "trackTooCloseToCones": "Cannot export: the track line runs too close to a cone — the car would hit it. Keep a wider gap from the cones.",
       "trackHasLoop": "Cannot export: the track line loops back on itself. Loops are not allowed.",
       "coneOverlap": "Cannot move the cone there: it would overlap another cone.",
       "blueNotLeft": "Cannot export: blue cones must be on the left side of the track.",
@@ -356,7 +357,11 @@
       "invalidFile": "Invalid import file.",
       "importedConesAndTrack": "Imported {{cones}} cones and {{points}} track points.",
       "importedTrack": "Imported {{points}} track points.",
-      "importFailed": "Failed to import JSON file."
-    }
+      "importFailed": "Failed to import JSON file.",
+      "sendSuccess": "Track loaded into the simulator.",
+      "sendFailed": "Failed to load the track into the simulator.",
+      "sendNotConnected": "Cannot send: not connected to the simulator."
+    },
+    "sendToFsds": "Load in Simulator"
   }
 }

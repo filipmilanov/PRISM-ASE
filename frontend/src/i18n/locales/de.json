@@ -143,6 +143,8 @@
     "racelineOptimizeMinCurv": "Minimale Krümmung",
     "racelineOptimizeMinTime": "Zeitoptimal",
     "racelineResetToCenterline": "Auf Centerline zurücksetzen",
+    "drivenPathShow": "Gefahrene Strecke anzeigen",
+    "drivenPathHide": "Gefahrene Strecke ausblenden",
     "racelineOptimizerUnavailable": "Raceline-Optimierer ist nicht verfügbar.",
     "racelineOptimizerNoTrack": "Lade eine Strecke, bevor die Raceline optimiert wird.",
     "racelineOptimizationFailed": "Raceline-Optimierung fehlgeschlagen.",

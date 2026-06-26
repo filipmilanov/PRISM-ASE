@@ -142,6 +142,8 @@
     "racelineOptimizeMinCurv": "Minimum curvature",
     "racelineOptimizeMinTime": "Time optimal",
     "racelineResetToCenterline": "Reset to centerline",
+    "drivenPathShow": "Show driven path",
+    "drivenPathHide": "Hide driven path",
     "racelineOptimizerUnavailable": "Raceline optimizer is unavailable.",
     "racelineOptimizerNoTrack": "Load a track before optimizing the raceline.",
     "racelineOptimizationFailed": "Raceline optimization failed.",

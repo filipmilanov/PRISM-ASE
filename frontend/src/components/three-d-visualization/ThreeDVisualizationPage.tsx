@@ -517,6 +517,7 @@ export function ThreeDVisualizationPage() {
           centerline={centerline}
           laps={laps}
           dooCounter={dooCounter}
+          resetGeneration={resetGeneration}
           telemetry={telemetry}
           simTimeSecRef={simTimeSecRef}
         />

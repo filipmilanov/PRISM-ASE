@@ -339,11 +339,14 @@ export function ThreeDVisualizationPage() {
                 const payload = sample.payload().toBytes()
                 const value = reader.readMessage(payload) as Record<string, unknown>
                 const { laps: nextLaps, dooCounter: nextDoo } = normalizeExtraInfo(value)
-                // Ignore transient invalid laps; keep last valid value.
+                // Transient junk frames carry laps = -1 (and a stale doo_counter of
+                // 0). Both fields come from the same message, so skip the whole
+                // frame when laps is invalid — otherwise the bogus 0 doo_counter
+                // briefly zeroes the penalty and flickers the panel off and on.
                 if (nextLaps >= 0) {
                   setLaps(nextLaps)
+                  setDooCounter(nextDoo)
                 }
-                setDooCounter(nextDoo)
               } catch {
                 /* ignore */
               }

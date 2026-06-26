@@ -37,6 +37,7 @@ import { TrackLines } from './TrackLines'
 import { EditorCrossSection } from './EditorCrossSection'
 import { SeamLines } from './SeamLines'
 import { SegmentShading } from './SegmentShading'
+import { buildConeBoundaryModel, type ConeBoundaryModel } from './coneBorders'
 import { SegmentLabels } from './SegmentLabels'
 import { hudControlColumnSx, hudIconButtonSx } from './hudStyles'
 import {
@@ -69,6 +70,7 @@ import {
   DIR_LIGHT_POSITION,
   FOG_FAR,
   FOG_NEAR,
+  FS_CONE_COLOR_ORANGE_BIG,
   GRID_DEFAULT_COLOR,
   GROUND_OFFSET_Y,
   HEMI_GROUND_COLOR,
@@ -84,9 +86,22 @@ import {
   SHADOW_SCALE,
   TONE_MAPPING_EXPOSURE,
 } from '../../constants'
+import {
+  CHECKER_SQUARE_RENDER_ORDER,
+  CHECKER_SQUARE_SIZE,
+  CHECKER_SQUARE_THICKNESS,
+  computeCheckerboardSquares,
+} from './startFinishCheckerboard'
 import './styles.css'
 
 const halfWidthCache = new WeakMap<Vec3[], number>()
+
+/**
+ * Cache for cone-derived boundary models, keyed by a stable fingerprint built
+ * from cone startingPositions. Avoids rebuilding CatmullRom splines every
+ * physics frame when only live `cone.position` values have changed.
+ */
+const boundaryModelCache = new Map<string, ConeBoundaryModel | null>()
 
 interface ThreeDSceneProps {
   carPoseRef: MutableRefObject<Pose3D | null>
@@ -221,12 +236,6 @@ export function ThreeDScene({
 
   const lapProgress = laps >= 0 ? laps - Math.floor(laps) : -1
 
-  const activeSegmentIndex = useMemo(() => {
-    if (lapProgress < 0 || segments.length === 0) return null
-    const found = findSegmentContaining(segments, lapProgress)
-    return found?.index ?? null
-  }, [lapProgress, segments])
-
   const totalLength = useMemo(() => computeCenterlineLength(centerline), [centerline])
 
   const halfWidth = useMemo(() => {
@@ -238,6 +247,113 @@ export function ThreeDScene({
     }
     return value
   }, [centerline, cones])
+
+  // Cone-derived boundary model. The `cones` array identity churns every physics
+  // frame, so we compute a cheap fingerprint from the static `startingPosition`
+  // fields and cache the expensive spline build behind it (same pattern as the
+  // module-level halfWidthCache above).
+  const coneBoundaries = useMemo<ConeBoundaryModel | null>(() => {
+    if (centerline.length < 2 || cones.length < 3) {
+      boundaryModelCache.clear()
+      return null
+    }
+    // Build a stable key from cone startingPositions (these never change frame-
+    // to-frame; only `position` jitters). The key is cheap to compute so running
+    // the useMemo body every render is fine — the expensive spline work is guarded
+    // by the cache hit below.
+    const parts: string[] = []
+    for (const c of cones) {
+      const sp = c.startingPosition
+      if (c.color === FS_CONE_COLOR_ORANGE_BIG) continue
+      if (!Number.isFinite(sp.x) || !Number.isFinite(sp.y)) continue
+      parts.push(`${Math.round(sp.x * 1000)},${Math.round(sp.y * 1000)},${c.color}`)
+    }
+    parts.sort()
+    const key = parts.join('|') + '|cl' + String(centerline.length)
+    const cached = boundaryModelCache.get(key)
+    if (cached !== undefined) return cached
+    const model = buildConeBoundaryModel(centerline, cones)
+    boundaryModelCache.set(key, model)
+    return model
+  }, [cones, centerline])
+
+  // Start/finish line endpoints from big orange cones (viewer uses FSDS color scheme).
+  const sfData = useMemo(() => {
+    const noSf = {
+      startFinishLinePoints: null as [THREE.Vector3, THREE.Vector3] | null,
+      sfOriginS: 0,
+    }
+
+    if (centerline.length < 2 || halfWidth <= 0) return noSf
+
+    const bigOranges = cones.filter((c) => c.color === FS_CONE_COLOR_ORANGE_BIG)
+    if (bigOranges.length < 2) return noSf
+
+    // Centroid of big-orange cone starting positions.
+    let midX = 0
+    let midY = 0
+    for (const c of bigOranges) {
+      midX += c.startingPosition.x
+      midY += c.startingPosition.y
+    }
+    midX /= bigOranges.length
+    midY /= bigOranges.length
+
+    // Closest centerline point.
+    let bestIdx = 0
+    let bestDist = Number.POSITIVE_INFINITY
+    for (let i = 0; i < centerline.length; i++) {
+      const dx = centerline[i].x - midX
+      const dy = centerline[i].y - midY
+      const d = dx * dx + dy * dy
+      if (d < bestDist) {
+        bestDist = d
+        bestIdx = i
+      }
+    }
+
+    // Forward direction at closest point.
+    const prev = centerline[(bestIdx - 1 + centerline.length) % centerline.length]
+    const nxt = centerline[(bestIdx + 1) % centerline.length]
+    const fx = nxt.x - prev.x
+    const fy = nxt.y - prev.y
+    const fLen = Math.sqrt(fx * fx + fy * fy)
+    if (fLen < 1e-6) return noSf
+
+    const ux = fx / fLen
+    const uz = -fy / fLen
+    const perpX = -uz
+    const perpZ = ux
+
+    const cx = centerline[bestIdx].x
+    const cz = -centerline[bestIdx].y
+
+    const y = 0.02
+    const left = new THREE.Vector3(cx + perpX * halfWidth, y, cz + perpZ * halfWidth)
+    const right = new THREE.Vector3(cx - perpX * halfWidth, y, cz - perpZ * halfWidth)
+
+    // Normalized arclength of the start/finish line on the centerline.
+    const pts = createClosedLoopPoints(centerline.map((p) => enuPositionToThree(p)))
+    const cumLens = computeCumulativeLengths(pts)
+    const totalLen = cumLens[cumLens.length - 1]
+    const sfOriginS = totalLen > 0 ? cumLens[bestIdx] / totalLen : 0
+
+    return { startFinishLinePoints: [left, right] as [THREE.Vector3, THREE.Vector3], sfOriginS }
+  }, [centerline, cones, halfWidth])
+
+  // Checkerboard squares along the start/finish line in the viewer.
+  const startFinishCheckerboard = useMemo(() => {
+    if (!sfData.startFinishLinePoints) return null
+    return computeCheckerboardSquares(sfData.startFinishLinePoints, CHECKER_SQUARE_SIZE)
+  }, [sfData])
+
+  const activeSegmentIndex = useMemo(() => {
+    if (lapProgress < 0 || segments.length === 0) return null
+    // Convert from SF-line-relative (FSDS laps) to vertex-0-relative (segment boundaries).
+    const adjustedProgress = (lapProgress + sfData.sfOriginS) % 1.0
+    const found = findSegmentContaining(segments, adjustedProgress)
+    return found?.index ?? null
+  }, [lapProgress, segments, sfData.sfOriginS])
 
   const [cameraMode, setCameraMode] = useState<CameraMode>('free')
 
@@ -484,6 +600,7 @@ export function ThreeDScene({
                     racelinePoints={ctx.visibleRaceline}
                     halfWidth={halfWidth}
                     showBorders={false}
+                    coneBoundaries={coneBoundaries}
                     racelineLineWidth={drivenPathEnabled ? RACELINE_LINE_WIDTH / 2 : undefined}
                   />
                   <SeamLines
@@ -491,6 +608,7 @@ export function ThreeDScene({
                     halfWidth={halfWidth}
                     splitBoundaries={ctx.splitBoundaries}
                     color="#666666"
+                    coneBoundaries={coneBoundaries}
                   />
                   <SegmentShading
                     centerlinePoints={centerline}
@@ -499,6 +617,7 @@ export function ThreeDScene({
                     hoveredSegmentIndex={null}
                     selectedSegmentIndex={null}
                     activeSegmentIndex={segments.length <= 1 ? null : activeSegmentIndex}
+                    coneBoundaries={coneBoundaries}
                   />
                   {/* Read-only cross-section probe: reports hovered segment without
                       drawing any split/merge UI. Drives the viewer param panel on hover. */}
@@ -514,6 +633,25 @@ export function ThreeDScene({
                     onHiddenSeamChange={handleHiddenSeamChange}
                     readOnly
                   />
+                  {/* Start/finish line checkerboard — viewer only. */}
+                  {startFinishCheckerboard &&
+                    startFinishCheckerboard.squares.map((sq, i) => (
+                      <mesh
+                        key={i}
+                        position={sq.pos}
+                        rotation={[0, startFinishCheckerboard.angleY, 0]}
+                        renderOrder={CHECKER_SQUARE_RENDER_ORDER}
+                      >
+                        <boxGeometry
+                          args={[
+                            CHECKER_SQUARE_SIZE,
+                            CHECKER_SQUARE_THICKNESS,
+                            CHECKER_SQUARE_SIZE,
+                          ]}
+                        />
+                        <meshBasicMaterial color={sq.color} depthWrite={false} toneMapped={false} />
+                      </mesh>
+                    ))}
                 </>
               )}
             </>
@@ -526,6 +664,7 @@ export function ThreeDScene({
                 centerlinePoints={centerline}
                 racelinePoints={ctx.visibleRaceline}
                 halfWidth={halfWidth}
+                coneBoundaries={coneBoundaries}
               />
               <EditorCrossSection
                 centerlinePoints={centerline}
@@ -544,6 +683,7 @@ export function ThreeDScene({
                 halfWidth={halfWidth}
                 splitBoundaries={ctx.splitBoundaries}
                 hiddenBoundaryS={hiddenSeamS}
+                coneBoundaries={coneBoundaries}
               />
               <SegmentShading
                 centerlinePoints={centerline}
@@ -552,6 +692,7 @@ export function ThreeDScene({
                 hoveredSegmentIndex={null}
                 selectedSegmentIndex={isSplitMerge ? null : ctx.selectedSegmentIndex}
                 activeSegmentIndex={null}
+                coneBoundaries={coneBoundaries}
               />
               <SegmentLabels
                 centerlinePoints={centerline}

@@ -5,8 +5,13 @@ import * as THREE from 'three'
 
 import type { ConeColor, ConeData, TrackPoint } from '../types'
 import { ConeMesh } from '../ConeMesh'
-import { CONE_COLOR_ORANGE_BIG, CONE_FOOTPRINT_RADIUS, CONE_RENDER_SCALE } from '../ConeModels'
-import { pointSegmentDistanceSq, wouldOverlapCone } from '../trackValidation'
+import { CONE_COLOR_ORANGE_BIG, CONE_FOOTPRINT_RADIUS } from '../ConeModels'
+import {
+  getBigOrangeConeSidesViolation,
+  getOrangeConesDistanceViolation,
+  pointSegmentDistanceSq,
+  wouldOverlapCone,
+} from '../trackValidation'
 import type { TrackValidationFailure } from '../trackValidation'
 import {
   CAMERA_FAR,
@@ -23,6 +28,12 @@ import {
   type CameraControllerHandle,
 } from '../../three-d-visualization/CameraController'
 import { InfiniteGrid } from '../../three-d-visualization/InfiniteGrid'
+import {
+  CHECKER_SQUARE_RENDER_ORDER,
+  CHECKER_SQUARE_SIZE,
+  CHECKER_SQUARE_THICKNESS,
+  computeCheckerboardSquares,
+} from '../../three-d-visualization/startFinishCheckerboard'
 import { estimateTrackHalfWidth } from '../../three-d-visualization/trackBorders'
 import type { ConeDatum } from '../../three-d-visualization/ConeModels'
 import type { Vec3 } from '../../../zenoh/types'
@@ -51,7 +62,6 @@ type TrackEditorSceneProps = {
 
 const INVALID_COLOR = '#ff4444'
 const CENTERLINE_COLOR = '#e6f2e6'
-const START_FINISH_LINE_COLOR = '#f97316'
 const CLICK_MULTIPLIER = 6
 const CLICK_TARGET_LINE_WIDTH = 12
 const VISIBLE_DOT_PX = 9
@@ -316,6 +326,13 @@ export const TrackEditorScene = forwardRef<TrackEditorSceneHandle, TrackEditorSc
       const bigOranges = cones.filter((c) => c.color === CONE_COLOR_ORANGE_BIG)
       if (bigOranges.length < 2) return null
 
+      // Hide the start/finish line when any big orange cone is more than 3.0m
+      // from the start/finish line segment, or big orange cones are missing from
+      // one side of the track (checked on every recomputation, including after
+      // drag, delete, and place).
+      if (getOrangeConesDistanceViolation(cones) !== null) return null
+      if (getBigOrangeConeSidesViolation(cones, track) !== null) return null
+
       // Centroid of the big-orange cones.
       let midX = 0
       let midY = 0
@@ -366,6 +383,16 @@ export const TrackEditorScene = forwardRef<TrackEditorSceneHandle, TrackEditorSc
 
       return [left, right]
     }, [cones, track, showTrack, cameraHalfWidth])
+
+    // Checkerboard squares on either side of the start/finish line, replicating
+    // the look of a racing timing line.
+    const startFinishCheckerboard = useMemo(() => {
+      if (!startFinishLinePoints || startFinishLinePoints.length < 2) return null
+      return computeCheckerboardSquares(
+        [startFinishLinePoints[0], startFinishLinePoints[1]],
+        CHECKER_SQUARE_SIZE,
+      )
+    }, [startFinishLinePoints])
 
     const isSectorReady = sectorStartIndex !== null && sectorEndIndex !== null
     const isSectorEditing = canEditTrack && (isSectorReady || sectorStartIndex !== null)
@@ -654,17 +681,22 @@ export const TrackEditorScene = forwardRef<TrackEditorSceneHandle, TrackEditorSc
           />
         ) : null}
 
-        {startFinishLinePoints && startFinishLinePoints.length >= 2 && (
-          <Line
-            points={startFinishLinePoints}
-            color={START_FINISH_LINE_COLOR}
-            lineWidth={2.5}
-            transparent
-            depthTest={false}
-            depthWrite={false}
-            renderOrder={12}
-          />
-        )}
+        {startFinishLinePoints &&
+          startFinishLinePoints.length >= 2 &&
+          startFinishCheckerboard &&
+          startFinishCheckerboard.squares.map((sq, i) => (
+            <mesh
+              key={i}
+              position={sq.pos}
+              rotation={[0, startFinishCheckerboard.angleY, 0]}
+              renderOrder={CHECKER_SQUARE_RENDER_ORDER}
+            >
+              <boxGeometry
+                args={[CHECKER_SQUARE_SIZE, CHECKER_SQUARE_THICKNESS, CHECKER_SQUARE_SIZE]}
+              />
+              <meshBasicMaterial color={sq.color} depthWrite={false} toneMapped={false} />
+            </mesh>
+          ))}
 
         {showInvalidX && invalidXPosition && (
           <Html position={invalidXPosition} center className={styles['track-invalid-x-html']}>
@@ -749,7 +781,7 @@ export const TrackEditorScene = forwardRef<TrackEditorSceneHandle, TrackEditorSc
 
         {placingCone && (
           <group position={[placingCone.x, 0, -placingCone.y]}>
-            <ConeMesh cone={placingCone} dragging scale={CONE_RENDER_SCALE} />
+            <ConeMesh cone={placingCone} dragging />
             <ScreenSizeDot
               position={[0, CONE_CLICK_TARGET_Y, 0]}
               diameterPx={CONE_CLICK_TARGET_PX}
@@ -792,7 +824,6 @@ export const TrackEditorScene = forwardRef<TrackEditorSceneHandle, TrackEditorSc
                 cone={cone}
                 selected={cone.id === selectedId}
                 dragging={cone.id === draggingConeId}
-                scale={CONE_RENDER_SCALE}
               />
               <ScreenSizeDot
                 position={[0, CONE_CLICK_TARGET_Y, 0]}

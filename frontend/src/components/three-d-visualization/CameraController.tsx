@@ -13,16 +13,13 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { enuPositionToThree } from './coords'
 import { computeTrackBordersInThree } from './trackBorders'
+import { computeTrackFit, cameraPositionFor } from './cameraFit'
 import { loadCameraView, saveCameraView } from './cameraViewStorage'
 import type { CarRenderPose } from './carRenderPose'
 import type { Vec3 } from '../../zenoh/types'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 
 export type CameraMode = 'free' | 'chase' | 'overview'
-
-const DEFAULT_ELEVATION_DEG = 45
-/** Fraction of the viewport reserved as margin (per side). */
-const VIEW_MARGIN_FRACTION = 0.025
 
 export interface CameraControllerHandle {
   mode: CameraMode
@@ -66,13 +63,8 @@ const OVERVIEW_HEIGHT_MAX = 500
 const ORBIT_MIN_DISTANCE = 2
 const ORBIT_MAX_DISTANCE = 300
 
-const FIT_MIN_TRACK_RADIUS = 1e-6
-const FIT_CONVERGENCE_TOL = 5e-4
-const FIT_MAX_ITERATIONS = 10
-const FIT_MAX_LINE_SEARCH_STEPS = 20
-const FIT_FD_REL_STEP = 1e-3
-const FIT_FD_ABS_STEP = 1e-4
-const FIT_JACOBIAN_MIN_DET = 1e-12
+// Expand the track borders outward before fitting, so the framed view leaves a
+// little breathing room around the outermost cones.
 const FIT_OUTLINE_BUFFER_FACTOR = 2
 
 // Reusable temps for per-frame camera maths (one camera instance).
@@ -151,10 +143,11 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
     // Pending one-shot restore of the free-orbit camera, applied on the first
     // frame once OrbitControls exists. Only set when restoring a viewer free view
     // (forceMode === undefined); chase/overview rebuild their view from the seeded
-    // refs in useFrame, and mounting into the editor's forced free orbit fits the
-    // track instead (there's no persisted editor camera).
+    // refs in useFrame.
     const pendingFreeRestoreRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(
-      forceMode === undefined && persisted?.mode === 'free' && persisted.free.saved
+      (forceMode === undefined || forceMode === 'free') &&
+        persisted?.mode === 'free' &&
+        persisted.free.saved
         ? {
             pos: new THREE.Vector3(persisted.free.posX, persisted.free.posY, persisted.free.posZ),
             target: new THREE.Vector3(
@@ -373,6 +366,8 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         if (!ctrl) return
         const perspCam = camera as THREE.PerspectiveCamera
 
+        // Outline = centerline plus the (buffered) track borders, so the fit
+        // frames the full track width, not just the racing line.
         const centerThree = centerline.map((p) => enuPositionToThree(p))
         const pts =
           halfWidth > 0
@@ -384,167 +379,32 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
                 return [...centerThree, ...leftBorder, ...rightBorder]
               })()
             : centerThree
-        const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
-        const cz = pts.reduce((s, p) => s + p.z, 0) / pts.length
-        let maxR2 = 0
-        for (const p of pts) {
-          const dx = p.x - cx
-          const dz = p.z - cz
-          const r2 = dx * dx + dz * dz
-          if (r2 > maxR2) maxR2 = r2
-        }
-        const radius = Math.sqrt(maxR2)
-        if (radius < FIT_MIN_TRACK_RADIUS) return
 
-        const elevRad = (DEFAULT_ELEVATION_DEG * Math.PI) / 180
-        const fovV = perspCam.fov * (Math.PI / 180)
-        const marginMin = VIEW_MARGIN_FRACTION
+        const aspect = gl.domElement.clientWidth / gl.domElement.clientHeight
+        const fit = computeTrackFit(
+          pts,
+          perspCam.fov,
+          aspect,
+          perspCam.projectionMatrix,
+          ORBIT_MIN_DISTANCE,
+          ORBIT_MAX_DISTANCE,
+        )
+        if (!fit) return
 
-        const _camPos = new THREE.Vector3()
-        const _target = new THREE.Vector3()
-        const _up = new THREE.Vector3(0, 1, 0)
-        const _camWorld = new THREE.Matrix4()
-        const _viewProjMatrix = new THREE.Matrix4()
-        const _projMatrix = perspCam.projectionMatrix.clone()
-        const _clip = new THREE.Vector4()
-
-        const projectExtents = (
-          dist3D: number,
-          tx: number,
-          tz: number,
-        ): { minX: number; maxX: number; minY: number; maxY: number; valid: boolean } => {
-          const hDist = dist3D * Math.cos(elevRad)
-          const vDist = dist3D * Math.sin(elevRad)
-          _camPos.set(tx, vDist, tz + hDist)
-          _target.set(tx, 0, tz)
-          _camWorld.lookAt(_camPos, _target, _up).setPosition(_camPos)
-          _viewProjMatrix.copy(_projMatrix).multiply(_camWorld.invert())
-
-          let minX = Infinity,
-            maxX = -Infinity
-          let minY = Infinity,
-            maxY = -Infinity
-          let valid = false
-          for (const p of pts) {
-            _clip.set(p.x, p.y, p.z, 1).applyMatrix4(_viewProjMatrix)
-            if (_clip.w <= 0) continue
-            valid = true
-            const x = _clip.x / _clip.w
-            const y = _clip.y / _clip.w
-            if (x < minX) minX = x
-            if (x > maxX) maxX = x
-            if (y < minY) minY = y
-            if (y > maxY) maxY = y
-          }
-          return { minX, maxX, minY, maxY, valid }
-        }
-
-        const fillTarget = 1 - marginMin
-
-        const residual = (u: [number, number, number]): [number, number, number] | null => {
-          const { minX, maxX, minY, maxY, valid } = projectExtents(u[2], u[0], u[1])
-          if (!valid) return null
-          const halfX = (maxX - minX) / 2
-          const halfY = (maxY - minY) / 2
-          return [(minX + maxX) / 2, (minY + maxY) / 2, Math.max(halfX, halfY) - fillTarget]
-        }
-
-        const tanElev = Math.tan(elevRad)
-        const bottomTan = Math.tan(elevRad + fovV / 2)
-        const seedDist =
-          bottomTan > tanElev
-            ? radius / ((1 - tanElev / bottomTan) * Math.cos(elevRad))
-            : radius / Math.tan(fovV / 2)
-
-        let u: [number, number, number] = [cx, cz, seedDist]
-
-        const _jac = new THREE.Matrix3()
-        const _delta = new THREE.Vector3()
-        for (let iter = 0; iter < FIT_MAX_ITERATIONS; iter++) {
-          const r = residual(u)
-          if (!r) break
-          if (Math.max(Math.abs(r[0]), Math.abs(r[1]), Math.abs(r[2])) < FIT_CONVERGENCE_TOL) break
-
-          const steps: [number, number, number] = [
-            radius * FIT_FD_REL_STEP + FIT_FD_ABS_STEP,
-            radius * FIT_FD_REL_STEP + FIT_FD_ABS_STEP,
-            seedDist * FIT_FD_REL_STEP + FIT_FD_ABS_STEP,
-          ]
-
-          const cols: Array<[number, number, number]> = []
-          let singular = false
-          for (let j = 0; j < 3; j++) {
-            const up: [number, number, number] = [...u]
-            const um: [number, number, number] = [...u]
-            up[j] += steps[j]
-            um[j] -= steps[j]
-            const rp = residual(up)
-            const rm = residual(um)
-            if (!rp || !rm) {
-              singular = true
-              break
-            }
-            cols.push([
-              (rp[0] - rm[0]) / (2 * steps[j]),
-              (rp[1] - rm[1]) / (2 * steps[j]),
-              (rp[2] - rm[2]) / (2 * steps[j]),
-            ])
-          }
-          if (singular) break
-
-          _jac.set(
-            cols[0][0],
-            cols[1][0],
-            cols[2][0],
-            cols[0][1],
-            cols[1][1],
-            cols[2][1],
-            cols[0][2],
-            cols[1][2],
-            cols[2][2],
-          )
-          const det = _jac.determinant()
-          if (!Number.isFinite(det) || Math.abs(det) < FIT_JACOBIAN_MIN_DET) break
-
-          _delta.set(r[0], r[1], r[2]).applyMatrix3(_jac.clone().invert()).multiplyScalar(-1)
-          if (
-            !Number.isFinite(_delta.x) ||
-            !Number.isFinite(_delta.y) ||
-            !Number.isFinite(_delta.z)
-          )
-            break
-
-          const norm0 = Math.max(Math.abs(r[0]), Math.abs(r[1]), Math.abs(r[2]))
-          let alpha = 1
-          let stepped = false
-          for (let bt = 0; bt < FIT_MAX_LINE_SEARCH_STEPS; bt++) {
-            const trial: [number, number, number] = [
-              u[0] + _delta.x * alpha,
-              u[1] + _delta.y * alpha,
-              Math.max(ORBIT_MIN_DISTANCE, Math.min(ORBIT_MAX_DISTANCE, u[2] + _delta.z * alpha)),
-            ]
-            const rt = residual(trial)
-            if (rt && Math.max(Math.abs(rt[0]), Math.abs(rt[1]), Math.abs(rt[2])) < norm0) {
-              u = trial
-              stepped = true
-              break
-            }
-            alpha *= 0.5
-          }
-          if (!stepped) break
-        }
-
-        const [targetX, targetZ, dist3D] = u
-        const horizDist = dist3D * Math.cos(elevRad)
-        const vertDist = dist3D * Math.sin(elevRad)
-        const camPos = new THREE.Vector3(targetX, vertDist, targetZ + horizDist)
-        const target = new THREE.Vector3(targetX, 0, targetZ)
-
-        ctrl.target.copy(target)
+        const camPos = cameraPositionFor(
+          fit.targetX,
+          fit.targetZ,
+          fit.dist,
+          fit.azimuth,
+          fit.elevation,
+          new THREE.Vector3(),
+        )
+        camera.up.set(0, 1, 0)
+        ctrl.target.set(fit.targetX, 0, fit.targetZ)
         camera.position.copy(camPos)
         ctrl.update()
       },
-      [camera],
+      [camera, gl],
     )
 
     // Reset the active camera mode to its starting view.
@@ -598,9 +458,11 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
 
     // Skip the one-time track fit when restoring a persisted viewer session: the
     // saved view (or the seeded chase/overview refs) already defines where to
-    // look. When mounting into the editor's forced free orbit (forceMode), there's
-    // no persisted editor camera, so let the fit run.
-    const didInitialFitRef = useRef(persisted != null && forceMode === undefined)
+    // look. When mounting into a forced free orbit with a saved camera, skip the
+    // fit and restore the camera instead.
+    const didInitialFitRef = useRef(
+      persisted != null && (forceMode === undefined || persisted.free.saved),
+    )
     useEffect(() => {
       if (
         !didInitialFitRef.current &&
@@ -627,7 +489,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       let freePos: THREE.Vector3
       let freeTarget: THREE.Vector3
       let freeSaved: boolean
-      if (mode === 'free' && forceModeRef.current === undefined && ctrl) {
+      if (mode === 'free' && ctrl) {
         freePos = camera.position
         freeTarget = ctrl.target
         freeSaved = true
@@ -870,7 +732,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       }
 
       ctrl.update()
-      if (currentMode === 'free' && forceModeRef.current === undefined) {
+      if (currentMode === 'free') {
         const s = savedFreeCameraRef.current
         s.cameraPos.copy(camera.position)
         s.target.copy(ctrl.target)

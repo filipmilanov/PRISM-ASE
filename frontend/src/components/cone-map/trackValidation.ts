@@ -2,8 +2,6 @@ import type { ConeColor, ConeData, TrackPoint } from './types'
 import {
   CONE_COLOR_BLUE,
   CONE_COLOR_ORANGE_BIG,
-  CONE_COLOR_ORANGE_SMALL,
-  CONE_COLOR_UNKNOWN,
   CONE_COLOR_YELLOW,
   CONE_FOOTPRINT_RADIUS,
 } from './ConeModels'
@@ -149,42 +147,66 @@ export function trackTooCloseToCones(
 
 const BLUE_CONE_COLOR = CONE_COLOR_BLUE
 const YELLOW_CONE_COLOR = CONE_COLOR_YELLOW
-const ORANGE_CONE_COLORS = new Set<number>([
-  CONE_COLOR_UNKNOWN,
-  CONE_COLOR_ORANGE_SMALL,
-  CONE_COLOR_ORANGE_BIG,
-])
-const ORANGE_START_DISTANCE_FACTOR = 3
-export type ConeColorViolation = 'blueNotLeft' | 'yellowNotRight' | 'orangeNotOnStart'
+export const ORANGE_CONE_START_FINISH_MAX_DISTANCE_M = 3.0
+export type ConeColorViolation = 'blueNotLeft' | 'yellowNotRight'
 
 export function findConeColorViolation(
   track: TrackPoint[],
   cones: ConeData[],
 ): ConeColorViolation | null {
   if (track.length < 2 || cones.length === 0) return null
-  const start = track[0]
-  let halfWidth = Number.POSITIVE_INFINITY
-  for (const cone of cones) {
-    if (cone.color === BLUE_CONE_COLOR || cone.color === YELLOW_CONE_COLOR) {
-      halfWidth = Math.min(halfWidth, Math.hypot(cone.x - start.x, cone.y - start.y))
-    }
-  }
-  const maxOrangeDistance = Number.isFinite(halfWidth)
-    ? halfWidth * ORANGE_START_DISTANCE_FACTOR
-    : Number.POSITIVE_INFINITY
 
   for (const cone of cones) {
-    if (ORANGE_CONE_COLORS.has(cone.color)) {
-      if (Math.hypot(cone.x - start.x, cone.y - start.y) > maxOrangeDistance) {
-        return 'orangeNotOnStart'
-      }
-      continue
+    if (cone.color === BLUE_CONE_COLOR) {
+      const { side } = sideCone(cone, track)
+      if (side < 0) return 'blueNotLeft'
+    } else if (cone.color === YELLOW_CONE_COLOR) {
+      const { side } = sideCone(cone, track)
+      if (side > 0) return 'yellowNotRight'
     }
-    const { side } = sideCone(cone, track)
-    if (cone.color === BLUE_CONE_COLOR && side < 0) return 'blueNotLeft'
-    if (cone.color === YELLOW_CONE_COLOR && side > 0) return 'yellowNotRight'
   }
   return null
+}
+
+export function getOrangeConesDistanceViolation(
+  cones: ConeData[],
+  maxDistanceM: number = ORANGE_CONE_START_FINISH_MAX_DISTANCE_M,
+): string | null {
+  const bigOranges = cones.filter((c) => c.color === CONE_COLOR_ORANGE_BIG)
+  if (bigOranges.length < 2) return null
+
+  const a = bigOranges[0]
+  const b = bigOranges[bigOranges.length - 1]
+  const maxDistSq = maxDistanceM * maxDistanceM
+
+  for (const cone of bigOranges) {
+    if (pointSegmentDistanceSq(cone, a, b) > maxDistSq) {
+      return 'orangeNotOnStart'
+    }
+  }
+
+  return null
+}
+
+export function getBigOrangeConeSidesViolation(
+  cones: ConeData[],
+  track: TrackPoint[],
+): string | null {
+  const bigOranges = cones.filter((c) => c.color === CONE_COLOR_ORANGE_BIG)
+  if (bigOranges.length < 2) return 'notEnoughBigOrangeCones'
+  if (track.length < 2) return null
+
+  let hasLeft = false
+  let hasRight = false
+
+  for (const cone of bigOranges) {
+    const { side } = sideCone(cone, track)
+    if (side > 0) hasLeft = true
+    if (side < 0) hasRight = true
+    if (hasLeft && hasRight) return null
+  }
+
+  return 'bigOrangeConesMissingSide'
 }
 
 export type TrackValidationFailure =

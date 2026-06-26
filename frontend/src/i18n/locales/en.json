@@ -356,6 +356,7 @@
     "sendDialog": {
       "title": "Send track to simulator?",
       "description": "The simulator will be reset before this track is loaded.",
+      "doNotAskAgain": "Do not ask me again",
       "cancel": "Cancel",
       "confirm": "Send"
     },
@@ -367,7 +368,9 @@
       "coneOverlap": "Cannot move the cone there: it would overlap another cone.",
       "blueNotLeft": "Cannot export: blue cones must be on the left side of the track.",
       "yellowNotRight": "Cannot export: yellow cones must be on the right side of the track.",
-      "orangeNotOnStart": "Cannot export: orange cones must be on the start-finish line.",
+      "orangeNotOnStart": "Cannot export: all orange cones must be within 3.0m of the start/finish line.",
+      "notEnoughBigOrangeCones": "Cannot export: at least 2 big orange cones are required to define the start/finish line.",
+      "bigOrangeConesMissingSide": "Cannot export: big orange cones must be placed on both sides of the track.",
       "missingTrack": "Invalid import file. Missing track data.",
       "invalidFile": "Invalid import file.",
       "importedConesAndTrack": "Imported {{cones}} cones and {{points}} track points.",
@@ -379,8 +382,7 @@
         "trackTooCloseToCones": "Cannot apply: the track line runs too close to a cone — the car would hit it. Keep a wider gap from the cones.",
         "trackHasLoop": "Cannot apply: the track line loops back on itself. Loops are not allowed.",
         "blueNotLeft": "Cannot apply: blue cones must be on the left side of the track.",
-        "yellowNotRight": "Cannot apply: yellow cones must be on the right side of the track.",
-        "orangeNotOnStart": "Cannot apply: orange cones must be on the start-finish line."
+        "yellowNotRight": "Cannot apply: yellow cones must be on the right side of the track."
       },
       "sendSuccess": "Track loaded into the simulator.",
       "sendFailed": "Failed to load the track into the simulator.",

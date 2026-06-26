@@ -13,6 +13,8 @@ import DialogTitle from '@mui/material/DialogTitle'
 import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogActions from '@mui/material/DialogActions'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import Checkbox from '@mui/material/Checkbox'
 import Button from '@mui/material/Button'
 import UploadIcon from '@mui/icons-material/Upload'
 import FileDownloadIcon from '@mui/icons-material/FileDownload'
@@ -62,7 +64,11 @@ import {
   saveSourceMode,
 } from '../../components/cone-map/trackStorage'
 import type { FsdsTrackMeta, ImportedTrackData } from '../../components/cone-map/trackStorage'
-import { getTrackValidationFailure } from '../../components/cone-map/trackValidation'
+import {
+  getBigOrangeConeSidesViolation,
+  getOrangeConesDistanceViolation,
+  getTrackValidationFailure,
+} from '../../components/cone-map/trackValidation'
 import { hudIconButtonSx } from '../../components/three-d-visualization/hudStyles'
 import { CAR_HALF_WIDTH_M } from '../../constants'
 import styles from './TrackEditor.module.css'
@@ -171,6 +177,9 @@ export default function TrackEditor() {
   const [dragError, setDragError] = useState<string | null>(null)
   const [sendSuccess, setSendSuccess] = useState<string | null>(null)
   const [sendError, setSendError] = useState<string | null>(null)
+  const [skipSendDialog, setSkipSendDialog] = useState(
+    () => sessionStorage.getItem('skipSendDialog') === 'true',
+  )
   const [sending, setSending] = useState(false)
   const [sendConfirmOpen, setSendConfirmOpen] = useState(false)
   const [importSimulatorPending, setImportSimulatorPending] = useState(false)
@@ -212,6 +221,20 @@ export default function TrackEditor() {
     sessionStorage.setItem('skipDeleteDialog', String(checked))
   }
 
+  const handleSkipSendChange = (checked: boolean) => {
+    setSkipSendDialog(checked)
+    sessionStorage.setItem('skipSendDialog', String(checked))
+  }
+
+  const handleSendRequest = () => {
+    setExportAnchorEl(null)
+    if (skipSendDialog) {
+      handleSendToFsds()
+      return
+    }
+    setSendConfirmOpen(true)
+  }
+
   const handleExport = () => {
     const validationFailure = getTrackValidationFailure(
       renderedTrack,
@@ -220,6 +243,16 @@ export default function TrackEditor() {
     )
     if (validationFailure) {
       setExportError(t(`coneMap.toast.${validationFailure}`))
+      return
+    }
+    const orangeViolation = getOrangeConesDistanceViolation(present.cones)
+    if (orangeViolation) {
+      setExportError(t(`coneMap.toast.${orangeViolation}`))
+      return
+    }
+    const bigOrangeSidesViolation = getBigOrangeConeSidesViolation(present.cones, renderedTrack)
+    if (bigOrangeSidesViolation) {
+      setExportError(t(`coneMap.toast.${bigOrangeSidesViolation}`))
       return
     }
     const payload = buildFsdsTrackFile(present.cones, renderedTrack, trackMeta)
@@ -255,6 +288,16 @@ export default function TrackEditor() {
     )
     if (validationFailure) {
       setSendError(t(`coneMap.toast.${validationFailure}`))
+      return
+    }
+    const orangeViolation = getOrangeConesDistanceViolation(present.cones)
+    if (orangeViolation) {
+      setSendError(t(`coneMap.toast.${orangeViolation}`))
+      return
+    }
+    const bigOrangeSidesViolation = getBigOrangeConeSidesViolation(present.cones, renderedTrack)
+    if (bigOrangeSidesViolation) {
+      setSendError(t(`coneMap.toast.${bigOrangeSidesViolation}`))
       return
     }
 
@@ -620,13 +663,7 @@ export default function TrackEditor() {
           >
             {t('coneMap.exportToFile')}
           </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setExportAnchorEl(null)
-              setSendConfirmOpen(true)
-            }}
-            disabled={!canSendToFsds || sending}
-          >
+          <MenuItem onClick={handleSendRequest} disabled={!canSendToFsds || sending}>
             {t('coneMap.sendToFsds')}
           </MenuItem>
         </Menu>
@@ -663,6 +700,15 @@ export default function TrackEditor() {
           <DialogTitle>{t('coneMap.sendDialog.title')}</DialogTitle>
           <DialogContent>
             <DialogContentText>{t('coneMap.sendDialog.description')}</DialogContentText>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={skipSendDialog}
+                  onChange={(e) => handleSkipSendChange(e.target.checked)}
+                />
+              }
+              label={t('coneMap.sendDialog.doNotAskAgain')}
+            />
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setSendConfirmOpen(false)}>

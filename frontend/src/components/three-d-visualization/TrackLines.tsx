@@ -16,6 +16,7 @@ interface TrackLinesProps {
   racelinePoints: Vec3[]
   halfWidth: number
   showBorders?: boolean
+  racelineLineWidth?: number
 }
 
 /**
@@ -27,6 +28,7 @@ export const TrackLines = memo(function TrackLines({
   racelinePoints,
   halfWidth,
   showBorders = true,
+  racelineLineWidth,
 }: TrackLinesProps) {
   const { threeRaceline, leftBorder, rightBorder } = useMemo(() => {
     const raceline = createClosedLoopPoints(racelinePoints.map((p) => enuPositionToThree(p)))
@@ -46,7 +48,11 @@ export const TrackLines = memo(function TrackLines({
 
   return (
     <group>
-      <Line points={threeRaceline} color={RACELINE_COLOR} lineWidth={RACELINE_LINE_WIDTH} />
+      <Line
+        points={threeRaceline}
+        color={RACELINE_COLOR}
+        lineWidth={racelineLineWidth ?? RACELINE_LINE_WIDTH}
+      />
       {/* Left border */}
       {showBorders && leftBorder.length >= 2 && (
         <Line points={leftBorder} color={BORDER_COLOR} lineWidth={BORDER_LINE_WIDTH} />

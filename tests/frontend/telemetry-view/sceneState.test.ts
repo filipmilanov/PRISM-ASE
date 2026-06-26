@@ -70,4 +70,42 @@ describe('telemetry-view SceneState reducer', () => {
     expect(fresh.parameters.has('rogue')).toBe(false)
     expect(fresh.extraInfo?.laps).toBe(2)
   })
+
+  it('treats two car updates as distinct when either stamp is null (cannot dedup)', () => {
+    const state = new SceneState()
+    state.apply({ type: 'car', car: carDatum(null, 1) })
+    const next = state.apply({ type: 'car', car: carDatum(null, 2) })
+    expect(next.changed).toBe(true)
+    expect(next.snapshot.car?.pose.position.x).toBe(2)
+  })
+
+  it('stores a control command', () => {
+    const state = new SceneState()
+    const { snapshot, changed } = state.apply({
+      type: 'controlCommand',
+      throttle: 0.8,
+      steering: -0.1,
+      brake: 0,
+      stampNs: 5n,
+    })
+    expect(changed).toBe(true)
+    expect(snapshot.controlCommand).toEqual({ throttle: 0.8, steering: -0.1, brake: 0 })
+  })
+
+  it('stores a controller probe and a wheel-states datum (as isolated copies)', () => {
+    const state = new SceneState()
+    const probe = { crossTrackError: 0.2, stampNs: 1n } as never
+    const wheels = { flRpm: 100, stampNs: 1n } as never
+    const afterProbe = state.apply({ type: 'controllerProbe', probe }).snapshot.controllerProbe
+    const afterWheels = state.apply({ type: 'wheelStates', wheelStates: wheels }).snapshot.wheelStates
+    // The snapshot defensively copies, so compare by value, not reference.
+    expect(afterProbe).toEqual(probe)
+    expect(afterWheels).toEqual(wheels)
+  })
+
+  it('stores the sim clock time', () => {
+    const state = new SceneState()
+    const { snapshot } = state.apply({ type: 'simClock', simTimeSec: 42.5, stampNs: null })
+    expect(snapshot.simTimeSec).toBe(42.5)
+  })
 })

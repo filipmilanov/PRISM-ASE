@@ -3,6 +3,8 @@ import {
   normalizeOdometry,
   normalizeControlCommand,
   normalizeExtraInfo,
+  normalizeControllerProbe,
+  normalizeWheelStates,
   formatRosStamp,
   rosStampToNanoseconds,
 } from '@/zenoh/normalize'
@@ -63,6 +65,67 @@ describe('normalizeControlCommand', () => {
 describe('normalizeExtraInfo', () => {
   it('extracts the lap and knocked-cone (DOO) counters', () => {
     expect(normalizeExtraInfo({ laps: 3, doo_counter: 2 })).toEqual({ laps: 3, dooCounter: 2 })
+  })
+
+  it('throws when a required counter is missing or non-finite', () => {
+    expect(() => normalizeExtraInfo({ laps: 3 })).toThrow()
+  })
+})
+
+describe('normalizeControllerProbe', () => {
+  // Only the snake_case → camelCase mapping and the stamp matter here.
+  function probeMessage() {
+    return {
+      header: { stamp: { sec: 1, nanosec: 2 } },
+      cross_track_error: 0.1,
+      heading_error: 0.2,
+      speed_error: 0.3,
+      lookahead_distance: 4,
+      path_curvature: 0.05,
+      arc_length_position: 12,
+      current_speed_mps: 5,
+      target_speed_mps: 6,
+      steering_cmd: 0.4,
+      steering_raw_rad: 0.41,
+      throttle_cmd: 0.7,
+      brake_cmd: 0,
+      integrator: 0.01,
+      longitudinal_saturated: true,
+      controller_mode: 2,
+    }
+  }
+
+  it('maps every probe signal and carries the stamp through', () => {
+    const probe = normalizeControllerProbe(probeMessage())
+    expect(probe).toMatchObject({
+      crossTrackError: 0.1,
+      headingError: 0.2,
+      lookaheadDistance: 4,
+      currentSpeedMps: 5,
+      targetSpeedMps: 6,
+      longitudinalSaturated: true,
+      controllerMode: 2,
+    })
+    expect(probe.stampNs).toBe(1_000_000_002n)
+  })
+
+  it('throws when a boolean field carries the wrong type', () => {
+    const msg = { ...probeMessage(), longitudinal_saturated: 1 }
+    expect(() => normalizeControllerProbe(msg)).toThrow()
+  })
+})
+
+describe('normalizeWheelStates', () => {
+  it('maps the four-corner RPM / angle fields', () => {
+    const msg = {
+      header: { stamp: { sec: 0, nanosec: 0 } },
+      fl_rpm: 10, fr_rpm: 11, rl_rpm: 12, rr_rpm: 13,
+      fl_rotation_angle: 0.1, fr_rotation_angle: 0.2, rl_rotation_angle: 0.3, rr_rotation_angle: 0.4,
+      fl_steering_angle: 0.01, fr_steering_angle: 0.02, rl_steering_angle: 0, rr_steering_angle: 0,
+    }
+    const wheels = normalizeWheelStates(msg)
+    expect(wheels).toMatchObject({ flRpm: 10, frRpm: 11, rlRpm: 12, rrRpm: 13, flRotationAngle: 0.1 })
+    expect(wheels.stampNs).toBe(0n)
   })
 })
 

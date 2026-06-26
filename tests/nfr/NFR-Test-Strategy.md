@@ -59,3 +59,101 @@ injections once the stack is up:
 
 These belong in [`tests/integration/`](../integration/) (host-driven, Docker
 Compose) with the same contract-driven fixtures.
+
+***
+
+# Future roadmap — how we make each NFR a repeatable, gated measurement
+
+The table above says *what* we verify; this section sketches *how to build the
+harnesses* so each NFR becomes a number a CI job (or a milestone checklist) can
+gate on. Ordered roughly by effort-to-value.
+
+## NFR-1 — Parameter write latency (🤖, build next)
+
+A dedicated perf spec, separate from the pass/fail e2e journey because it reports
+a *distribution*, not a boolean.
+
+```
+tests/perf/param_latency.spec.ts   (Playwright + performance.now)
+  for run in 1..50:
+     t0 = performance.now()      # just before clicking Apply
+     click Apply
+     await success confirmation   # adapter-confirmed, not optimistic UI
+     t1 = performance.now()
+     record(t1 - t0)
+  assert p95(samples) < 3000 ms   # NFR-1 gate
+  write samples + {device, ssid, build SHA} to tests/perf/results/<date>.json
+```
+
+Future refinement: also capture the *backend-confirmed* timestamp (adapter logs
+the `SetParameters` apply time) to split UI latency from transport latency, so a
+regression points at the right layer.
+
+## NFR-2 — Rendering frame rate (📐 → 🤖-assisted)
+
+Today this is a manual DevTools FPS reading. To make it repeatable:
+
+1. **Deterministic scene fixture** — a saved 200-cone track loaded via a URL/query
+   param or sessionStorage seed, so every run measures the *same* scene.
+2. **In-app FPS probe** — a dev-only overlay that averages `requestAnimationFrame`
+   deltas over a fixed pan/orbit script and prints min/avg/p5 fps; the tester
+   reads one number instead of eyeballing the graph.
+3. **Later:** drive the pan/orbit script from Playwright and scrape the probe's
+   number. It still must run on the *target tablet* (GPU-bound), so this stays
+   instrumented-manual on real hardware even when scripted — CI desktop numbers
+   are advisory only.
+
+## NFR-3 — Export latency (🤖, cheapest win)
+
+Pure-ish and host-runnable: wrap the export routine in a Vitest timer with a
+representative large `RunConfiguration` and assert wall-clock `< 5 s`. This can
+land **now** (no stack) as `tests/frontend/.../export.perf.test.ts`, mirroring how
+`trackFingerprint` is already unit-tested. Pair it with a synthetic
+"largest realistic snapshot" generator so the input can't silently shrink.
+
+## NFR-6 / NFR-10 — Validation & fault tolerance (🤖)
+
+Already half-covered by [`validateParam`](../frontend/parameter-editor/validateParam.test.ts)
+at the unit tier. The end-to-end half needs the fault-injection fixtures sketched
+above. Build a small `FaultInjector` helper around Docker Compose
+(`pause`/`kill`/`unpause` a service, `tc`/iptables for the partial-partition case)
+so each resilience case is three lines in a test, not a bespoke script.
+
+## NFR-8 — Maintainability guard (🤖, lands now)
+
+Make the "only the adapter touches ROS 2" boundary an executable assertion, not a
+review opinion:
+
+```
+tests/frontend/architecture/no-ros2-dep.test.ts
+  read frontend/package.json
+  assert no dependency name matches /^rclnodejs|rclpy|ros2|^@ros/
+  assert the only transport dependency is @eclipse-zenoh/zenoh-ts
+```
+
+This is the same *flavour* as the runnable contract test
+([`protocolContract.test.ts`](../frontend/shared/protocolContract.test.ts)): a
+cheap structural invariant that fails in CI the moment the boundary erodes.
+
+## NFR-9 — Portability (📋 → matrix)
+
+Promote the cross-browser smoke from prose to a recorded matrix: a single table
+(Chrome/Safari × tablet/field-laptop) re-run each milestone with the build SHA and
+a pass/fail per core journey, stored next to the milestone review notes. If/when a
+hosted device farm is available, the *same* Playwright journeys run cross-browser
+without rewriting them.
+
+## Where results live (proposed)
+
+`tests/perf/results/<iso-date>-<build-sha>.json` for 🤖/📐 numbers, and a short
+table appended to the milestone review page for 📋 outcomes. Keeping the run
+context (device, network, SHA) beside every number is what turns a one-off reading
+into a trend we can defend at review.
+
+## Suggested CI gating ladder
+
+| Stage | Runs | Gates |
+|-------|------|-------|
+| Pre-merge (fast) | Vitest unit + contract + NFR-3/NFR-8 host checks | hard fail |
+| Nightly (stack) | Integration + e2e + NFR-1/NFR-6/NFR-10 | hard fail on regression |
+| Per-milestone (manual) | NFR-2/NFR-4/NFR-5/NFR-9 on real devices | review sign-off |

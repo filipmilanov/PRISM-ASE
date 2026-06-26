@@ -6,19 +6,22 @@ Repo-root test tree, organised by test level. It mirrors the strategy in the wik
 ```
 tests/
 ├── frontend/       Unit + component tests — one subfolder per UI panel / area
+│   ├── config-diff/           config file parse + field-by-field diff (FR-09)
 │   ├── connection/            zenoh router URL resolution, rerun epoch parsing
-│   ├── cone-map/              editorReducer (undo/redo), cone model/colour tables
+│   ├── cone-map/              editorReducer (undo/redo), cone tables, track validation, FSDS import/export
+│   ├── hooks/                 useThrottledState (30 fps batching) via renderHook + fake timers
 │   ├── language-selector/     LanguageSelector component (jsdom interaction)
 │   ├── parameter-editor/      param validation, catalog integrity, AgeLabel (jsdom)
 │   ├── telemetry-view/        normalisation, stamps, SceneState reducer, rerun naming/paths
 │   ├── three-d-visualization/ ENU→three.js transforms, segmentation, segment overrides
-│   └── shared/                cross-panel lib helpers (track fingerprint, contract keys)
+│   └── shared/                track fingerprint, contract keys, + real-contract drift guard
 ├── integration/    Full-stack tests (frontend + Zenoh + adapter + ROS 2) — pytest + Docker
 ├── e2e/            Real-browser user-journey tests — Playwright
 ├── backend/        Catalogue + run guide for the in-package ROS 2 tests (C++ / Python)
-├── nfr/            Non-functional requirement test strategy (markdown)
-├── manual/         Manual UI test protocols (WebGL/visual coverage)
-├── COVERAGE.md     How to read the coverage report (and why the global % is low)
+├── nfr/            Non-functional requirement test strategy + automation roadmap (markdown)
+├── manual/         Manual UI test protocols (WebGL/visual coverage) + README guide + template
+├── COVERAGE.md             How to read the coverage report (and why the global % is low)
+├── VERIFYING-TEST-QUALITY.md   How to judge the tests are meaningful (mutation check, intent map)
 └── coverage/       Generated HTML coverage report (git-ignored)
 ```
 
@@ -26,7 +29,7 @@ tests/
 
 | Level | Owns | Speed | Status |
 |-------|------|-------|--------|
-| **Unit — frontend** (`frontend/`) | Deterministic UI logic in isolation — reducers, validation, coordinate math, normalisation, fingerprinting | ms | **Runnable now — 110 tests, 16 files** |
+| **Unit — frontend** (`frontend/`) | Deterministic UI logic in isolation — reducers, validation, coordinate math, normalisation, fingerprinting, geometry, persistence | ms | **Runnable now — 192 tests, 21 files** |
 | **Component — frontend** (`frontend/`, jsdom) | Render + interaction of leaf components (AgeLabel, LanguageSelector) via testing-library | ms | **Runnable now** (opt-in jsdom per file) |
 | **Unit — backend** (`backend/` → in-package) | Controller/geometry/override logic (GoogleTest), optimizer (pytest) | ms–s | **Existing in `ros2-dv-stack`**; catalogued here |
 | **Integration** (`integration/`) | Components working together over Zenoh; write/read/validation paths | seconds | Skeleton — awaiting stack rewrite |
@@ -44,7 +47,8 @@ the underlying *math* is unit-tested under `frontend/three-d-visualization/`.
 | Component / FR | Where it's tested |
 |----------------|-------------------|
 | FR-02 Parameter validation | `frontend/parameter-editor/` + backend `dv_path_follower` controller tests |
-| FR-03 Cone-map editor | `frontend/cone-map/` (reducer, undo/redo) + manual `test/track-editor-test-doc.md` |
+| FR-03 Cone-map editor | `frontend/cone-map/` (reducer/undo-redo, track validation, FSDS import/export) + manual `parameter-editor`/`track-editor` docs |
+| FR-09 Config diff | `frontend/config-diff/` (parse, normalize, diff, summary) |
 | FR-04 Raceline editing/optimizer | `frontend/three-d-visualization/` (apply paths) + backend `dv_raceline_optimizer` |
 | FR-05 Sector overrides | `frontend/three-d-visualization/segmentOverrideService` **and** backend `test_segment_overrides` (same contract, both ends) |
 | FR-07 3D visualization | `frontend/three-d-visualization/` (transforms/segments) + `manual/3d-visualization-test-doc.md` + `e2e/` |
@@ -62,10 +66,14 @@ the `@/…` → `frontend/src` alias).
 ```bash
 cd frontend
 npm install            # first time, to pull in vitest + testing-library
-npm test               # one-shot run  (vitest run)  -> 110 passing
+npm test               # one-shot run  (vitest run)  -> 192 passing
 npm run test:watch
 npm run test:coverage  # v8 coverage -> tests/coverage/index.html (see ../COVERAGE.md)
 ```
+
+To judge whether the tests are *meaningful* (not just green), see
+[VERIFYING-TEST-QUALITY.md](VERIFYING-TEST-QUALITY.md) — it includes a reproducible
+mutation check that breaks the source and watches the suite go red.
 
 Pure-logic tests run in Vitest's `node` environment; component tests opt into a
 DOM with a `// @vitest-environment jsdom` pragma on the first line. Both live

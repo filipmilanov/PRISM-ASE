@@ -3,6 +3,8 @@ export const ZENOH_CONNECTION_TIMEOUT_MS = 5000
 export const ZENOH_RETRY_DELAY_MS = 5000
 export const ZENOH_REMOTE_API_RESPONSE_TIMEOUT_MS = 30000
 export const ZENOH_SERVICE_CALL_TIMEOUT_MS = 30000
+// Timeout buffer for loading track data
+export const ZENOH_TRACK_LOAD_SERVICE_CALL_TIMEOUT_MS = 90000
 // Buffer for QueryResponseFinal drain over congested TCP link (see ZenohQueryTransport).
 export const ZENOH_QUERY_CLIENT_TIMEOUT_BUFFER_MS = 30000
 // Per-call client timeout.
@@ -38,6 +40,8 @@ export const CROSS_SECTION_LINE_LIFT = 0.05
 export const CROSS_SECTION_HOVER_ZONE_FACTOR = 1.5
 export const CROSS_SECTION_MOVE_EPSILON_SQ = 0.0001
 export const CROSS_SECTION_LINE_WIDTH = 3
+/** Min interval between cross-section hover recomputes (~30 Hz). */
+export const CROSS_SECTION_PROCESS_INTERVAL_MS = 1000 / 30
 export const CENTERLINE_COMPARE_EPSILON = 1e-6
 export const CENTERLINE_CLOSING_DISTANCE_EPSILON = 1e-4
 
@@ -58,6 +62,10 @@ export const PARAM_TYPE = {
   DOUBLE: 3,
   STRING: 4,
 } as const
+
+// Approximate overall width of the car (Validation purpose).
+export const CAR_WIDTH_M = 1.5
+export const CAR_HALF_WIDTH_M = CAR_WIDTH_M / 2
 
 // Track geometry tuning
 export const MIN_SEGMENT_LENGTH_M = 6.0

@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, memo } from 'react'
-import type { MutableRefObject } from 'react'
+import type { MutableRefObject, Ref } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { useSimStatus } from '../../context/useZenohSession'
+import { addFrameCallback } from '../../lib/sharedRaf'
 
 const CONE_PENALTY_SEC = 2
 
@@ -52,11 +53,14 @@ function Field({
   value,
   accent = false,
   dim = false,
+  valueRef,
 }: {
   label: string
   value: string
   accent?: boolean
   dim?: boolean
+  /** Imperative DOM ref for per-frame value updates. */
+  valueRef?: Ref<HTMLSpanElement>
 }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 68 }}>
@@ -73,6 +77,7 @@ function Field({
         {label}
       </Typography>
       <Typography
+        ref={valueRef}
         variant="caption"
         sx={{
           color: accent ? 'primary.main' : dim ? 'grey.600' : 'grey.200',
@@ -116,7 +121,13 @@ export const LapTimer = memo(function LapTimer({
   // dooCounter baseline: subtracted to get the effective count since last reset.
   const dooBaseRef = useRef(0)
 
-  const [currentSec, setCurrentSec] = useState(0)
+  // Current/Total change every frame. Values held in refs, written to the
+  // DOM imperatively. React re-renders only on lap completion, pause, reset.
+  const currentSecRef = useRef(0)
+  const currentValueRef = useRef<HTMLSpanElement>(null)
+  const totalValueRef = useRef<HTMLSpanElement>(null)
+  // Mirror of the completed-laps sum so the rAF tick can compute "Total" without React state.
+  const completedSumRef = useRef(0)
   const [completedTimes, setCompletedTimes] = useState<number[]>([])
   // Tracks whether timing has ever started since the last reset; drives lap number display.
   const [hasStarted, setHasStarted] = useState(false)
@@ -143,7 +154,7 @@ export const LapTimer = memo(function LapTimer({
     timingActiveRef.current = false
     prevFloorRef.current = -2
     dooBaseRef.current = dooCounterRef.current
-    setCurrentSec(0)
+    currentSecRef.current = 0
     setCompletedTimes([])
     setHasStarted(false)
     // dooCounterRef is a stable ref — intentionally omitted from deps.
@@ -156,7 +167,7 @@ export const LapTimer = memo(function LapTimer({
       simRunStartRef.current = null
       timingActiveRef.current = false
       prevFloorRef.current = -2
-      setCurrentSec(0)
+      currentSecRef.current = 0
       setCompletedTimes([])
       setHasStarted(false)
       return
@@ -175,7 +186,7 @@ export const LapTimer = memo(function LapTimer({
     }
 
     if (floor < prev) {
-      setCurrentSec(0)
+      currentSecRef.current = 0
       setCompletedTimes([])
       startLap()
       prevFloorRef.current = floor
@@ -213,16 +224,20 @@ export const LapTimer = memo(function LapTimer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPaused])
 
-  // Refresh the display every animation frame so the value tracks the sim
-  // clock as closely as possible.
+  // Update the display every frame via DOM writes.
   useEffect(() => {
-    let id: number
     const tick = () => {
-      if (timingActiveRef.current) setCurrentSec(getElapsedSec())
-      id = requestAnimationFrame(tick)
+      if (timingActiveRef.current) {
+        const sec = getElapsedSec()
+        currentSecRef.current = sec
+        if (currentValueRef.current) currentValueRef.current.textContent = formatTime(sec)
+        if (totalValueRef.current) {
+          totalValueRef.current.textContent = formatTime(completedSumRef.current + sec)
+        }
+      }
     }
-    id = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(id)
+    // Use the shared app-wide rAF loop, not a private one.
+    return addFrameCallback(tick)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -230,7 +245,12 @@ export const LapTimer = memo(function LapTimer({
   const hasData = hasStarted && laps >= 0
   const lastSec = completedTimes.length > 0 ? completedTimes[completedTimes.length - 1] : null
   const bestSec = completedTimes.length > 0 ? Math.min(...completedTimes) : null
-  const totalSec = completedTimes.reduce((sum, t) => sum + t, 0) + currentSec
+  const completedSum = completedTimes.reduce((sum, t) => sum + t, 0)
+  // Keep the rAF tick's view of the completed-laps sum current.
+  completedSumRef.current = completedSum
+  // Initial render values; the rAF tick overwrites these two digits each frame.
+  const currentSec = currentSecRef.current
+  const totalSec = completedSum + currentSec
 
   const effectiveDooCount = Math.max(0, dooCounter - dooBaseRef.current)
   const totalPenaltySec = effectiveDooCount * CONE_PENALTY_SEC
@@ -291,7 +311,12 @@ export const LapTimer = memo(function LapTimer({
       <Box sx={PILL_SX}>
         <Field label="Lap" value={lapNumber !== null ? String(lapNumber) : '—'} dim={!hasData} />
         <Box sx={DIVIDER_SX} />
-        <Field label="Current" value={hasData ? formatTime(currentSec) : '—'} dim={!hasData} />
+        <Field
+          label="Current"
+          value={hasData ? formatTime(currentSec) : '—'}
+          dim={!hasData}
+          valueRef={currentValueRef}
+        />
         <Box sx={DIVIDER_SX} />
         <Field
           label="Last"
@@ -305,7 +330,12 @@ export const LapTimer = memo(function LapTimer({
           accent={bestSec !== null}
         />
         <Box sx={DIVIDER_SX} />
-        <Field label="Total" value={hasData ? formatTime(totalSec) : '—'} dim={!hasData} />
+        <Field
+          label="Total"
+          value={hasData ? formatTime(totalSec) : '—'}
+          dim={!hasData}
+          valueRef={totalValueRef}
+        />
       </Box>
     </Box>
   )

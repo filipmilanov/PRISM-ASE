@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { Line } from '@react-three/drei'
 import { enuPositionToThree } from './coords'
 import { computeTrackBordersInThree, createClosedLoopPoints } from './trackBorders'
+import { extractOutlines, type ConeBoundaryModel } from './coneBorders'
 import type { Vec3 } from '../../zenoh/types'
 import {
   BORDER_COLOR,
@@ -17,6 +18,7 @@ interface TrackLinesProps {
   halfWidth: number
   showBorders?: boolean
   racelineLineWidth?: number
+  coneBoundaries?: ConeBoundaryModel | null
 }
 
 /**
@@ -29,20 +31,26 @@ export const TrackLines = memo(function TrackLines({
   halfWidth,
   showBorders = true,
   racelineLineWidth,
+  coneBoundaries,
 }: TrackLinesProps) {
   const { threeRaceline, leftBorder, rightBorder } = useMemo(() => {
     const raceline = createClosedLoopPoints(racelinePoints.map((p) => enuPositionToThree(p)))
-    const centerline = createClosedLoopPoints(centerlinePoints.map((p) => enuPositionToThree(p)))
-    if (!showBorders || centerline.length < 2 || halfWidth <= 0) {
+    if (!showBorders || centerlinePoints.length < 2 || halfWidth <= 0) {
       return {
         threeRaceline: raceline,
         leftBorder: [] as THREE.Vector3[],
         rightBorder: [] as THREE.Vector3[],
       }
     }
+    // Use cone-derived outlines when available.
+    if (coneBoundaries) {
+      const { leftBorder, rightBorder } = extractOutlines(coneBoundaries)
+      return { threeRaceline: raceline, leftBorder, rightBorder }
+    }
+    const centerline = createClosedLoopPoints(centerlinePoints.map((p) => enuPositionToThree(p)))
     const { leftBorder, rightBorder } = computeTrackBordersInThree(centerline, halfWidth)
     return { threeRaceline: raceline, leftBorder, rightBorder }
-  }, [centerlinePoints, racelinePoints, halfWidth, showBorders])
+  }, [centerlinePoints, racelinePoints, halfWidth, showBorders, coneBoundaries])
 
   if (threeRaceline.length < 2) return null
 

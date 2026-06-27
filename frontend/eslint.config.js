@@ -7,7 +7,12 @@ import prettier from 'eslint-config-prettier'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores([
+    'dist',
+    'src/components/telemetry-view/rerun/wasm/encoder/pkg/**',
+    'src/components/telemetry-view/rerun/wasm/prism_rerun_wasm_encoder.d.ts',
+    'src/components/telemetry-view/rerun/wasm/prism_rerun_wasm_encoder_bg.wasm.d.ts',
+  ]),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

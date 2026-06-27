@@ -364,7 +364,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
     }, [])
 
     const fitTrackInView = useCallback(
-      (centerline: Vec3[], halfWidth: number) => {
+      (centerline: Vec3[], halfWidth: number, preserveAzimuth?: boolean) => {
         if (centerline.length < 2) return
         const ctrl = controlsRef.current
         if (!ctrl) return
@@ -385,6 +385,12 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
             : centerThree
 
         const aspect = gl.domElement.clientWidth / gl.domElement.clientHeight
+
+        // Preserve the current rotation about the world up-axis.
+        const currentAzimuth = preserveAzimuth
+          ? Math.atan2(camera.position.x - ctrl.target.x, camera.position.z - ctrl.target.z)
+          : undefined
+
         const fit = computeTrackFit(
           pts,
           perspCam.fov,
@@ -392,6 +398,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           perspCam.projectionMatrix,
           ORBIT_MIN_DISTANCE,
           ORBIT_MAX_DISTANCE,
+          currentAzimuth,
         )
         if (!fit) return
 
@@ -404,9 +411,24 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           new THREE.Vector3(),
         )
         camera.up.set(0, 1, 0)
-        ctrl.target.set(fit.targetX, 0, fit.targetZ)
-        camera.position.copy(camPos)
-        ctrl.update()
+
+        if (preserveAzimuth) {
+          // Eased interpolation via the free-camera restore transition.
+          const t = freeRestoreRef.current
+          t.fromPos.copy(camera.position)
+          t.fromTarget.copy(ctrl.target)
+          t.toPos.copy(camPos)
+          t.toTarget.set(fit.targetX, 0, fit.targetZ)
+          t.currentPos.copy(t.fromPos)
+          t.currentTarget.copy(t.fromTarget)
+          t.active = true
+          // Cancel any in-flight view transition.
+          viewTransitionRef.current.active = false
+        } else {
+          ctrl.target.set(fit.targetX, 0, fit.targetZ)
+          camera.position.copy(camPos)
+          ctrl.update()
+        }
       },
       [camera, gl],
     )
@@ -427,7 +449,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         default: {
           // free
           const cl = centerlineRef.current
-          if (cl && cl.length >= 2) fitTrackInView(cl, halfWidthRef.current ?? 0)
+          if (cl && cl.length >= 2) fitTrackInView(cl, halfWidthRef.current ?? 0, true)
         }
       }
     }, [beginViewTransition, fitOverview, fitTrackInView])

@@ -162,7 +162,7 @@ export const ViewerParamPanel = memo(function ViewerParamPanel({
   )
 })
 
-function ParamRow({
+const ParamRow = memo(function ParamRow({
   spec,
   liveValue,
   override,
@@ -213,4 +213,4 @@ function ParamRow({
       </Typography>
     </Box>
   )
-}
+})

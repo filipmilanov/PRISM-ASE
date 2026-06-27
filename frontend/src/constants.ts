@@ -40,6 +40,8 @@ export const CROSS_SECTION_LINE_LIFT = 0.05
 export const CROSS_SECTION_HOVER_ZONE_FACTOR = 1.5
 export const CROSS_SECTION_MOVE_EPSILON_SQ = 0.0001
 export const CROSS_SECTION_LINE_WIDTH = 3
+/** Min interval between cross-section hover recomputes (~30 Hz). */
+export const CROSS_SECTION_PROCESS_INTERVAL_MS = 1000 / 30
 export const CENTERLINE_COMPARE_EPSILON = 1e-6
 export const CENTERLINE_CLOSING_DISTANCE_EPSILON = 1e-4
 

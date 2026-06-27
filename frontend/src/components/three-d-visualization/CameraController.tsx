@@ -98,7 +98,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
 
     const [internalMode, setInternalMode] = useState<CameraMode>(() => persisted?.mode ?? 'free')
     const controlsRef = useRef<OrbitControlsImpl>(null)
-    const { camera, gl } = useThree((s) => ({ camera: s.camera, gl: s.gl }))
+    const { camera, gl, invalidate } = useThree((s) => ({ camera: s.camera, gl: s.gl, invalidate: s.invalidate }))
 
     const mode = forceMode ?? internalMode
 
@@ -539,10 +539,12 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           mouseStateRef.current.isDragging = true
           mouseStateRef.current.lastX = e.clientX
           mouseStateRef.current.lastY = e.clientY
+          invalidate()
         } else if (m === 'overview') {
           overviewStateRef.current.isDragging = true
           overviewStateRef.current.lastX = e.clientX
           overviewStateRef.current.lastY = e.clientY
+          invalidate()
         }
         canvas.setPointerCapture(e.pointerId)
       }
@@ -558,6 +560,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           ms.lastY = e.clientY
           ms.phi -= dx * 0.005
           ms.theta = Math.max(0.01, Math.min(Math.PI / 2, ms.theta - dy * 0.005))
+          invalidate()
         } else if (m === 'overview') {
           const ov = overviewStateRef.current
           if (!ov.isDragging) return
@@ -569,6 +572,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           const speed = ov.height * 0.002
           ov.panX -= dx * speed
           ov.panZ -= dy * speed
+          invalidate()
         }
       }
 
@@ -587,12 +591,14 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
             CHASE_RADIUS_MIN,
             Math.min(CHASE_RADIUS_MAX, ms.radius + e.deltaY * 0.1),
           )
+          invalidate()
         } else if (m === 'overview') {
           const ov = overviewStateRef.current
           ov.height = Math.max(
             OVERVIEW_HEIGHT_MIN,
             Math.min(OVERVIEW_HEIGHT_MAX, ov.height * (1 + e.deltaY * 0.001)),
           )
+          invalidate()
         }
       }
 
@@ -642,6 +648,8 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           camera.position.copy(t.toPos)
           ctrl.target.copy(t.toTarget)
           t.active = false
+        } else {
+          invalidate()
         }
         ctrl.enabled = false
         ctrl.update()
@@ -687,6 +695,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
             camera.quaternion.copy(vt.quat)
             ctrl.target.copy(_lookTarget)
             ctrl.enabled = false
+            invalidate()
             return
           }
         }

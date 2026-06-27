@@ -1,8 +1,8 @@
-import { useRef, useState, useMemo, useCallback, useEffect, Suspense } from 'react'
+import { useRef, useState, useMemo, useCallback, useEffect, useLayoutEffect, Suspense } from 'react'
 import type { MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import * as THREE from 'three'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import Menu from '@mui/material/Menu'
@@ -113,6 +113,7 @@ interface ThreeDSceneProps {
   resetGeneration: number
   telemetry: TelemetrySnapshot | null
   simTimeSecRef: MutableRefObject<number>
+  invalidateRef: MutableRefObject<(() => void) | null>
 }
 
 export function ThreeDScene({
@@ -125,6 +126,7 @@ export function ThreeDScene({
   resetGeneration,
   telemetry,
   simTimeSecRef,
+  invalidateRef,
 }: ThreeDSceneProps) {
   const { t } = useTranslation()
   const ctx = useTrackData()
@@ -149,6 +151,18 @@ export function ThreeDScene({
   )
   const [drivenPathEnabled, setDrivenPathEnabled] = useState(() => loadDrivenPathEnabled())
   const drivenPathBufferRef = useRef<DrivenPathBuffer>(createDrivenPathBuffer())
+
+  // Stop the render loop while the tab is hidden. With frameloop="demand", new
+  // frames are only produced when invalidate() is called (by InvalidateBridge
+  // when Zenoh data arrives, or by useFrame callbacks during animations).
+  const [docHidden, setDocHidden] = useState(
+    () => typeof document !== 'undefined' && document.hidden,
+  )
+  useEffect(() => {
+    const onVisibility = () => setDocHidden(document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
   const { setMode: setTrackDataMode, refreshOptimizerStatus } = ctx
 
   // Always-current snapshots for the unmount/pagehide save (avoid stale closures).
@@ -536,12 +550,9 @@ export function ThreeDScene({
       }}
     >
       <Canvas
-        // Cap the device pixel ratio: the scene is fragment-heavy (fog, shadows,
-        // transparency, the full-screen grid shader), so rendering at native 2–3×
-        // DPR on hi-DPI screens roughly quadruples shaded pixels for little visual
-        // gain. 1.5 keeps it crisp while protecting frame rate.
+        // Cap device pixel ratio at 1.5. The scene is fragment-heavy.
         dpr={[1, 1.5]}
-        frameloop="always"
+        frameloop={docHidden ? 'never' : 'demand'}
         gl={{
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: TONE_MAPPING_EXPOSURE,
@@ -556,6 +567,7 @@ export function ThreeDScene({
         style={{ display: 'block', height: '100%', width: '100%' }}
       >
         {/* Defer all rendering until GLB assets are loaded. */}
+        <InvalidateBridge invalidateRef={invalidateRef} />
         <Suspense fallback={<LoadingSpinner />}>
           {/* First useFrame in the tree: updates the shared smoothed car pose
               before the car mesh and chase camera read it the same frame. */}
@@ -879,4 +891,21 @@ function computeCenterlineLength(centerline: Vec3[]): number {
   }
 
   return length
+}
+
+/** Writes R3F's invalidate() into a ref so the parent can trigger renders when
+ *  Zenoh data arrives (frameloop="demand" bootstrap). Must be a child of Canvas. */
+function InvalidateBridge({
+  invalidateRef,
+}: {
+  invalidateRef: MutableRefObject<(() => void) | null>
+}) {
+  const { invalidate } = useThree()
+  useLayoutEffect(() => {
+    invalidateRef.current = invalidate
+    return () => {
+      invalidateRef.current = null
+    }
+  }, [invalidate, invalidateRef])
+  return null
 }

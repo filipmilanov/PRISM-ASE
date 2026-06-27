@@ -40,7 +40,7 @@ function fmt(value: number | null | undefined, decimals: number): string {
   return value.toFixed(decimals)
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+const Row = memo(function Row({ label, value }: { label: string; value: string }) {
   return (
     <Box
       sx={{
@@ -72,7 +72,7 @@ function Row({ label, value }: { label: string; value: string }) {
       </Typography>
     </Box>
   )
-}
+})
 
 export const TelemetryHUD = memo(function TelemetryHUD({ telemetry }: TelemetryHUDProps) {
   const { t } = useTranslation()

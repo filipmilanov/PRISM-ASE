@@ -72,6 +72,7 @@ export function computeTrackFit(
   projectionMatrix: THREE.Matrix4,
   minDist: number,
   maxDist: number,
+  fixedAzimuth?: number,
 ): TrackFitResult | null {
   if (points.length < 2 || !Number.isFinite(aspect) || aspect <= 0) return null
 
@@ -85,27 +86,16 @@ export function computeTrackFit(
   cx /= points.length
   cz /= points.length
 
-  // Azimuth via PCA of the XZ footprint: align the long axis with the screen.
-  let cxx = 0
-  let cxz = 0
-  let czz = 0
+  // Bound footprint radius for sanity checks.
   let maxR2 = 0
   for (const p of points) {
     const dx = p.x - cx
     const dz = p.z - cz
-    cxx += dx * dx
-    cxz += dx * dz
-    czz += dz * dz
     const r2 = dx * dx + dz * dz
     if (r2 > maxR2) maxR2 = r2
   }
   const radius = Math.sqrt(maxR2)
   if (radius < FIT_MIN_TRACK_RADIUS) return null
-
-  // Major-axis angle of the XZ covariance matrix.
-  const theta = 0.5 * Math.atan2(2 * cxz, cxx - czz)
-  // Align screen-right with the major axis: ψ = −θ.
-  let azimuth = Math.atan2(-Math.sin(theta), Math.cos(theta))
 
   // Oriented extents: EH along screen-right, EV along screen-depth (into view).
   const orientedExtents = (psi: number): { eh: number; ev: number } => {
@@ -130,15 +120,47 @@ export function computeTrackFit(
     return { eh: hMax - hMin, ev: vMax - vMin }
   }
 
-  let { eh, ev } = orientedExtents(azimuth)
-  // Swap axes if the track's long axis doesn't match the longer canvas dimension.
-  const wantLongHorizontal = aspect >= 1
-  const longIsHorizontal = eh >= ev
-  if (longIsHorizontal !== wantLongHorizontal) {
-    azimuth += Math.PI / 2
-    const swapped = orientedExtents(azimuth)
-    eh = swapped.eh
-    ev = swapped.ev
+  let azimuth: number
+  let eh: number
+  let ev: number
+
+  if (fixedAzimuth !== undefined) {
+    // Fixed azimuth: only optimize elevation and distance.
+    azimuth = fixedAzimuth
+    const extents = orientedExtents(azimuth)
+    eh = extents.eh
+    ev = extents.ev
+  } else {
+    // Azimuth via PCA of the XZ footprint: align the long axis with the screen.
+    let cxx = 0
+    let cxz = 0
+    let czz = 0
+    for (const p of points) {
+      const dx = p.x - cx
+      const dz = p.z - cz
+      cxx += dx * dx
+      cxz += dx * dz
+      czz += dz * dz
+    }
+
+    // Major-axis angle of the XZ covariance matrix.
+    const theta = 0.5 * Math.atan2(2 * cxz, cxx - czz)
+    // Align screen-right with the major axis: ψ = −θ.
+    azimuth = Math.atan2(-Math.sin(theta), Math.cos(theta))
+
+    const extents = orientedExtents(azimuth)
+    eh = extents.eh
+    ev = extents.ev
+
+    // Swap axes if the track's long axis doesn't match the longer canvas dimension.
+    const wantLongHorizontal = aspect >= 1
+    const longIsHorizontal = eh >= ev
+    if (longIsHorizontal !== wantLongHorizontal) {
+      azimuth += Math.PI / 2
+      const swapped = orientedExtents(azimuth)
+      eh = swapped.eh
+      ev = swapped.ev
+    }
   }
 
   // Elevation: match projected aspect (≈ EH / (EV · sin φ)) to canvas aspect.

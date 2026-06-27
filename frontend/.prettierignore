@@ -1,3 +1,8 @@
 dist
 node_modules
+src/components/telemetry-view/rerun/wasm/encoder/pkg/
+src/components/telemetry-view/rerun/wasm/encoder/target/
+src/components/telemetry-view/rerun/wasm/prism_rerun_wasm_encoder.js
+src/components/telemetry-view/rerun/wasm/prism_rerun_wasm_encoder.d.ts
+src/components/telemetry-view/rerun/wasm/prism_rerun_wasm_encoder_bg.wasm.d.ts
 

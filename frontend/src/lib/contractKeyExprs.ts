@@ -36,6 +36,8 @@ export type AllKeyExpressions = {
   resetSimulation: string
   /** Simulation control: load a procedurally generated random track */
   loadRandomTrack: string
+  /** Simulation control: load an explicit track definition JSON */
+  loadTrack?: string
   /** Topic: simulation status (connected + paused) */
   simStatus: string
 }
@@ -74,6 +76,7 @@ export function contractKeyExprs(contract: ProtocolContract | null): AllKeyExpre
     pauseSimulation: req(services['/fsds/prism/pause_simulation'], 'pauseSimulation'),
     resetSimulation: req(services['/fsds/prism/reset_simulation'], 'resetSimulation'),
     loadRandomTrack: req(services['/fsds/prism/load_random_track'], 'loadRandomTrack'),
+    loadTrack: services['/fsds/prism/load_track'],
     simStatus: req(topics['/fsds/prism/status'], 'simStatus'),
   }
 }

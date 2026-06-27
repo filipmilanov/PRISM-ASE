@@ -1,6 +1,15 @@
 import { parse } from '@foxglove/rosmsg'
 import { MessageReader as FoxgloveReader } from '@foxglove/rosmsg2-serialization'
 import { SCHEMAS } from '../generated/schemas'
+import { packTrackMessage, packedTrackTransferables } from '../lib/trackPacking'
+
+const TRACK_SCHEMA = 'fs_msgs/Track'
+
+// The app tsconfig uses the DOM lib (not WebWorker), so `self` is typed as Window
+// whose postMessage does not accept a transfer list. Narrow to the worker signature.
+const workerScope = self as unknown as {
+  postMessage: (message: unknown, transfer?: Transferable[]) => void
+}
 
 // Preload all readers at startup (stateless, cached).
 const readerCache = new Map<string, FoxgloveReader>()
@@ -33,38 +42,52 @@ interface DecodeRequest {
   buffer: ArrayBuffer
 }
 
-interface DecodeResponse {
+/** Decode fs_msgs/Track and pack it into transferable typed arrays in one hop,
+ *  so the main thread never pays a structured clone for the Track result. */
+interface DecodeTrackRequest {
   id: number
-  type: 'decode-result'
-  schemaName: string
-  success: boolean
-  result?: unknown
-  error?: string
+  type: 'decode-track'
+  buffer: ArrayBuffer
 }
 
-// Request handler
-self.onmessage = (event: MessageEvent<DecodeRequest>) => {
-  const { id, schemaName, buffer } = event.data
+type WorkerRequest = DecodeRequest | DecodeTrackRequest
 
+// Request handler
+self.onmessage = (event: MessageEvent<WorkerRequest>) => {
+  const msg = event.data
+
+  if (msg.type === 'decode-track') {
+    try {
+      const reader = getReader(TRACK_SCHEMA)
+      const decoded = reader.readMessage(new Uint8Array(msg.buffer))
+      const packed = packTrackMessage(decoded)
+      workerScope.postMessage(
+        { id: msg.id, type: 'track-result', success: true, packed },
+        packedTrackTransferables(packed),
+      )
+    } catch (err) {
+      workerScope.postMessage({
+        id: msg.id,
+        type: 'track-result',
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+      })
+    }
+    return
+  }
+
+  const { id, schemaName, buffer } = msg
   try {
     const reader = getReader(schemaName)
     const result = reader.readMessage(new Uint8Array(buffer))
-    const response: DecodeResponse = {
-      id,
-      type: 'decode-result',
-      schemaName,
-      success: true,
-      result,
-    }
-    self.postMessage(response)
+    workerScope.postMessage({ id, type: 'decode-result', schemaName, success: true, result })
   } catch (err) {
-    const response: DecodeResponse = {
+    workerScope.postMessage({
       id,
       type: 'decode-result',
       schemaName,
       success: false,
       error: err instanceof Error ? err.message : String(err),
-    }
-    self.postMessage(response)
+    })
   }
 }

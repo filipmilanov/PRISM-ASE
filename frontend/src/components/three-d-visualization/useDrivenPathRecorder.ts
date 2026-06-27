@@ -6,6 +6,13 @@ import { DRIVEN_PATH_MIN_SAMPLE_DISTANCE_M } from '../../constants'
 
 const COMPACT_DISCARDED_SAMPLE_THRESHOLD = 256
 
+/**
+ * Safety cap: maximum active samples in the buffer.  At ~60 fps this gives
+ * ~100 s of driving — well over one lap — before the fallback trim kicks in.
+ * Prevents unbounded growth when {@link trimByProgress} is gated (e.g. laps < 0).
+ */
+const MAX_ACTIVE_SAMPLES = 6000
+
 export interface DrivenPathSample {
   x: number
   y: number
@@ -86,12 +93,13 @@ export const DrivenPathRecorder = memo(function DrivenPathRecorder({
     const last = buf.samples[buf.samples.length - 1]
     const manhattan = Math.abs(pos.x - last.x) + Math.abs(pos.z - last.z)
     if (manhattan < DRIVEN_PATH_MIN_SAMPLE_DISTANCE_M) {
-      trimByProgress(buf, laps)
+      if (laps >= 0) trimByProgress(buf, laps)
       return
     }
 
     buf.samples.push({ x: pos.x, y: pos.y, z: pos.z, lapsKey: laps })
-    trimByProgress(buf, laps)
+    if (laps >= 0) trimByProgress(buf, laps)
+    trimByCount(buf)
     buf.version++
   })
 
@@ -125,6 +133,15 @@ function trimByProgress(buf: DrivenPathBuffer, currentLaps: number): void {
     buf.version++
     compactDiscardedSamples(buf)
   }
+}
+
+/** Fallback trim: keep at most {@link MAX_ACTIVE_SAMPLES} active samples. */
+function trimByCount(buf: DrivenPathBuffer): void {
+  const excess = getActiveSampleCount(buf) - MAX_ACTIVE_SAMPLES
+  if (excess <= 0) return
+  buf.startIndex += excess
+  buf.version++
+  compactDiscardedSamples(buf)
 }
 
 function compactDiscardedSamples(buf: DrivenPathBuffer): void {

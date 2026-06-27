@@ -126,6 +126,7 @@
     "overviewCamera": "Vogelperspektive",
     "switchToEditor": "Zum Editor wechseln",
     "switchToViewer": "Zum Betrachter wechseln",
+    "cameraDisabledInEditor": "Kamerasteuerung im Editor-Modus deaktiviert",
     "segmentParamTuning": "Parameter-Abstimmung",
     "segments": "Segmente",
     "noSegmentSelected": "Segment auswählen, um Parameter abzustimmen",
@@ -322,47 +323,74 @@
       "imported": "Importierte Daten"
     },
     "import": "Importieren",
+    "importFromFile": "Aus Datei importieren",
+    "importFromSimulator": "Aus Simulator importieren",
     "export": "Exportieren",
+    "exportToFile": "In Datei exportieren",
     "reset": "Zurücksetzen",
     "edit": "Bearbeiten",
     "noData": "Keine Daten",
     "visibility": "Sichtbarkeit",
-    "cones": "Pylonen",
+    "cones": "Kegel",
     "track": "Strecke",
     "undo": "Rückgängig",
     "redo": "Wiederholen",
     "delete": "Löschen",
+    "deleteCone": "Kegel löschen",
+    "addCone": "Kegel hinzufügen",
     "move": "Verschieben",
     "moveHint": {
-      "tapPosition": "Tippen Sie auf die neue Position auf dem Boden",
+      "tapPosition": "Tippe auf die neue Position auf dem Boden",
       "enablePlace": "Klicken zum Platzieren aktivieren",
-      "selectFirst": "Zuerst eine Pylone auswählen"
+      "selectFirst": "Zuerst einen Kegel auswählen"
     },
     "resetOptions": {
-      "cones": "Pylonen",
-      "trackingLine": "Streckenlinie",
+      "cones": "Kegel",
+      "trackingLine": "Centerline",
       "camera": "Kamera"
     },
     "deleteDialog": {
-      "title": "Ausgewählte Pylone löschen?",
-      "description": "Dadurch wird die ausgewählte Pylone dauerhaft von der Karte entfernt.",
+      "title": "Ausgewählten Kegel löschen?",
+      "description": "Dadurch wird der ausgewählte Kegel dauerhaft von der Karte entfernt.",
       "doNotAskAgain": "Nicht erneut fragen",
       "cancel": "Abbrechen",
       "confirm": "Löschen"
     },
+    "sendDialog": {
+      "title": "Strecke an Simulator senden?",
+      "description": "Der Simulator wird zurückgesetzt, bevor diese Strecke geladen wird.",
+      "doNotAskAgain": "Nicht erneut fragen",
+      "cancel": "Abbrechen",
+      "confirm": "Senden"
+    },
     "toast": {
       "exportSuccess": "Export erfolgreich abgeschlossen.",
-      "trackOutsideCones": "Export nicht möglich: Die Streckenlinie kreuzt die Pylonengrenze. Halten Sie sie innerhalb der Pylonen.",
+      "trackOutsideCones": "Export nicht möglich: Die Streckenlinie kreuzt die Kegelgrenze. Sie muss innerhalb der Kegel bleiben.",
+      "trackTooCloseToCones": "Export nicht möglich: Die Streckenlinie verläuft zu nah an einem Kegel — das Fahrzeug würde ihn berühren. Ein größerer Abstand zu den Kegeln muss eingehalten werden.",
       "trackHasLoop": "Export nicht möglich: Die Streckenlinie überschneidet sich selbst. Schleifen sind nicht erlaubt.",
-      "coneOverlap": "Pylone kann dort nicht platziert werden: Sie würde eine andere Pylone überlappen.",
-      "blueNotLeft": "Export nicht möglich: Blaue Pylonen müssen auf der linken Seite der Strecke sein.",
-      "yellowNotRight": "Export nicht möglich: Gelbe Pylonen müssen auf der rechten Seite der Strecke sein.",
-      "orangeNotOnStart": "Export nicht möglich: Orange Pylonen müssen auf der Start-Ziel-Linie sein.",
+      "coneOverlap": "Kegel kann dort nicht platziert werden: Er würde einen anderen Kegel überlappen.",
+      "blueNotLeft": "Export nicht möglich: Blaue Kegel müssen auf der linken Seite der Strecke sein.",
+      "yellowNotRight": "Export nicht möglich: Gelbe Kegel müssen auf der rechten Seite der Strecke sein.",
+      "orangeNotOnStart": "Start/Ziel-Linie kann nicht berechnet werden: Große orange Kegel zu weit auseinander platziert.",
+      "notEnoughBigOrangeCones": "Start/Ziel-Linie kann nicht berechnet werden: Mindestens 2 große orange Kegel erforderlich.",
+      "bigOrangeConesMissingSide": "Export nicht möglich: Große orange Kegel müssen auf beiden Seiten der Strecke platziert sein.",
       "missingTrack": "Ungültige Importdatei. Streckendaten fehlen.",
       "invalidFile": "Ungültige Importdatei.",
-      "importedConesAndTrack": "{{cones}} Pylonen und {{points}} Streckenpunkte importiert.",
+      "importedConesAndTrack": "{{cones}} Kegel und {{points}} Streckenpunkte importiert.",
       "importedTrack": "{{points}} Streckenpunkte importiert.",
-      "importFailed": "Import der JSON-Datei fehlgeschlagen."
-    }
+      "importFailed": "Import der JSON-Datei fehlgeschlagen.",
+      "simulatorNoData": "Keine Streckendaten vom Simulator verfügbar.",
+      "drag": {
+        "trackOutsideCones": "Anwenden nicht möglich: Die Streckenlinie kreuzt die Kegelgrenze. Sie muss innerhalb der Kegel bleiben.",
+        "trackTooCloseToCones": "Anwenden nicht möglich: Die Streckenlinie verläuft zu nah an einem Kegel — das Fahrzeug würde ihn berühren. Ein größerer Abstand zu den Kegeln muss eingehalten werden.",
+        "trackHasLoop": "Anwenden nicht möglich: Die Streckenlinie überschneidet sich selbst. Schleifen sind nicht erlaubt.",
+        "blueNotLeft": "Anwenden nicht möglich: Blaue Kegel müssen auf der linken Seite der Strecke sein.",
+        "yellowNotRight": "Anwenden nicht möglich: Gelbe Kegel müssen auf der rechten Seite der Strecke sein."
+      },
+      "sendSuccess": "Strecke in den Simulator geladen.",
+      "sendFailed": "Strecke konnte nicht in den Simulator geladen werden.",
+      "sendNotConnected": "Senden nicht möglich: keine Verbindung zum Simulator."
+    },
+    "sendToFsds": "An Simulator senden"
   }
 }

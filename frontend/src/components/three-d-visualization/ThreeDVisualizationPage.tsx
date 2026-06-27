@@ -9,7 +9,15 @@ import { useZenohSession } from '../../context/useZenohSession'
 import { TrackDataProvider } from '../../context/TrackDataContext'
 import { contractKeyExprs } from '../../lib/contractKeyExprs'
 import { getReader } from '../../zenoh/cdr'
-import { decodeInWorker } from '../../lib/cdr-worker-client'
+import { decodeTrackInWorker } from '../../lib/cdr-worker-client'
+import {
+  bytesEqual,
+  float32ArrayEqual,
+  packedConesEqual,
+  unpackCenterline,
+  unpackTrackCones,
+  type PackedTrack,
+} from '../../lib/trackPacking'
 import {
   normalizeControlCommand,
   normalizeExtraInfo,
@@ -136,6 +144,7 @@ export function ThreeDVisualizationPage() {
     'nav_msgs/Odometry',
     (raw) => normalizeOdometry(raw).pose,
     () => streamEnabled,
+    { onUpdate: () => invalidateRef.current?.() },
   )
   const carPoseRef = odomRef
 
@@ -151,6 +160,7 @@ export function ThreeDVisualizationPage() {
       return { steering: cmd.steering, throttle: cmd.throttle, brake: cmd.brake }
     },
     () => streamEnabled,
+    { onUpdate: () => invalidateRef.current?.() },
   )
 
   // Second odometry channel feeding the telemetry HUD: decodes the velocity the
@@ -171,6 +181,7 @@ export function ThreeDVisualizationPage() {
       }
     },
     () => streamEnabled,
+    { onUpdate: () => invalidateRef.current?.() },
   )
 
   // Simulation clock seconds — updated on every /clock message; drives LapTimer.
@@ -208,11 +219,19 @@ export function ThreeDVisualizationPage() {
 
   const streamGenerationRef = useRef(0)
   const lastResetGenerationRef = useRef(resetGeneration)
-  const lastCenterlineRef = useRef<Vec3[] | null>(initialTrackState?.centerline ?? null)
   const lastTrackFingerprintRef = useRef<string | null>(initialTrackState?.trackFingerprint ?? null)
+  // Last packed cone arrays pushed to state. Used for a render-dirty check
+  // over live pose, startingPosition, and color without allocating ConeDatum
+  // objects (the fingerprint ignores live pose; see packedConesEqual).
+  const lastPackedConesRef = useRef<{ cones: Float32Array; colors: Int32Array } | null>(null)
+  // Last centerline pushed to state (packed), to detect changes without Vec3[].
+  const lastCenterlineFloatRef = useRef<Float32Array | null>(null)
+  // Last raw Track payload bytes. Skip decoding when a republish is identical.
+  const lastTrackBytesRef = useRef<Uint8Array | null>(null)
   const mountedRef = useRef(true)
   const lastPersistedRef = useRef<string | null>(null)
   const lastCarPosePersistedAtRef = useRef(0)
+  const invalidateRef = useRef<(() => void) | null>(null)
 
   const applyStaticTrackJson = useCallback(
     (trackJson: string) => {
@@ -221,8 +240,11 @@ export function ThreeDVisualizationPage() {
       setLoadedTrackJson(trackJson)
       setConesBatched(() => parsed.cones)
       setCenterline(parsed.centerline)
-      lastCenterlineRef.current = parsed.centerline
       lastTrackFingerprintRef.current = parsed.fingerprint
+      // Invalidate the live-path dirty refs so the next live Track message
+      // re-evaluates against the fresh static track.
+      lastPackedConesRef.current = null
+      lastCenterlineFloatRef.current = null
       setTrackFingerprint(parsed.fingerprint)
     },
     [setConesBatched],
@@ -242,14 +264,60 @@ export function ThreeDVisualizationPage() {
     const streamGeneration = ++streamGenerationRef.current
 
     function subscribeAll() {
-      // Track cones: throttled state + worker decode with in-flight coalescing.
+      // Track cones: worker decode and pack, with in-flight coalescing.
       let coneDecodeInFlight = false
       let conePendingBuffer: ArrayBuffer | null = null
 
+      // Perf counter exposed as `window.__perfTrackSkip` for console inspection.
+      const skipStats: {
+        received: number
+        byteSkipped: number
+        workerDecoded: number
+        coneUnchanged: number
+        stateUpdated: number
+      } = { received: 0, byteSkipped: 0, workerDecoded: 0, coneUnchanged: 0, stateUpdated: 0 }
+      let skipStatsNextLog = 100
+      const logSkipStats = () => {
+        if (skipStats.received < skipStatsNextLog) return
+        skipStatsNextLog = skipStats.received + 100
+      }
+      ;(window as unknown as Record<string, unknown>).__perfTrackSkip = skipStats
+
+      const applyPackedTrack = (packed: PackedTrack) => {
+        if (!mountedRef.current || streamGeneration !== streamGenerationRef.current) return
+
+        // Cones: push only when live pose, startingPosition, or color changed
+        // (a knocked-over cone must still update). Compare on packed arrays.
+        if (packed.coneCount > 0 && !packedConesEqual(lastPackedConesRef.current, packed)) {
+          lastPackedConesRef.current = { cones: packed.cones, colors: packed.colors }
+          const nextCones = unpackTrackCones(packed)
+          setConesBatched(() => nextCones)
+          skipStats.stateUpdated++
+        } else if (packed.coneCount > 0) {
+          skipStats.coneUnchanged++
+        }
+
+        if (packed.fingerprint !== null && packed.fingerprint !== lastTrackFingerprintRef.current) {
+          lastTrackFingerprintRef.current = packed.fingerprint
+          setTrackFingerprint(packed.fingerprint)
+          lastCenterlineFloatRef.current = packed.centerline
+          setCenterline(unpackCenterline(packed))
+          // Live track changed; loadedTrackJson is stale. Drop it so the
+          // optimizer falls back to the current live-derived track.
+          setLoadedTrackJson(null)
+        } else if (
+          packed.centerline.length > 0 &&
+          !float32ArrayEqual(lastCenterlineFloatRef.current, packed.centerline)
+        ) {
+          lastCenterlineFloatRef.current = packed.centerline
+          setCenterline(unpackCenterline(packed))
+        }
+      }
+
       const postConeDecode = (buffer: ArrayBuffer) => {
         coneDecodeInFlight = true
-        void decodeInWorker('fs_msgs/Track', buffer)
-          .then((value) => {
+        void decodeTrackInWorker(buffer)
+          .then((packed) => {
             coneDecodeInFlight = false
             const buf = conePendingBuffer
             conePendingBuffer = null
@@ -257,35 +325,7 @@ export function ThreeDVisualizationPage() {
               postConeDecode(buf)
               return
             }
-            if (!mountedRef.current || streamGeneration !== streamGenerationRef.current) return
-            const raw = value as Record<string, unknown>
-            const nextCones = normalizeTrackCones(raw)
-            if (nextCones.length > 0) {
-              setConesBatched(() => nextCones)
-            }
-            const nextCenterline = extractCenterlinePoints(raw)
-            const nextTrackFingerprint =
-              nextCenterline.length > 0 && nextCones.length > 0
-                ? createTrackFingerprint(nextCenterline, toTrackFingerprintCones(nextCones))
-                : null
-            if (
-              nextTrackFingerprint !== null &&
-              nextTrackFingerprint !== lastTrackFingerprintRef.current
-            ) {
-              lastTrackFingerprintRef.current = nextTrackFingerprint
-              setTrackFingerprint(nextTrackFingerprint)
-              lastCenterlineRef.current = nextCenterline
-              setCenterline(nextCenterline)
-              // Live track changed; loadedTrackJson is stale (from a different track or old cache).
-              // Drop so the optimizer uses the current live-derived track.
-              setLoadedTrackJson(null)
-            } else if (
-              nextCenterline.length > 0 &&
-              !centerlinesEqual(lastCenterlineRef.current, nextCenterline)
-            ) {
-              lastCenterlineRef.current = nextCenterline
-              setCenterline(nextCenterline)
-            }
+            applyPackedTrack(packed)
           })
           .catch((err) => {
             console.warn('[3d-viz] CDR worker decode failed for fs_msgs/Track:', err)
@@ -307,6 +347,15 @@ export function ThreeDVisualizationPage() {
               if (!mountedRef.current || streamGeneration !== streamGenerationRef.current) return
               try {
                 const bytes = sample.payload().toBytes()
+                skipStats.received++
+                logSkipStats()
+                if (bytesEqual(lastTrackBytesRef.current, bytes)) {
+                  skipStats.byteSkipped++
+                  return
+                }
+                lastTrackBytesRef.current = bytes.slice()
+                skipStats.workerDecoded++
+
                 const buffer = (bytes.buffer as ArrayBuffer).slice(
                   bytes.byteOffset,
                   bytes.byteOffset + bytes.byteLength,
@@ -520,6 +569,7 @@ export function ThreeDVisualizationPage() {
           resetGeneration={resetGeneration}
           telemetry={telemetry}
           simTimeSecRef={simTimeSecRef}
+          invalidateRef={invalidateRef}
         />
       </TrackDataProvider>
     </Box>
@@ -534,20 +584,7 @@ function toTrackFingerprintCones(cones: ConeDatum[]): TrackFingerprintCone[] {
   }))
 }
 
-// ---- Track message deserialization ----------------------------------------
-
-interface TrackMessage {
-  track?: Array<{
-    starting_location?: { x?: number; y?: number; z?: number }
-    pose?: {
-      position?: { x?: number; y?: number; z?: number }
-      orientation?: { x?: number; y?: number; z?: number; w?: number }
-    }
-    color?: number
-  }>
-  centerline?: Array<{ x?: number; y?: number; z?: number }>
-}
-
+// ---- Loaded (static) track JSON parsing -----------------------------------
 interface LoadedTrackJson {
   x?: unknown
   y?: unknown
@@ -562,78 +599,6 @@ interface ParsedLoadedTrack {
 }
 
 const IDENTITY_QUAT: Quat = { x: 0, y: 0, z: 0, w: 1 }
-
-// Fast equality: compare length + endpoints to avoid full scans.
-function centerlinesEqual(a: Vec3[] | null, b: Vec3[]): boolean {
-  if (a === null || a.length !== b.length) return false
-  if (a.length === 0) return true
-  const a0 = a[0]
-  const b0 = b[0]
-  const aN = a[a.length - 1]
-  const bN = b[b.length - 1]
-  return (
-    a0.x === b0.x &&
-    a0.y === b0.y &&
-    a0.z === b0.z &&
-    aN.x === bN.x &&
-    aN.y === bN.y &&
-    aN.z === bN.z
-  )
-}
-
-function extractCenterlinePoints(value: Record<string, unknown>): Vec3[] {
-  const msg = value as unknown as TrackMessage
-  const centerline = msg.centerline
-  if (!centerline || !Array.isArray(centerline)) return []
-  return centerline
-    .filter(
-      (p): p is { x: number; y: number; z: number } =>
-        typeof p.x === 'number' && typeof p.y === 'number' && typeof p.z === 'number',
-    )
-    .map((p) => ({ x: p.x, y: p.y, z: p.z }) as Vec3)
-}
-
-function normalizeTrackCones(value: Record<string, unknown>): ConeDatum[] {
-  const msg = value as unknown as TrackMessage
-  const track = msg.track
-  if (!track || !Array.isArray(track)) return []
-
-  const result: ConeDatum[] = []
-  for (const cone of track) {
-    const pos = cone?.pose?.position
-    if (!pos || typeof pos.x !== 'number' || typeof pos.y !== 'number') {
-      continue
-    }
-    const z = typeof pos.z === 'number' ? pos.z : 0
-    const startingPos = cone?.starting_location
-    const hasStartingPos =
-      startingPos &&
-      typeof startingPos.x === 'number' &&
-      typeof startingPos.y === 'number' &&
-      typeof startingPos.z === 'number'
-    const startingPosition: Vec3 = hasStartingPos
-      ? { x: (startingPos as Vec3).x, y: (startingPos as Vec3).y, z: (startingPos as Vec3).z }
-      : { x: pos.x, y: pos.y, z }
-    // Cones can be knocked over; default to upright.
-    const ori = cone?.pose?.orientation
-    const orientation: Quat =
-      ori &&
-      typeof ori.x === 'number' &&
-      typeof ori.y === 'number' &&
-      typeof ori.z === 'number' &&
-      typeof ori.w === 'number'
-        ? { x: ori.x, y: ori.y, z: ori.z, w: ori.w }
-        : IDENTITY_QUAT
-    const color = typeof cone.color === 'number' ? cone.color : FS_CONE_COLOR_UNKNOWN
-    result.push({
-      position: { x: pos.x, y: pos.y, z } as Vec3,
-      startingPosition,
-      orientation,
-      color,
-    })
-  }
-  return result
-}
 
 function parseLoadedTrackJson(trackJson: string): ParsedLoadedTrack | null {
   try {

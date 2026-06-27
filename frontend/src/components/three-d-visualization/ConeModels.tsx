@@ -20,7 +20,8 @@ export interface ConeDatum {
   color: number
 }
 
-type ConePose = { position: Vec3; orientation: Quat }
+/** Subset of ConeDatum used for instanced rendering (live pose only). */
+type ConePose = Pick<ConeDatum, 'position' | 'orientation'>
 
 interface ConeModelsProps {
   cones: ConeDatum[]
@@ -53,7 +54,8 @@ export const ConeModels = memo(function ConeModels({ cones }: ConeModelsProps) {
     }
     for (const cone of cones) {
       if (cone.color in byColor) {
-        byColor[cone.color].push({ position: cone.position, orientation: cone.orientation })
+        // Push directly: we only read position/orientation, no wrapper needed.
+        byColor[cone.color].push(cone)
       }
       // UNKNOWN / unrecognized colors are skipped.
     }

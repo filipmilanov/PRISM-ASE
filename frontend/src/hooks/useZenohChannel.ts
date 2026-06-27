@@ -2,10 +2,13 @@ import { useEffect, useRef, type MutableRefObject } from 'react'
 import { type Sample, type Session, type Subscriber } from '@eclipse-zenoh/zenoh-ts'
 import { getReader } from '../zenoh/cdr'
 import { decodeInWorker } from '../lib/cdr-worker-client'
+import { addFrameCallback } from '../lib/sharedRaf'
 
 export interface ZenohChannelOptions {
   /** Offload CDR deserialization to a Web Worker. Adds ~1 frame latency. */
   useWorker?: boolean | (() => boolean)
+  /** Called after dataRef.current is updated with a newly-decoded value. */
+  onUpdate?: () => void
 }
 
 /** Subscribe to a Zenoh key expression with zero React re-renders: callback → ref → rAF → decode.
@@ -25,6 +28,8 @@ export function useZenohChannel<N>(
   enabledRef.current = enabled
   const normalizeRef = useRef(normalize)
   normalizeRef.current = normalize
+  const onUpdateRef = useRef<(() => void) | undefined>(undefined)
+  onUpdateRef.current = opts.onUpdate
   const useWorker =
     typeof opts.useWorker === 'function' ? opts.useWorker() : (opts.useWorker ?? false)
 
@@ -59,10 +64,9 @@ export function useZenohChannel<N>(
         handler: (sample: Sample) => {
           if (cancelled || gen !== generationRef.current) return
           try {
-            // Copy before storing; Zenoh may reuse the underlying ArrayBuffer.
-            const bytes = sample.payload().toBytes()
-            const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
-            latestPayloadRef.current = new Uint8Array(buffer)
+            // Copy: Zenoh may reuse the backing ArrayBuffer. .slice() on the
+            // already-returned Uint8Array is one allocation.
+            latestPayloadRef.current = sample.payload().toBytes().slice()
           } catch {
             /* ignore malformed payloads */
           }
@@ -102,7 +106,6 @@ export function useZenohChannel<N>(
       return
     }
 
-    let rafId: number
     function poll() {
       const reader = readerRef.current
       const normalizeFn = normalizeRef.current
@@ -124,6 +127,7 @@ export function useZenohChannel<N>(
               .then((raw) => {
                 try {
                   dataRef.current = normalizeFn(raw as Record<string, unknown>)
+                  onUpdateRef.current?.()
                 } catch {
                   /* skip malformed */
                 }
@@ -143,17 +147,17 @@ export function useZenohChannel<N>(
             try {
               const raw = reader.readMessage(payload) as Record<string, unknown>
               dataRef.current = normalizeFn(raw)
+              onUpdateRef.current?.()
             } catch {
               /* skip malformed samples */
             }
           }
         }
       }
-      rafId = requestAnimationFrame(poll)
     }
-    rafId = requestAnimationFrame(poll)
 
-    return () => cancelAnimationFrame(rafId)
+    // Use the shared rAF loop so multiple live channels share one per-frame wakeup.
+    return addFrameCallback(poll)
   }, [session, typeName, useWorker])
 
   return dataRef

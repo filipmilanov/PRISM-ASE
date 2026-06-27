@@ -1,18 +1,24 @@
 import type { ConeColor, ConeData } from './types'
+import type { TrackPoint } from './types'
+import { CONE_COLOR_YELLOW } from './ConeModels'
 
 export type EditorState = {
   cones: ConeData[]
   selectedId: string | null
   activeColor: ConeColor
+  track: TrackPoint[]
 }
 
 export type EditorCommand =
-  | { type: 'setFromLive'; cones: ConeData[] }
+  | { type: 'setFromLive'; cones: ConeData[]; track: TrackPoint[] }
   | { type: 'select'; id: string | null }
   | { type: 'addCone'; cone: ConeData }
   | { type: 'moveCone'; id: string; x: number; y: number; z?: number }
+  | { type: 'commitConeMove'; id: string; origX: number; origY: number; origZ?: number }
   | { type: 'removeCone'; id: string }
   | { type: 'setActiveColor'; color: ConeColor }
+  | { type: 'setTrack'; track: TrackPoint[] }
+  | { type: 'commitTrackChange'; prevTrack: TrackPoint[] }
 
 export type HistoryState = {
   past: EditorState[]
@@ -23,15 +29,15 @@ export type HistoryState = {
 export function initialHistory(): HistoryState {
   return {
     past: [],
-    present: { cones: [], selectedId: null, activeColor: 1 },
+    present: { cones: [], selectedId: null, activeColor: CONE_COLOR_YELLOW, track: [] },
     future: [],
   }
 }
 
-export function resetHistory(cones: ConeData[]): HistoryState {
+export function resetHistory(cones: ConeData[], track: TrackPoint[]): HistoryState {
   return {
     past: [],
-    present: { cones, selectedId: null, activeColor: 1 },
+    present: { cones, selectedId: null, activeColor: CONE_COLOR_YELLOW, track },
     future: [],
   }
 }
@@ -73,7 +79,7 @@ export function apply(history: HistoryState, cmd: EditorCommand): HistoryState {
       if (hasManual) return history
       const nextSelectedId =
         s.selectedId && cmd.cones.some((c) => c.id === s.selectedId) ? s.selectedId : null
-      return push(history, { ...s, cones: cmd.cones, selectedId: nextSelectedId })
+      return push(history, { ...s, cones: cmd.cones, track: cmd.track, selectedId: nextSelectedId })
     }
 
     case 'select':
@@ -88,13 +94,25 @@ export function apply(history: HistoryState, cmd: EditorCommand): HistoryState {
     }
 
     case 'moveCone': {
+      // No undo.
       const idx = s.cones.findIndex((c) => c.id === cmd.id)
       if (idx < 0) return history
       const cone = s.cones[idx]!
-      const moved: ConeData = { ...cone, x: cmd.x, y: cmd.y, z: cmd.z ?? cone.z, source: 'manual' }
       const nextCones = [...s.cones]
-      nextCones[idx] = moved
-      return push(history, { ...s, cones: nextCones })
+      nextCones[idx] = { ...cone, x: cmd.x, y: cmd.y, z: cmd.z ?? cone.z, source: 'manual' }
+      return { ...history, present: { ...s, cones: nextCones } }
+    }
+
+    case 'commitConeMove': {
+      const idx = s.cones.findIndex((c) => c.id === cmd.id)
+      if (idx < 0) return history
+      // Pre-drag state.
+      const cone = s.cones[idx]!
+      const origCone = { ...cone, x: cmd.origX, y: cmd.origY, z: cmd.origZ ?? cone.z }
+      const prevCones = [...s.cones]
+      prevCones[idx] = origCone
+      const prevState: EditorState = { ...s, cones: prevCones }
+      return push({ ...history, present: prevState }, s)
     }
 
     case 'removeCone': {
@@ -106,6 +124,15 @@ export function apply(history: HistoryState, cmd: EditorCommand): HistoryState {
           ? s.selectedId
           : (nextCones.at(-1)?.id ?? null)
       return push(history, { ...s, cones: nextCones, selectedId: nextSelectedId })
+    }
+
+    case 'setTrack':
+      // No undo.
+      return { ...history, present: { ...s, track: cmd.track } }
+
+    case 'commitTrackChange': {
+      const prevState: EditorState = { ...s, track: cmd.prevTrack }
+      return push({ ...history, present: prevState }, s)
     }
   }
 }

@@ -17,6 +17,7 @@ import {
   createClosedLoopPoints,
   getPointAndDirectionAtS,
 } from './trackBorders'
+import { crossSectionAtS, type ConeBoundaryModel } from './coneBorders'
 import type { TrackSegment } from './trackSegments'
 import type { Vec3 } from '../../zenoh/types'
 
@@ -27,6 +28,7 @@ interface SegmentShadingProps {
   hoveredSegmentIndex: number | null
   selectedSegmentIndex: number | null
   activeSegmentIndex: number | null
+  coneBoundaries?: ConeBoundaryModel | null
 }
 
 /** Closed-loop centerline plus arc lengths, segment-independent, computed once. */
@@ -49,6 +51,7 @@ function buildSegmentGeometries(
   halfWidth: number,
   segments: TrackSegment[],
   index: number | null,
+  coneBoundaries?: ConeBoundaryModel | null,
 ): THREE.BufferGeometry[] {
   if (index === null || trackGeom === null || halfWidth <= 0) return []
 
@@ -64,7 +67,15 @@ function buildSegmentGeometries(
 
   return ranges
     .map(([startS, endS]) =>
-      buildStripGeometry(pts, cumulativeLengths, totalLength, halfWidth, startS, endS),
+      buildStripGeometry(
+        pts,
+        cumulativeLengths,
+        totalLength,
+        halfWidth,
+        startS,
+        endS,
+        coneBoundaries,
+      ),
     )
     .filter((geometry): geometry is THREE.BufferGeometry => geometry !== null)
 }
@@ -76,6 +87,7 @@ export const SegmentShading = memo(function SegmentShading({
   hoveredSegmentIndex,
   selectedSegmentIndex,
   activeSegmentIndex,
+  coneBoundaries,
 }: SegmentShadingProps) {
   // Segment-independent: only recomputed when the (static) centerline changes,
   // so an active-segment change doesn't reprocess the whole centerline.
@@ -91,17 +103,29 @@ export const SegmentShading = memo(function SegmentShading({
   const hoveredGeometries = useMemo(
     () =>
       hoveredSegmentIndex !== null && hoveredSegmentIndex !== selectedSegmentIndex
-        ? buildSegmentGeometries(trackGeom, halfWidth, segments, hoveredSegmentIndex)
+        ? buildSegmentGeometries(
+            trackGeom,
+            halfWidth,
+            segments,
+            hoveredSegmentIndex,
+            coneBoundaries,
+          )
         : [],
-    [trackGeom, halfWidth, segments, hoveredSegmentIndex, selectedSegmentIndex],
+    [trackGeom, halfWidth, segments, hoveredSegmentIndex, selectedSegmentIndex, coneBoundaries],
   )
 
   const selectedGeometries = useMemo(
     () =>
       selectedSegmentIndex !== null
-        ? buildSegmentGeometries(trackGeom, halfWidth, segments, selectedSegmentIndex)
+        ? buildSegmentGeometries(
+            trackGeom,
+            halfWidth,
+            segments,
+            selectedSegmentIndex,
+            coneBoundaries,
+          )
         : [],
-    [trackGeom, halfWidth, segments, selectedSegmentIndex],
+    [trackGeom, halfWidth, segments, selectedSegmentIndex, coneBoundaries],
   )
 
   const activeGeometries = useMemo(
@@ -109,9 +133,17 @@ export const SegmentShading = memo(function SegmentShading({
       activeSegmentIndex !== null &&
       activeSegmentIndex !== hoveredSegmentIndex &&
       activeSegmentIndex !== selectedSegmentIndex
-        ? buildSegmentGeometries(trackGeom, halfWidth, segments, activeSegmentIndex)
+        ? buildSegmentGeometries(trackGeom, halfWidth, segments, activeSegmentIndex, coneBoundaries)
         : [],
-    [trackGeom, halfWidth, segments, activeSegmentIndex, hoveredSegmentIndex, selectedSegmentIndex],
+    [
+      trackGeom,
+      halfWidth,
+      segments,
+      activeSegmentIndex,
+      hoveredSegmentIndex,
+      selectedSegmentIndex,
+      coneBoundaries,
+    ],
   )
 
   // Dispose GPU buffers on memo recompute or unmount. Geometries are created
@@ -175,8 +207,17 @@ function buildStripGeometry(
   halfWidth: number,
   startS: number,
   endS: number,
+  coneBoundaries?: ConeBoundaryModel | null,
 ): THREE.BufferGeometry | null {
-  const sections = buildSections(points, cumulativeLengths, totalLength, halfWidth, startS, endS)
+  const sections = buildSections(
+    points,
+    cumulativeLengths,
+    totalLength,
+    halfWidth,
+    startS,
+    endS,
+    coneBoundaries,
+  )
   if (sections.length < 2) return null
 
   const vertices: number[] = []
@@ -210,6 +251,7 @@ function buildSections(
   halfWidth: number,
   startS: number,
   endS: number,
+  coneBoundaries?: ConeBoundaryModel | null,
 ): Array<{ left: THREE.Vector3; right: THREE.Vector3 }> {
   const sampleS = [startS]
   for (let i = 1; i < cumulativeLengths.length - 1; i++) {
@@ -217,6 +259,15 @@ function buildSections(
     if (s > startS && s < endS) sampleS.push(s)
   }
   sampleS.push(endS)
+
+  // Use cone-derived cross-sections when the model is available.
+  if (coneBoundaries) {
+    const sections: Array<{ left: THREE.Vector3; right: THREE.Vector3 }> = []
+    for (const s of sampleS) {
+      sections.push(crossSectionAtS(coneBoundaries, s))
+    }
+    return sections
+  }
 
   const sections: Array<{ left: THREE.Vector3; right: THREE.Vector3 }> = []
   for (const s of sampleS) {

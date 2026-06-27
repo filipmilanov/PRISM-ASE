@@ -1,32 +1,51 @@
 import { useGLTF } from '@react-three/drei'
 import { useMemo } from 'react'
+import * as THREE from 'three'
 import type { ThreeElements } from '@react-three/fiber'
 import type { ConeColor, ConeData } from './types'
 import { CONE_MODEL_URL } from './ConeModels'
 
 type GroupProps = ThreeElements['group']
 
+const INVALID_COLOR = '#ff4444'
+// Scale of the highlighted-cone outline shell.
+const OUTLINE_SCALE = 1.25
+
 export function ConeMesh({
   cone,
   selected,
+  dragging,
   ...props
-}: { cone: ConeData; selected: boolean } & GroupProps) {
+}: { cone: ConeData; selected?: boolean; dragging?: boolean } & GroupProps) {
   const url = CONE_MODEL_URL[cone.color as ConeColor]
   const gltf = useGLTF(url)
 
   const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene])
+
+  const hasOutline = !!(selected || dragging)
+
+  const outlineScene = useMemo(() => {
+    if (!hasOutline) return null
+    const clone = gltf.scene.clone(true)
+    clone.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.material = new THREE.MeshBasicMaterial({
+          color: INVALID_COLOR,
+          side: THREE.BackSide,
+          depthTest: true,
+          depthWrite: false,
+        })
+      }
+    })
+    return clone
+  }, [gltf.scene, hasOutline])
 
   const uprightRotation: [number, number, number] = [-Math.PI / 2, 0, 0]
 
   return (
     <group {...props} rotation={uprightRotation}>
       <primitive object={scene} />
-      {selected ? (
-        <mesh position={[0, 0, 0.65]}>
-          <sphereGeometry args={[0.08, 16, 16]} />
-          <meshStandardMaterial color="#ff2d2d" />
-        </mesh>
-      ) : null}
+      {outlineScene && <primitive object={outlineScene} scale={OUTLINE_SCALE} />}
     </group>
   )
 }

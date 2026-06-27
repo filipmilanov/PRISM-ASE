@@ -98,7 +98,11 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
 
     const [internalMode, setInternalMode] = useState<CameraMode>(() => persisted?.mode ?? 'free')
     const controlsRef = useRef<OrbitControlsImpl>(null)
-    const { camera, gl, invalidate } = useThree((s) => ({ camera: s.camera, gl: s.gl, invalidate: s.invalidate }))
+    const { camera, gl, invalidate } = useThree((s) => ({
+      camera: s.camera,
+      gl: s.gl,
+      invalidate: s.invalidate,
+    }))
 
     const mode = forceMode ?? internalMode
 
@@ -615,7 +619,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         canvas.removeEventListener('pointercancel', releasePointer)
         canvas.removeEventListener('wheel', onWheel)
       }
-    }, [mode, gl])
+    }, [mode, gl, invalidate])
 
     useFrame((_state, dt) => {
       const ctrl = controlsRef.current

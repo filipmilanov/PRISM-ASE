@@ -280,12 +280,7 @@ export function ThreeDVisualizationPage() {
       const logSkipStats = () => {
         if (skipStats.received < skipStatsNextLog) return
         skipStatsNextLog = skipStats.received + 100
-        const s = skipStats
-        // console.debug(
-        //   `[track-skip] rx=${s.received} byteSkip=${s.byteSkipped} (${((s.byteSkipped / s.received) * 100).toFixed(0)}%) ` +
-        //     `worker=${s.workerDecoded} coneUnch=${s.coneUnchanged} stateUpd=${s.stateUpdated}`,
-        // )
-      };
+      }
       ;(window as unknown as Record<string, unknown>).__perfTrackSkip = skipStats
 
       const applyPackedTrack = (packed: PackedTrack) => {
@@ -302,10 +297,7 @@ export function ThreeDVisualizationPage() {
           skipStats.coneUnchanged++
         }
 
-        if (
-          packed.fingerprint !== null &&
-          packed.fingerprint !== lastTrackFingerprintRef.current
-        ) {
+        if (packed.fingerprint !== null && packed.fingerprint !== lastTrackFingerprintRef.current) {
           lastTrackFingerprintRef.current = packed.fingerprint
           setTrackFingerprint(packed.fingerprint)
           lastCenterlineFloatRef.current = packed.centerline

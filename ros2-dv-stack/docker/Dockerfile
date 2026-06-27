@@ -37,7 +37,7 @@ RUN --mount=type=cache,target=/opt/dv/.ccache \
     --mount=type=cache,target=/opt/dv/ros2_ws/build,sharing=locked \
     . "/opt/ros/${ROS_DISTRO}/setup.sh" \
     && python3 -m pip install --no-cache-dir --break-system-packages --only-binary :all: "casadi>=3.6.7" \
-    && colcon build --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=OFF
+    && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 
 FROM ${ROS_BASE_IMAGE} AS runtime
 ARG ROS_DISTRO=kilted

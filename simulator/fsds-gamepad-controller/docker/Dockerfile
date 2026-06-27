@@ -53,7 +53,7 @@ RUN printf '%s\n' \
       '</package>' \
       > src/fs_msgs/package.xml
 RUN . /opt/ros/${ROS_DISTRO}/setup.sh \
-    && colcon build --packages-select fs_msgs
+    && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release --packages-select fs_msgs
 
 FROM base AS builder
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
@@ -71,7 +71,7 @@ COPY fsds-gamepad-controller/config/ config/
 
 RUN . /opt/ros/${ROS_DISTRO}/setup.sh \
     && . /opt/fsds/ros_ws/install/setup.sh \
-    && colcon build --packages-select fsds_gamepad_controller
+    && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release --packages-select fsds_gamepad_controller
 
 FROM base AS runtime
 LABEL com.fsds.distributable="true"

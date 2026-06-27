@@ -15,59 +15,100 @@ export class RerunWasmEncoder {
    * @returns {Uint8Array}
    */
   drain_initial_rrd() {
-    const ret = wasm.rerunwasmencoder_drain_initial_rrd(this.__wbg_ptr)
-    var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice()
-    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1)
-    return v1
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16)
+      wasm.rerunwasmencoder_drain_initial_rrd(retptr, this.__wbg_ptr)
+      var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true)
+      var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true)
+      var v1 = getArrayU8FromWasm0(r0, r1).slice()
+      wasm.__wbindgen_export2(r0, r1 * 1, 1)
+      return v1
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16)
+    }
   }
   /**
    * @param {string} command_json
    * @returns {Uint8Array}
    */
   encode_json(command_json) {
-    const ptr0 = passStringToWasm0(command_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc)
-    const len0 = WASM_VECTOR_LEN
-    const ret = wasm.rerunwasmencoder_encode_json(this.__wbg_ptr, ptr0, len0)
-    if (ret[3]) {
-      throw takeFromExternrefTable0(ret[2])
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16)
+      const ptr0 = passStringToWasm0(command_json, wasm.__wbindgen_export3, wasm.__wbindgen_export4)
+      const len0 = WASM_VECTOR_LEN
+      wasm.rerunwasmencoder_encode_json(retptr, this.__wbg_ptr, ptr0, len0)
+      var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true)
+      var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true)
+      var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true)
+      var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true)
+      if (r3) {
+        throw takeObject(r2)
+      }
+      var v2 = getArrayU8FromWasm0(r0, r1).slice()
+      wasm.__wbindgen_export2(r0, r1 * 1, 1)
+      return v2
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16)
     }
-    var v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice()
-    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1)
-    return v2
   }
   /**
    * @param {string} commands_json
    * @returns {Uint8Array}
    */
   encode_json_batch(commands_json) {
-    const ptr0 = passStringToWasm0(commands_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc)
-    const len0 = WASM_VECTOR_LEN
-    const ret = wasm.rerunwasmencoder_encode_json_batch(this.__wbg_ptr, ptr0, len0)
-    if (ret[3]) {
-      throw takeFromExternrefTable0(ret[2])
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16)
+      const ptr0 = passStringToWasm0(
+        commands_json,
+        wasm.__wbindgen_export3,
+        wasm.__wbindgen_export4,
+      )
+      const len0 = WASM_VECTOR_LEN
+      wasm.rerunwasmencoder_encode_json_batch(retptr, this.__wbg_ptr, ptr0, len0)
+      var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true)
+      var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true)
+      var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true)
+      var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true)
+      if (r3) {
+        throw takeObject(r2)
+      }
+      var v2 = getArrayU8FromWasm0(r0, r1).slice()
+      wasm.__wbindgen_export2(r0, r1 * 1, 1)
+      return v2
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16)
     }
-    var v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice()
-    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1)
-    return v2
   }
   /**
    * @param {string} application_id
    * @param {string | null} [recording_name]
    */
   constructor(application_id, recording_name) {
-    const ptr0 = passStringToWasm0(application_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc)
-    const len0 = WASM_VECTOR_LEN
-    var ptr1 = isLikeNone(recording_name)
-      ? 0
-      : passStringToWasm0(recording_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc)
-    var len1 = WASM_VECTOR_LEN
-    const ret = wasm.rerunwasmencoder_new(ptr0, len0, ptr1, len1)
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1])
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16)
+      const ptr0 = passStringToWasm0(
+        application_id,
+        wasm.__wbindgen_export3,
+        wasm.__wbindgen_export4,
+      )
+      const len0 = WASM_VECTOR_LEN
+      var ptr1 = isLikeNone(recording_name)
+        ? 0
+        : passStringToWasm0(recording_name, wasm.__wbindgen_export3, wasm.__wbindgen_export4)
+      var len1 = WASM_VECTOR_LEN
+      wasm.rerunwasmencoder_new(retptr, ptr0, len0, ptr1, len1)
+      var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true)
+      var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true)
+      var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true)
+      if (r2) {
+        throw takeObject(r1)
+      }
+      this.__wbg_ptr = r0 >>> 0
+      RerunWasmEncoderFinalization.register(this, this.__wbg_ptr, this)
+      return this
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16)
     }
-    this.__wbg_ptr = ret[0] >>> 0
-    RerunWasmEncoderFinalization.register(this, this.__wbg_ptr, this)
-    return this
   }
 }
 if (Symbol.dispose) RerunWasmEncoder.prototype[Symbol.dispose] = RerunWasmEncoder.prototype.free
@@ -76,7 +117,7 @@ function __wbg_get_imports() {
   const import0 = {
     __proto__: null,
     __wbg___wbindgen_is_undefined_9e4d92534c42d778: function (arg0) {
-      const ret = arg0 === undefined
+      const ret = getObject(arg0) === undefined
       return ret
     },
     __wbg___wbindgen_throw_be289d5034ed271b: function (arg0, arg1) {
@@ -84,8 +125,8 @@ function __wbg_get_imports() {
     },
     __wbg_call_389efe28435a9388: function () {
       return handleError(function (arg0, arg1) {
-        const ret = arg0.call(arg1)
-        return ret
+        const ret = getObject(arg0).call(getObject(arg1))
+        return addHeapObject(ret)
       }, arguments)
     },
     __wbg_getRandomValues_1c61fac11405ffdc: function () {
@@ -100,10 +141,10 @@ function __wbg_get_imports() {
     },
     __wbg_new_no_args_1c7c842f08d00ebb: function (arg0, arg1) {
       const ret = new Function(getStringFromWasm0(arg0, arg1))
-      return ret
+      return addHeapObject(ret)
     },
     __wbg_now_2c95c9de01293173: function (arg0) {
-      const ret = arg0.now()
+      const ret = getObject(arg0).now()
       return ret
     },
     __wbg_now_a3af9a2f4bbaa4d1: function () {
@@ -111,38 +152,36 @@ function __wbg_get_imports() {
       return ret
     },
     __wbg_performance_7a3ffd0b17f663ad: function (arg0) {
-      const ret = arg0.performance
-      return ret
+      const ret = getObject(arg0).performance
+      return addHeapObject(ret)
     },
     __wbg_static_accessor_GLOBAL_12837167ad935116: function () {
       const ret = typeof global === 'undefined' ? null : global
-      return isLikeNone(ret) ? 0 : addToExternrefTable0(ret)
+      return isLikeNone(ret) ? 0 : addHeapObject(ret)
     },
     __wbg_static_accessor_GLOBAL_THIS_e628e89ab3b1c95f: function () {
       const ret = typeof globalThis === 'undefined' ? null : globalThis
-      return isLikeNone(ret) ? 0 : addToExternrefTable0(ret)
+      return isLikeNone(ret) ? 0 : addHeapObject(ret)
     },
     __wbg_static_accessor_SELF_a621d3dfbb60d0ce: function () {
       const ret = typeof self === 'undefined' ? null : self
-      return isLikeNone(ret) ? 0 : addToExternrefTable0(ret)
+      return isLikeNone(ret) ? 0 : addHeapObject(ret)
     },
     __wbg_static_accessor_WINDOW_f8727f0cf888e0bd: function () {
       const ret = typeof window === 'undefined' ? null : window
-      return isLikeNone(ret) ? 0 : addToExternrefTable0(ret)
+      return isLikeNone(ret) ? 0 : addHeapObject(ret)
     },
     __wbindgen_cast_0000000000000001: function (arg0, arg1) {
       // Cast intrinsic for `Ref(String) -> Externref`.
       const ret = getStringFromWasm0(arg0, arg1)
-      return ret
+      return addHeapObject(ret)
     },
-    __wbindgen_init_externref_table: function () {
-      const table = wasm.__wbindgen_externrefs
-      const offset = table.grow(4)
-      table.set(0, undefined)
-      table.set(offset + 0, undefined)
-      table.set(offset + 1, null)
-      table.set(offset + 2, true)
-      table.set(offset + 3, false)
+    __wbindgen_object_clone_ref: function (arg0) {
+      const ret = getObject(arg0)
+      return addHeapObject(ret)
+    },
+    __wbindgen_object_drop_ref: function (arg0) {
+      takeObject(arg0)
     },
   }
   return {
@@ -156,15 +195,37 @@ const RerunWasmEncoderFinalization =
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry((ptr) => wasm.__wbg_rerunwasmencoder_free(ptr >>> 0, 1))
 
-function addToExternrefTable0(obj) {
-  const idx = wasm.__externref_table_alloc()
-  wasm.__wbindgen_externrefs.set(idx, obj)
+function addHeapObject(obj) {
+  if (heap_next === heap.length) heap.push(heap.length + 1)
+  const idx = heap_next
+  heap_next = heap[idx]
+
+  heap[idx] = obj
   return idx
+}
+
+function dropObject(idx) {
+  if (idx < 132) return
+  heap[idx] = heap_next
+  heap_next = idx
 }
 
 function getArrayU8FromWasm0(ptr, len) {
   ptr = ptr >>> 0
   return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len)
+}
+
+let cachedDataViewMemory0 = null
+function getDataViewMemory0() {
+  if (
+    cachedDataViewMemory0 === null ||
+    cachedDataViewMemory0.buffer.detached === true ||
+    (cachedDataViewMemory0.buffer.detached === undefined &&
+      cachedDataViewMemory0.buffer !== wasm.memory.buffer)
+  ) {
+    cachedDataViewMemory0 = new DataView(wasm.memory.buffer)
+  }
+  return cachedDataViewMemory0
 }
 
 function getStringFromWasm0(ptr, len) {
@@ -180,14 +241,22 @@ function getUint8ArrayMemory0() {
   return cachedUint8ArrayMemory0
 }
 
+function getObject(idx) {
+  return heap[idx]
+}
+
 function handleError(f, args) {
   try {
     return f.apply(this, args)
   } catch (e) {
-    const idx = addToExternrefTable0(e)
-    wasm.__wbindgen_exn_store(idx)
+    wasm.__wbindgen_export(addHeapObject(e))
   }
 }
+
+let heap = new Array(128).fill(undefined)
+heap.push(undefined, null, true, false)
+
+let heap_next = heap.length
 
 function isLikeNone(x) {
   return x === undefined || x === null
@@ -232,10 +301,10 @@ function passStringToWasm0(arg, malloc, realloc) {
   return ptr
 }
 
-function takeFromExternrefTable0(idx) {
-  const value = wasm.__wbindgen_externrefs.get(idx)
-  wasm.__externref_table_dealloc(idx)
-  return value
+function takeObject(idx) {
+  const ret = getObject(idx)
+  dropObject(idx)
+  return ret
 }
 
 let cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true })
@@ -271,8 +340,8 @@ let wasmModule, wasm
 function __wbg_finalize_init(instance, module) {
   wasm = instance.exports
   wasmModule = module
+  cachedDataViewMemory0 = null
   cachedUint8ArrayMemory0 = null
-  wasm.__wbindgen_start()
   return wasm
 }
 

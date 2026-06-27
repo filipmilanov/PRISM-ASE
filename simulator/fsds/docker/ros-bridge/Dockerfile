@@ -40,7 +40,7 @@ COPY third_party/fsds/ros2/src/fsds_ros2_bridge src/fsds_ros2_bridge
 RUN --mount=type=cache,target=/opt/fsds/.ccache \
     --mount=type=cache,target=/opt/fsds/ros_ws/build,sharing=locked \
     . "/opt/ros/${ROS_DISTRO}/setup.sh" \
-    && colcon build --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=OFF \
+    && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
     && for pkg in fs_msgs fsds_ros2_bridge; do \
          test -d "install/${pkg}" \
          || { echo "ERROR: colcon did not build expected package '${pkg}' — source tree is incomplete (missing package.xml/CMakeLists.txt). Assemble via 'run-fsds.sh build-images'; do not build from a bare checkout." >&2; exit 1; }; \

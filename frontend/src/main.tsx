@@ -30,7 +30,7 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
 import { useState, lazy, Suspense } from 'react'
 
-import MapIcon from '@mui/icons-material/Map'
+import EditRoadIcon from '@mui/icons-material/EditRoad'
 import HubIcon from '@mui/icons-material/Hub'
 import TimelineIcon from '@mui/icons-material/Timeline'
 import TuneIcon from '@mui/icons-material/Tune'
@@ -70,7 +70,7 @@ import { Loader } from './components/loader/Loader'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { resolveZenohRouterUrl } from './zenoh/config'
-import ConeMap from './pages/ConeMap.tsx'
+import TrackEditor from './pages/track-editor/TrackEditor.tsx'
 import PageNotFound from './pages/PageNotFound.tsx'
 
 const ZENOH_ROUTER_URL = resolveZenohRouterUrl(
@@ -138,11 +138,12 @@ export function Shell() {
         onMouseEnter={() => setDrawerHovered(true)}
         onMouseLeave={() => setDrawerHovered(false)}
         sx={{
-          width: drawerHovered
-            ? 'var(--prism-shell-drawer-width)'
-            : 'var(--prism-shell-drawer-collapsed-width)',
+          // Keep the layout placeholder fixed at the collapsed width so the
+          // main content area never resizes — a resize triggers a WebGL
+          // framebuffer resize on pages with a Canvas, causing visible lag.
+          // The paper is position:fixed and expands visually over the content.
+          width: 'var(--prism-shell-drawer-collapsed-width)',
           flexShrink: 0,
-          transition: 'var(--prism-shell-drawer-transition)',
           '& .MuiDrawer-paper': {
             width: drawerHovered
               ? 'var(--prism-shell-drawer-width)'
@@ -230,7 +231,7 @@ export function Shell() {
             </Tooltip>
             <Tooltip title={!drawerHovered ? t('sidebar.coneMap') : ''} placement="right">
               <ListItemButton
-                onClick={() => requestNavigate('/cone-map')}
+                onClick={() => requestNavigate('/track-editor')}
                 sx={{
                   color: (t) => t.palette.text.primary,
                   justifyContent: drawerHovered ? 'initial' : 'center',
@@ -242,7 +243,7 @@ export function Shell() {
                     justifyContent: 'center',
                   }}
                 >
-                  <MapIcon />
+                  <EditRoadIcon />
                 </ListItemIcon>
                 {drawerHovered && (
                   <ListItemText
@@ -396,7 +397,7 @@ createRoot(rootElement).render(
                     <Route index element={<Navigate to="/home" replace />} />
                     <Route path="/home" element={<HomePage />} />
                     <Route path="/telemetry" element={null} />
-                    <Route path="/cone-map" element={<ConeMap />} />
+                    <Route path="/track-editor" element={<TrackEditor />} />
                     <Route path="/topics" element={null} />
                     <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
                     <Route path="/parameters" element={<ParameterTuningPage />} />

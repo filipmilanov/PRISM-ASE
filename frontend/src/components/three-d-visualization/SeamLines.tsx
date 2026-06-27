@@ -9,6 +9,7 @@ import {
   computeCrossSectionEndpoints,
 } from './trackBorders'
 import { getSeamBoundaries, type SplitBoundary } from './trackSegments'
+import { crossSectionAtS, type ConeBoundaryModel } from './coneBorders'
 import type { Vec3 } from '../../zenoh/types'
 import { SEAM_LINE_WIDTH } from '../../constants'
 
@@ -21,6 +22,10 @@ interface SeamLinesProps {
   hiddenBoundaryS?: number | null
   /** Line color. Default #ffffff. */
   color?: string
+  /** Cone-derived boundary model (optional). When present, seam endpoints
+   *  are interpolated from the real cone boundaries instead of the ±halfWidth
+   *  centerline offset. */
+  coneBoundaries?: ConeBoundaryModel | null
 }
 
 /**
@@ -36,14 +41,27 @@ export const SeamLines = memo(function SeamLines({
   splitBoundaries,
   hiddenBoundaryS,
   color = '#ffffff',
+  coneBoundaries,
 }: SeamLinesProps) {
   const lines = useMemo(() => {
     const pts = createClosedLoopPoints(centerlinePoints.map((p) => enuPositionToThree(p)))
     if (pts.length < 2 || halfWidth <= 0) return [] as [THREE.Vector3, THREE.Vector3][]
 
+    const boundaries = getSeamBoundaries(splitBoundaries)
+
+    // Use cone-derived cross-sections when the model is available.
+    if (coneBoundaries) {
+      const result: [THREE.Vector3, THREE.Vector3][] = []
+      for (const s of boundaries) {
+        if (s === hiddenBoundaryS) continue
+        const { left, right } = crossSectionAtS(coneBoundaries, s)
+        result.push([left, right])
+      }
+      return result
+    }
+
     const cumulativeLengths = computeCumulativeLengths(pts)
     const totalLength = cumulativeLengths[cumulativeLengths.length - 1]
-    const boundaries = getSeamBoundaries(splitBoundaries)
 
     const result: [THREE.Vector3, THREE.Vector3][] = []
     for (const s of boundaries) {
@@ -54,7 +72,7 @@ export const SeamLines = memo(function SeamLines({
       result.push([left, right])
     }
     return result
-  }, [centerlinePoints, halfWidth, splitBoundaries, hiddenBoundaryS])
+  }, [centerlinePoints, halfWidth, splitBoundaries, hiddenBoundaryS, coneBoundaries])
 
   if (lines.length === 0) return null
 

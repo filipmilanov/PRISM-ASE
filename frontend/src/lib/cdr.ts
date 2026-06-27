@@ -180,6 +180,11 @@ uint32 seed`,
 string message
 string track_json`,
 
+  'sim_control/LoadTrack_Request': `string track_json`,
+
+  'sim_control/LoadTrack_Response': `bool success
+string message`,
+
   'prism_msgs/CarState': `std_msgs/Header header
 geometry_msgs/Pose pose
 geometry_msgs/Twist velocity
@@ -311,7 +316,7 @@ MSG: rcl_interfaces/SetParametersResult
 bool successful
 string reason`,
 
-  // Cone array (used by ConeMap and viz-web)
+  // Cone array (used by TrackEditor and viz-web)
   'prism_msgs/ConeArray': `std_msgs/Header header
 prism_msgs/Cone[] cones
 ${'='.repeat(80)}

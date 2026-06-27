@@ -1,8 +1,8 @@
-import { useRef, useState, useMemo, useCallback, useEffect, Suspense } from 'react'
+import { useRef, useState, useMemo, useCallback, useEffect, useLayoutEffect, Suspense } from 'react'
 import type { MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import * as THREE from 'three'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import Menu from '@mui/material/Menu'
@@ -10,6 +10,9 @@ import MenuItem from '@mui/material/MenuItem'
 import CircularProgress from '@mui/material/CircularProgress'
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong'
 import AltRouteIcon from '@mui/icons-material/AltRoute'
+import ContentCutIcon from '@mui/icons-material/ContentCut'
+import TuneIcon from '@mui/icons-material/Tune'
+import RouteOutlinedIcon from '@mui/icons-material/RouteOutlined'
 import { ContactShadows, Html } from '@react-three/drei'
 import { Toast } from '../alert/Toast'
 import { enuPositionToThree } from './coords'
@@ -17,21 +20,37 @@ import { useTrackData } from '../../context/TrackDataContext'
 import Box from '@mui/material/Box'
 import { InfiniteGrid } from './InfiniteGrid'
 import { CarModel } from './CarModel'
+import { CarPoseDriver } from './CarPoseDriver'
+import { createCarRenderPose, type CarRenderPose } from './carRenderPose'
+import {
+  DrivenPathRecorder,
+  createDrivenPathBuffer,
+  type DrivenPathBuffer,
+} from './useDrivenPathRecorder'
+import { DrivenPathLine } from './DrivenPathLine'
 import { ConeModels, type ConeDatum } from './ConeModels'
 import { LoadingSpinner } from './LoadingSpinner'
-import { CameraController, type CameraControllerHandle } from './CameraController'
-import { CameraToggleHUD } from './CameraToggleHUD'
+import { CameraController, type CameraControllerHandle, type CameraMode } from './CameraController'
+import { CameraViewMenu } from './CameraViewMenu'
 import { ModeToggleHUD } from './ModeToggleHUD'
-import { EditorModeToggleHUD } from './EditorModeToggleHUD'
 import { TrackLines } from './TrackLines'
 import { EditorCrossSection } from './EditorCrossSection'
 import { SeamLines } from './SeamLines'
 import { SegmentShading } from './SegmentShading'
+import { buildConeBoundaryModel, type ConeBoundaryModel } from './coneBorders'
 import { SegmentLabels } from './SegmentLabels'
-import { hudIconButtonSx } from './hudStyles'
+import { hudControlColumnSx, hudIconButtonSx } from './hudStyles'
+import {
+  loadEditorMode,
+  saveEditorMode,
+  loadDrivenPathEnabled,
+  saveDrivenPathEnabled,
+} from './editorStateStorage'
 import { SegmentListPanel } from './SegmentListPanel'
 import { SegmentParamPanel, type SegmentParamOverride } from './SegmentParamPanel'
 import { ViewerParamPanel } from './ViewerParamPanel'
+import { TelemetryHUD, type TelemetrySnapshot } from './TelemetryHUD'
+import { LapTimer } from './LapTimer'
 import {
   computeCumulativeLengths,
   createClosedLoopPoints,
@@ -51,12 +70,14 @@ import {
   DIR_LIGHT_POSITION,
   FOG_FAR,
   FOG_NEAR,
+  FS_CONE_COLOR_ORANGE_BIG,
   GRID_DEFAULT_COLOR,
   GROUND_OFFSET_Y,
   HEMI_GROUND_COLOR,
   HEMI_INTENSITY,
   HEMI_SKY_COLOR,
   MERGE_ANIMATION_DURATION_MS,
+  RACELINE_LINE_WIDTH,
   SCENE_BG,
   SHADOW_BLUR,
   SHADOW_FAR,
@@ -65,32 +86,111 @@ import {
   SHADOW_SCALE,
   TONE_MAPPING_EXPOSURE,
 } from '../../constants'
+import {
+  CHECKER_SQUARE_RENDER_ORDER,
+  CHECKER_SQUARE_SIZE,
+  CHECKER_SQUARE_THICKNESS,
+  computeCheckerboardSquares,
+} from './startFinishCheckerboard'
 import './styles.css'
 
 const halfWidthCache = new WeakMap<Vec3[], number>()
 
+/**
+ * Cache for cone-derived boundary models, keyed by a stable fingerprint built
+ * from cone startingPositions. Avoids rebuilding CatmullRom splines every
+ * physics frame when only live `cone.position` values have changed.
+ */
+const boundaryModelCache = new Map<string, ConeBoundaryModel | null>()
+
 interface ThreeDSceneProps {
   carPoseRef: MutableRefObject<Pose3D | null>
+  controlCmdRef: MutableRefObject<{ steering: number; throttle: number; brake: number } | null>
   cones: ConeDatum[]
   centerline: Vec3[]
   laps: number
+  dooCounter: number
+  resetGeneration: number
+  telemetry: TelemetrySnapshot | null
+  simTimeSecRef: MutableRefObject<number>
+  invalidateRef: MutableRefObject<(() => void) | null>
 }
 
-export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDSceneProps) {
+export function ThreeDScene({
+  carPoseRef,
+  controlCmdRef,
+  cones,
+  centerline,
+  laps,
+  dooCounter,
+  resetGeneration,
+  telemetry,
+  simTimeSecRef,
+  invalidateRef,
+}: ThreeDSceneProps) {
   const { t } = useTranslation()
   const ctx = useTrackData()
+
+  // Shared smoothed car pose (three.js space). CarPoseDriver damps it toward the
+  // raw odometry each frame; the car mesh and the chase camera both read it.
+  const carRenderPoseRef = useRef<CarRenderPose>(createCarRenderPose())
 
   const cameraRef = useRef<CameraControllerHandle>(null)
   const currentSRef = useRef<number | null>(null)
   const hoveredSegmentIndexRef = useRef<number | null>(null)
   const isCurrentSplitValidRef = useRef(false)
   const closestBoundaryIndexRef = useRef<number | null>(null)
-  const [mode, setMode] = useState<'viewer' | 'editor'>('viewer')
-  const [editorSubMode, setEditorSubMode] = useState<'split-merge' | 'select-edit'>('split-merge')
+
+  // Restore the viewer/editor mode (and sub-mode) once on mount, so leaving the
+  // page while editing returns you to the editor.
+  const [persistedMode] = useState(loadEditorMode)
+
+  const [mode, setMode] = useState<'viewer' | 'editor'>(() => persistedMode?.mode ?? 'viewer')
+  const [editorSubMode, setEditorSubMode] = useState<'split-merge' | 'select-edit'>(
+    () => persistedMode?.editorSubMode ?? 'split-merge',
+  )
+  const [drivenPathEnabled, setDrivenPathEnabled] = useState(() => loadDrivenPathEnabled())
+  const drivenPathBufferRef = useRef<DrivenPathBuffer>(createDrivenPathBuffer())
+
+  // Stop the render loop while the tab is hidden. With frameloop="demand", new
+  // frames are only produced when invalidate() is called (by InvalidateBridge
+  // when Zenoh data arrives, or by useFrame callbacks during animations).
+  const [docHidden, setDocHidden] = useState(
+    () => typeof document !== 'undefined' && document.hidden,
+  )
+  useEffect(() => {
+    const onVisibility = () => setDocHidden(document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
   const { setMode: setTrackDataMode, refreshOptimizerStatus } = ctx
+
+  // Always-current snapshots for the unmount/pagehide save (avoid stale closures).
+  const modeStateRef = useRef(mode)
+  const editorSubModeRef = useRef(editorSubMode)
+  useEffect(() => {
+    modeStateRef.current = mode
+    editorSubModeRef.current = editorSubMode
+  })
+
+  useEffect(() => {
+    const save = () =>
+      saveEditorMode({ mode: modeStateRef.current, editorSubMode: editorSubModeRef.current })
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      // Component unmount (e.g. switching panels): persist the current mode.
+      save()
+    }
+  }, [])
   useEffect(() => {
     setTrackDataMode(mode)
   }, [mode, setTrackDataMode])
+
+  // Persist driven-path toggle across panel switches / page reloads.
+  useEffect(() => {
+    saveDrivenPathEnabled(drivenPathEnabled)
+  }, [drivenPathEnabled])
 
   useEffect(() => {
     if (mode === 'editor') {
@@ -150,12 +250,6 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
 
   const lapProgress = laps >= 0 ? laps - Math.floor(laps) : -1
 
-  const activeSegmentIndex = useMemo(() => {
-    if (lapProgress < 0 || segments.length === 0) return null
-    const found = findSegmentContaining(segments, lapProgress)
-    return found?.index ?? null
-  }, [lapProgress, segments])
-
   const totalLength = useMemo(() => computeCenterlineLength(centerline), [centerline])
 
   const halfWidth = useMemo(() => {
@@ -168,17 +262,122 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     return value
   }, [centerline, cones])
 
-  const [isFreeCamera, setIsFreeCamera] = useState(true)
+  // Cone-derived boundary model. The `cones` array identity churns every physics
+  // frame, so we compute a cheap fingerprint from the static `startingPosition`
+  // fields and cache the expensive spline build behind it (same pattern as the
+  // module-level halfWidthCache above).
+  const coneBoundaries = useMemo<ConeBoundaryModel | null>(() => {
+    if (centerline.length < 2 || cones.length < 3) {
+      boundaryModelCache.clear()
+      return null
+    }
+    // Build a stable key from cone startingPositions (these never change frame-
+    // to-frame; only `position` jitters). The key is cheap to compute so running
+    // the useMemo body every render is fine — the expensive spline work is guarded
+    // by the cache hit below.
+    const parts: string[] = []
+    for (const c of cones) {
+      const sp = c.startingPosition
+      if (c.color === FS_CONE_COLOR_ORANGE_BIG) continue
+      if (!Number.isFinite(sp.x) || !Number.isFinite(sp.y)) continue
+      parts.push(`${Math.round(sp.x * 1000)},${Math.round(sp.y * 1000)},${c.color}`)
+    }
+    parts.sort()
+    const key = parts.join('|') + '|cl' + String(centerline.length)
+    const cached = boundaryModelCache.get(key)
+    if (cached !== undefined) return cached
+    const model = buildConeBoundaryModel(centerline, cones)
+    boundaryModelCache.set(key, model)
+    return model
+  }, [cones, centerline])
 
-  const handleCameraModeChange = useCallback((mode: 'free' | 'chase') => {
-    setIsFreeCamera(mode === 'free')
+  // Start/finish line endpoints from big orange cones (viewer uses FSDS color scheme).
+  const sfData = useMemo(() => {
+    const noSf = {
+      startFinishLinePoints: null as [THREE.Vector3, THREE.Vector3] | null,
+      sfOriginS: 0,
+    }
+
+    if (centerline.length < 2 || halfWidth <= 0) return noSf
+
+    const bigOranges = cones.filter((c) => c.color === FS_CONE_COLOR_ORANGE_BIG)
+    if (bigOranges.length < 2) return noSf
+
+    // Centroid of big-orange cone starting positions.
+    let midX = 0
+    let midY = 0
+    for (const c of bigOranges) {
+      midX += c.startingPosition.x
+      midY += c.startingPosition.y
+    }
+    midX /= bigOranges.length
+    midY /= bigOranges.length
+
+    // Closest centerline point.
+    let bestIdx = 0
+    let bestDist = Number.POSITIVE_INFINITY
+    for (let i = 0; i < centerline.length; i++) {
+      const dx = centerline[i].x - midX
+      const dy = centerline[i].y - midY
+      const d = dx * dx + dy * dy
+      if (d < bestDist) {
+        bestDist = d
+        bestIdx = i
+      }
+    }
+
+    // Forward direction at closest point.
+    const prev = centerline[(bestIdx - 1 + centerline.length) % centerline.length]
+    const nxt = centerline[(bestIdx + 1) % centerline.length]
+    const fx = nxt.x - prev.x
+    const fy = nxt.y - prev.y
+    const fLen = Math.sqrt(fx * fx + fy * fy)
+    if (fLen < 1e-6) return noSf
+
+    const ux = fx / fLen
+    const uz = -fy / fLen
+    const perpX = -uz
+    const perpZ = ux
+
+    const cx = centerline[bestIdx].x
+    const cz = -centerline[bestIdx].y
+
+    const y = 0.02
+    const left = new THREE.Vector3(cx + perpX * halfWidth, y, cz + perpZ * halfWidth)
+    const right = new THREE.Vector3(cx - perpX * halfWidth, y, cz - perpZ * halfWidth)
+
+    // Normalized arclength of the start/finish line on the centerline.
+    const pts = createClosedLoopPoints(centerline.map((p) => enuPositionToThree(p)))
+    const cumLens = computeCumulativeLengths(pts)
+    const totalLen = cumLens[cumLens.length - 1]
+    const sfOriginS = totalLen > 0 ? cumLens[bestIdx] / totalLen : 0
+
+    return { startFinishLinePoints: [left, right] as [THREE.Vector3, THREE.Vector3], sfOriginS }
+  }, [centerline, cones, halfWidth])
+
+  // Checkerboard squares along the start/finish line in the viewer.
+  const startFinishCheckerboard = useMemo(() => {
+    if (!sfData.startFinishLinePoints) return null
+    return computeCheckerboardSquares(sfData.startFinishLinePoints, CHECKER_SQUARE_SIZE)
+  }, [sfData])
+
+  const activeSegmentIndex = useMemo(() => {
+    if (lapProgress < 0 || segments.length === 0) return null
+    // Convert from SF-line-relative (FSDS laps) to vertex-0-relative (segment boundaries).
+    const adjustedProgress = (lapProgress + sfData.sfOriginS) % 1.0
+    const found = findSegmentContaining(segments, adjustedProgress)
+    return found?.index ?? null
+  }, [lapProgress, segments, sfData.sfOriginS])
+
+  const [cameraMode, setCameraMode] = useState<CameraMode>('free')
+
+  const handleCameraModeChange = useCallback((mode: CameraMode) => {
+    setCameraMode(mode)
   }, [])
 
   const handleReCenter = useCallback(() => {
-    if (centerline.length >= 2 && cameraRef.current) {
-      cameraRef.current.fitTrackInView(centerline, halfWidth)
-    }
-  }, [centerline, halfWidth])
+    cameraRef.current?.recenter()
+  }, [])
 
   const handleSplit = useCallback(
     (s: number) => {
@@ -280,6 +479,20 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
     setEditorSubMode((prev) => (prev === 'split-merge' ? 'select-edit' : 'split-merge'))
   }, [])
 
+  const editorModeLabel = isSplitMerge
+    ? t('threeDVisualization.editorModeSplitMerge')
+    : t('threeDVisualization.editorModeSelectEdit')
+
+  // Re-center resets the active camera mode to its starting view; it sits at the
+  // bottom of whichever control column is active, in every mode.
+  const recenterButton = (
+    <Tooltip title={t('threeDVisualization.recenterCamera')} placement="left">
+      <IconButton onClick={handleReCenter} size="small" sx={hudIconButtonSx}>
+        <CenterFocusStrongIcon />
+      </IconButton>
+    </Tooltip>
+  )
+
   return (
     <Box
       sx={{
@@ -337,7 +550,9 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
       }}
     >
       <Canvas
-        frameloop="always"
+        // Cap device pixel ratio at 1.5. The scene is fragment-heavy.
+        dpr={[1, 1.5]}
+        frameloop={docHidden ? 'never' : 'demand'}
         gl={{
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: TONE_MAPPING_EXPOSURE,
@@ -352,7 +567,18 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         style={{ display: 'block', height: '100%', width: '100%' }}
       >
         {/* Defer all rendering until GLB assets are loaded. */}
+        <InvalidateBridge invalidateRef={invalidateRef} />
         <Suspense fallback={<LoadingSpinner />}>
+          {/* First useFrame in the tree: updates the shared smoothed car pose
+              before the car mesh and chase camera read it the same frame. */}
+          <CarPoseDriver sourceRef={carPoseRef} renderRef={carRenderPoseRef} />
+          <DrivenPathRecorder
+            carRenderPoseRef={carRenderPoseRef}
+            bufferRef={drivenPathBufferRef}
+            laps={laps}
+            resetGeneration={resetGeneration}
+            enabled
+          />
           <fog attach="fog" args={[SCENE_BG, FOG_NEAR, FOG_FAR]} />
 
           <hemisphereLight args={[HEMI_SKY_COLOR, HEMI_GROUND_COLOR, HEMI_INTENSITY]} />
@@ -377,7 +603,8 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
           {isViewer && (
             <>
               <ConeModels cones={cones} />
-              <CarModel carPoseRef={carPoseRef} />
+              <CarModel renderPoseRef={carRenderPoseRef} controlCmdRef={controlCmdRef} />
+              {drivenPathEnabled && <DrivenPathLine bufferRef={drivenPathBufferRef} enabled />}
               {centerline.length >= 2 && (
                 <>
                   <TrackLines
@@ -385,12 +612,15 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
                     racelinePoints={ctx.visibleRaceline}
                     halfWidth={halfWidth}
                     showBorders={false}
+                    coneBoundaries={coneBoundaries}
+                    racelineLineWidth={drivenPathEnabled ? RACELINE_LINE_WIDTH / 2 : undefined}
                   />
                   <SeamLines
                     centerlinePoints={centerline}
                     halfWidth={halfWidth}
                     splitBoundaries={ctx.splitBoundaries}
                     color="#666666"
+                    coneBoundaries={coneBoundaries}
                   />
                   <SegmentShading
                     centerlinePoints={centerline}
@@ -399,7 +629,41 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
                     hoveredSegmentIndex={null}
                     selectedSegmentIndex={null}
                     activeSegmentIndex={segments.length <= 1 ? null : activeSegmentIndex}
+                    coneBoundaries={coneBoundaries}
                   />
+                  {/* Read-only cross-section probe: reports hovered segment without
+                      drawing any split/merge UI. Drives the viewer param panel on hover. */}
+                  <EditorCrossSection
+                    centerlinePoints={centerline}
+                    halfWidth={halfWidth}
+                    segments={segments}
+                    splitBoundaries={ctx.splitBoundaries}
+                    onHoveredSegment={handleHoveredSegmentChange}
+                    onSplitValidityChange={handleSplitValidityChange}
+                    currentSRef={currentSRef}
+                    closestBoundaryIndexRef={closestBoundaryIndexRef}
+                    onHiddenSeamChange={handleHiddenSeamChange}
+                    readOnly
+                  />
+                  {/* Start/finish line checkerboard — viewer only. */}
+                  {startFinishCheckerboard &&
+                    startFinishCheckerboard.squares.map((sq, i) => (
+                      <mesh
+                        key={i}
+                        position={sq.pos}
+                        rotation={[0, startFinishCheckerboard.angleY, 0]}
+                        renderOrder={CHECKER_SQUARE_RENDER_ORDER}
+                      >
+                        <boxGeometry
+                          args={[
+                            CHECKER_SQUARE_SIZE,
+                            CHECKER_SQUARE_THICKNESS,
+                            CHECKER_SQUARE_SIZE,
+                          ]}
+                        />
+                        <meshBasicMaterial color={sq.color} depthWrite={false} toneMapped={false} />
+                      </mesh>
+                    ))}
                 </>
               )}
             </>
@@ -412,6 +676,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
                 centerlinePoints={centerline}
                 racelinePoints={ctx.visibleRaceline}
                 halfWidth={halfWidth}
+                coneBoundaries={coneBoundaries}
               />
               <EditorCrossSection
                 centerlinePoints={centerline}
@@ -430,14 +695,16 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
                 halfWidth={halfWidth}
                 splitBoundaries={ctx.splitBoundaries}
                 hiddenBoundaryS={hiddenSeamS}
+                coneBoundaries={coneBoundaries}
               />
               <SegmentShading
                 centerlinePoints={centerline}
                 halfWidth={halfWidth}
                 segments={segments}
-                hoveredSegmentIndex={isSplitMerge ? null : effectiveHoveredIndex}
+                hoveredSegmentIndex={null}
                 selectedSegmentIndex={isSplitMerge ? null : ctx.selectedSegmentIndex}
                 activeSegmentIndex={null}
+                coneBoundaries={coneBoundaries}
               />
               <SegmentLabels
                 centerlinePoints={centerline}
@@ -455,7 +722,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
 
           <CameraController
             ref={cameraRef}
-            carPoseRef={carPoseRef}
+            carRenderPoseRef={carRenderPoseRef}
             active={isViewer}
             forceMode={isViewer ? undefined : 'free'}
             orbitDisabled={!isViewer && effectiveHoveredIndex !== null}
@@ -473,10 +740,12 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         }}
         disabled={ctx.segmentOverridesSaving}
       />
-      {isViewer && activeSegmentIndex !== null && (
+      {isViewer && <TelemetryHUD telemetry={telemetry} />}
+      {isViewer && (
         <ViewerParamPanel
-          segmentName={ctx.segmentNames[activeSegmentIndex]}
-          overrides={ctx.segmentOverrides[ctx.segmentNames[activeSegmentIndex]]}
+          segmentName={ctx.segmentNames[activeSegmentIndex ?? 0] ?? null}
+          segmented={segments.length > 1}
+          overrides={ctx.segmentOverrides[ctx.segmentNames[activeSegmentIndex ?? 0]]}
         />
       )}
       {!isViewer && !isSplitMerge && selectedSegmentIndex !== null && (
@@ -498,83 +767,94 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
           onStopEditing={handleStopEditing}
         />
       )}
-      <CameraToggleHUD
-        cameraRef={cameraRef}
-        disabled={!isViewer}
-        sxTop="var(--prism-camera-toggle-hud-top)"
-      />
-      {!isViewer && <EditorModeToggleHUD mode={editorSubMode} onToggle={handleEditorModeToggle} />}
-      {!isViewer && (
-        <>
+      {/* Right-rail control column: camera-view menu (both modes), then editor tools
+          in the editor, then re-center at the bottom. */}
+      <Box sx={hudControlColumnSx}>
+        <CameraViewMenu cameraRef={cameraRef} activeMode={cameraMode} disabled={!isViewer} />
+        {isViewer && (
           <Tooltip
             title={
-              optimizerMenuAvailable
-                ? t('threeDVisualization.racelineOptimizer')
-                : optimizerDisabledReason
+              drivenPathEnabled
+                ? t('threeDVisualization.drivenPathHide')
+                : t('threeDVisualization.drivenPathShow')
             }
             placement="left"
           >
-            <span className="optimizer-trigger-wrap">
-              <IconButton
-                onClick={(event) => setOptimizerMenuAnchor(event.currentTarget)}
-                size="small"
-                disabled={!optimizerMenuAvailable}
-                sx={hudIconButtonSx}
-              >
-                {ctx.optimizerBusy ? <CircularProgress size={20} /> : <AltRouteIcon />}
-              </IconButton>
-            </span>
+            <IconButton
+              onClick={() => setDrivenPathEnabled((prev) => !prev)}
+              size="small"
+              sx={{
+                ...hudIconButtonSx,
+                ...(drivenPathEnabled && { color: 'primary.main' }),
+              }}
+            >
+              <RouteOutlinedIcon />
+            </IconButton>
           </Tooltip>
-          <Menu
-            anchorEl={optimizerMenuAnchor}
-            open={Boolean(optimizerMenuAnchor)}
-            onClose={() => setOptimizerMenuAnchor(null)}
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-          >
-            <MenuItem
-              disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mincurv')}
-              onClick={() => {
-                void ctx.optimizeRaceline('mincurv')
-              }}
+        )}
+        {!isViewer && (
+          <>
+            <Tooltip title={editorModeLabel} placement="left">
+              <IconButton onClick={handleEditorModeToggle} size="small" sx={hudIconButtonSx}>
+                {isSplitMerge ? <ContentCutIcon /> : <TuneIcon />}
+              </IconButton>
+            </Tooltip>
+            <Tooltip
+              title={
+                optimizerMenuAvailable
+                  ? t('threeDVisualization.racelineOptimizer')
+                  : optimizerDisabledReason
+              }
+              placement="left"
             >
-              {t('threeDVisualization.racelineOptimizeMinCurv')}
-            </MenuItem>
-            <MenuItem
-              disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mintime')}
-              onClick={() => {
-                void ctx.optimizeRaceline('mintime')
-              }}
-            >
-              {t('threeDVisualization.racelineOptimizeMinTime')}
-            </MenuItem>
-            <MenuItem
-              disabled={!racelineResetAvailable}
-              onClick={() => {
-                void ctx.resetRacelineToCenterline()
-              }}
-            >
-              {t('threeDVisualization.racelineResetToCenterline')}
-            </MenuItem>
-          </Menu>
-        </>
-      )}
-      {isFreeCamera && (
-        <Tooltip title={t('threeDVisualization.recenterCamera')} placement="left">
-          <IconButton
-            onClick={handleReCenter}
-            size="small"
-            sx={{
-              position: 'absolute',
-              top: 'var(--prism-recenter-camera-hud-top)',
-              right: 'var(--prism-overlay-panel-gap)',
-              zIndex: 'var(--prism-overlay-panel-z-index)',
-              ...hudIconButtonSx,
+              <span style={{ display: 'inline-flex' }}>
+                <IconButton
+                  onClick={(event) => setOptimizerMenuAnchor(event.currentTarget)}
+                  size="small"
+                  disabled={!optimizerMenuAvailable}
+                  sx={hudIconButtonSx}
+                >
+                  {ctx.optimizerBusy ? <CircularProgress size={20} /> : <AltRouteIcon />}
+                </IconButton>
+              </span>
+            </Tooltip>
+          </>
+        )}
+        {recenterButton}
+      </Box>
+      {!isViewer && (
+        <Menu
+          anchorEl={optimizerMenuAnchor}
+          open={Boolean(optimizerMenuAnchor)}
+          onClose={() => setOptimizerMenuAnchor(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        >
+          <MenuItem
+            disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mincurv')}
+            onClick={() => {
+              void ctx.optimizeRaceline('mincurv')
             }}
           >
-            <CenterFocusStrongIcon />
-          </IconButton>
-        </Tooltip>
+            {t('threeDVisualization.racelineOptimizeMinCurv')}
+          </MenuItem>
+          <MenuItem
+            disabled={!ctx.optimizerStatusRef.current?.supportedObjectives.includes('mintime')}
+            onClick={() => {
+              void ctx.optimizeRaceline('mintime')
+            }}
+          >
+            {t('threeDVisualization.racelineOptimizeMinTime')}
+          </MenuItem>
+          <MenuItem
+            disabled={!racelineResetAvailable}
+            onClick={() => {
+              void ctx.resetRacelineToCenterline()
+            }}
+          >
+            {t('threeDVisualization.racelineResetToCenterline')}
+          </MenuItem>
+        </Menu>
       )}
       <Toast
         open={ctx.segmentSaveError !== null}
@@ -588,6 +868,7 @@ export function ThreeDScene({ carPoseRef, cones, centerline, laps }: ThreeDScene
         message={ctx.optimizerToast?.message ?? ''}
         onClose={() => ctx.setOptimizerToast(null)}
       />
+      <LapTimer laps={laps} dooCounter={dooCounter} simTimeSecRef={simTimeSecRef} />
     </Box>
   )
 }
@@ -610,4 +891,21 @@ function computeCenterlineLength(centerline: Vec3[]): number {
   }
 
   return length
+}
+
+/** Writes R3F's invalidate() into a ref so the parent can trigger renders when
+ *  Zenoh data arrives (frameloop="demand" bootstrap). Must be a child of Canvas. */
+function InvalidateBridge({
+  invalidateRef,
+}: {
+  invalidateRef: MutableRefObject<(() => void) | null>
+}) {
+  const { invalidate } = useThree()
+  useLayoutEffect(() => {
+    invalidateRef.current = invalidate
+    return () => {
+      invalidateRef.current = null
+    }
+  }, [invalidate, invalidateRef])
+  return null
 }

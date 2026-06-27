@@ -25,6 +25,7 @@ import {
   CROSS_SECTION_LINE_LIFT,
   CROSS_SECTION_LINE_WIDTH,
   CROSS_SECTION_MOVE_EPSILON_SQ,
+  CROSS_SECTION_PROCESS_INTERVAL_MS,
   GEOMETRY_ARC_LENGTH_EPSILON,
   GEOMETRY_DIRECTION_EPSILON,
 } from '../../constants'
@@ -91,6 +92,8 @@ export const EditorCrossSection = memo(function EditorCrossSection({
   const prevRef = useRef<{ left: THREE.Vector3; right: THREE.Vector3 } | null>(null)
   const prevSegmentIndexRef = useRef<number | null>(null)
   const prevHiddenSeamSRef = useRef<number | null>(null)
+  // Caps hover recompute at ~30 Hz (see constant).
+  const lastProcessRef = useRef(0)
 
   // Clear cross-section line and split/merge state, but keep segment hover.
   const clearCrossSection = () => {
@@ -116,6 +119,12 @@ export const EditorCrossSection = memo(function EditorCrossSection({
   }
 
   useFrame(({ camera, pointer }) => {
+    // Throttle to ~30 Hz. A cross-section cursor affordance doesn't need
+    // 60 Hz updates; the hover affordance is perceptually identical at 30 Hz.
+    const now = performance.now()
+    if (now - lastProcessRef.current < CROSS_SECTION_PROCESS_INTERVAL_MS) return
+    lastProcessRef.current = now
+
     if (threeCL.length < 2 || totalLength < GEOMETRY_ARC_LENGTH_EPSILON) {
       if (crossPoints !== null) setCrossPoints(null)
       clearHover()

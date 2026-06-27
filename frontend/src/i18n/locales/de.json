@@ -120,8 +120,10 @@
   },
   "threeDVisualization": {
     "waitingForConnection": "Warte auf Zenoh-Verbindung...",
+    "cameraView": "Kameraansicht",
     "freeCamera": "Freie Kamera",
     "chaseCamera": "Verfolgungskamera",
+    "overviewCamera": "Vogelperspektive",
     "switchToEditor": "Zum Editor wechseln",
     "switchToViewer": "Zum Betrachter wechseln",
     "cameraDisabledInEditor": "Kamerasteuerung im Editor-Modus deaktiviert",
@@ -132,12 +134,17 @@
     "editorModeSplitMerge": "Teilen/Zusammenführen",
     "editorModeSelectEdit": "Auswählen/Bearbeiten",
     "viewerParamPanel": "Parameter",
+    "wholeTrack": "Strecke",
+    "telemetryPanel": "Steuerung",
+    "noCarData": "Warte auf Odometriedaten…",
     "segmentSaveFailed": "Segmentdefinitionen konnten nicht gespeichert werden.",
     "segmentSaveUnavailable": "Segmentdefinitionen können nicht gespeichert werden, solange Zenoh getrennt ist.",
     "racelineOptimizer": "Raceline optimieren",
     "racelineOptimizeMinCurv": "Minimale Krümmung",
     "racelineOptimizeMinTime": "Zeitoptimal",
     "racelineResetToCenterline": "Auf Centerline zurücksetzen",
+    "drivenPathShow": "Gefahrene Strecke anzeigen",
+    "drivenPathHide": "Gefahrene Strecke ausblenden",
     "racelineOptimizerUnavailable": "Raceline-Optimierer ist nicht verfügbar.",
     "racelineOptimizerNoTrack": "Lade eine Strecke, bevor die Raceline optimiert wird.",
     "racelineOptimizationFailed": "Raceline-Optimierung fehlgeschlagen.",
@@ -305,5 +312,85 @@
       "cancel": "Abbrechen",
       "dontAskAgain": "Nicht mehr anzeigen"
     }
+  },
+  "coneMap": {
+    "title": "Streckeneditor",
+    "touchHint": "Touch: Ein Finger zum Verschieben, zwei Finger zum Drehen.",
+    "connection": "Verbindung: {{status}}",
+    "notConnected": "NICHT VERBUNDEN",
+    "source": {
+      "zenoh": "Live Stream",
+      "imported": "Importierte Daten"
+    },
+    "import": "Importieren",
+    "importFromFile": "Aus Datei importieren",
+    "importFromSimulator": "Aus Simulator importieren",
+    "export": "Exportieren",
+    "exportToFile": "In Datei exportieren",
+    "reset": "Zurücksetzen",
+    "edit": "Bearbeiten",
+    "noData": "Keine Daten",
+    "visibility": "Sichtbarkeit",
+    "cones": "Kegel",
+    "track": "Strecke",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "delete": "Löschen",
+    "deleteCone": "Kegel löschen",
+    "addCone": "Kegel hinzufügen",
+    "move": "Verschieben",
+    "moveHint": {
+      "tapPosition": "Tippe auf die neue Position auf dem Boden",
+      "enablePlace": "Klicken zum Platzieren aktivieren",
+      "selectFirst": "Zuerst einen Kegel auswählen"
+    },
+    "resetOptions": {
+      "cones": "Kegel",
+      "trackingLine": "Centerline",
+      "camera": "Kamera"
+    },
+    "deleteDialog": {
+      "title": "Ausgewählten Kegel löschen?",
+      "description": "Dadurch wird der ausgewählte Kegel dauerhaft von der Karte entfernt.",
+      "doNotAskAgain": "Nicht erneut fragen",
+      "cancel": "Abbrechen",
+      "confirm": "Löschen"
+    },
+    "sendDialog": {
+      "title": "Strecke an Simulator senden?",
+      "description": "Der Simulator wird zurückgesetzt, bevor diese Strecke geladen wird.",
+      "doNotAskAgain": "Nicht erneut fragen",
+      "cancel": "Abbrechen",
+      "confirm": "Senden"
+    },
+    "toast": {
+      "exportSuccess": "Export erfolgreich abgeschlossen.",
+      "trackOutsideCones": "Export nicht möglich: Die Streckenlinie kreuzt die Kegelgrenze. Sie muss innerhalb der Kegel bleiben.",
+      "trackTooCloseToCones": "Export nicht möglich: Die Streckenlinie verläuft zu nah an einem Kegel — das Fahrzeug würde ihn berühren. Ein größerer Abstand zu den Kegeln muss eingehalten werden.",
+      "trackHasLoop": "Export nicht möglich: Die Streckenlinie überschneidet sich selbst. Schleifen sind nicht erlaubt.",
+      "coneOverlap": "Kegel kann dort nicht platziert werden: Er würde einen anderen Kegel überlappen.",
+      "blueNotLeft": "Export nicht möglich: Blaue Kegel müssen auf der linken Seite der Strecke sein.",
+      "yellowNotRight": "Export nicht möglich: Gelbe Kegel müssen auf der rechten Seite der Strecke sein.",
+      "orangeNotOnStart": "Start/Ziel-Linie kann nicht berechnet werden: Große orange Kegel zu weit auseinander platziert.",
+      "notEnoughBigOrangeCones": "Start/Ziel-Linie kann nicht berechnet werden: Mindestens 2 große orange Kegel erforderlich.",
+      "bigOrangeConesMissingSide": "Export nicht möglich: Große orange Kegel müssen auf beiden Seiten der Strecke platziert sein.",
+      "missingTrack": "Ungültige Importdatei. Streckendaten fehlen.",
+      "invalidFile": "Ungültige Importdatei.",
+      "importedConesAndTrack": "{{cones}} Kegel und {{points}} Streckenpunkte importiert.",
+      "importedTrack": "{{points}} Streckenpunkte importiert.",
+      "importFailed": "Import der JSON-Datei fehlgeschlagen.",
+      "simulatorNoData": "Keine Streckendaten vom Simulator verfügbar.",
+      "drag": {
+        "trackOutsideCones": "Anwenden nicht möglich: Die Streckenlinie kreuzt die Kegelgrenze. Sie muss innerhalb der Kegel bleiben.",
+        "trackTooCloseToCones": "Anwenden nicht möglich: Die Streckenlinie verläuft zu nah an einem Kegel — das Fahrzeug würde ihn berühren. Ein größerer Abstand zu den Kegeln muss eingehalten werden.",
+        "trackHasLoop": "Anwenden nicht möglich: Die Streckenlinie überschneidet sich selbst. Schleifen sind nicht erlaubt.",
+        "blueNotLeft": "Anwenden nicht möglich: Blaue Kegel müssen auf der linken Seite der Strecke sein.",
+        "yellowNotRight": "Anwenden nicht möglich: Gelbe Kegel müssen auf der rechten Seite der Strecke sein."
+      },
+      "sendSuccess": "Strecke in den Simulator geladen.",
+      "sendFailed": "Strecke konnte nicht in den Simulator geladen werden.",
+      "sendNotConnected": "Senden nicht möglich: keine Verbindung zum Simulator."
+    },
+    "sendToFsds": "An Simulator senden"
   }
 }

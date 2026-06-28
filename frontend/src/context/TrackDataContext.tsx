@@ -542,35 +542,6 @@ export function TrackDataProvider({
     setSegmentOverridesHydrated(true)
   }, [trackFingerprint, hydrateSegmentOverrides, mode])
 
-  // ---- Effect: restore unapplied editor edits on mount ---------------------
-  // Runs before the track-change hydration effect below so it can block the
-  // one-time backend hydration from overwriting the restored edits.
-  useEffect(() => {
-    if (pendingEditsRestoreDoneRef.current) return
-    const pending = pendingEditsRestoreRef.current
-    if (!pending) {
-      pendingEditsRestoreDoneRef.current = true
-      return
-    }
-    // Wait until the track is identified so edits are only re-applied to the same
-    // track they were made on.
-    if (trackFingerprint == null) return
-    pendingEditsRestoreDoneRef.current = true
-    pendingEditsRestoreRef.current = null
-    if (pending.trackFingerprint !== trackFingerprint) return
-    // Re-apply as dirty local state; the next mode toggle (or the user) flushes it
-    // to the backend. Suppress the one-time backend hydration and a spurious
-    // track-change resync so neither clobbers the restored edits.
-    segmentInitialHydrationDoneRef.current = true
-    lastSyncedTrackFingerprintRef.current = trackFingerprint
-    hydrateSegmentOverrides(pending.json)
-    // The edits were never applied to the backend, so there's no prior backend
-    // state to roll back to on a failed flush.
-    lastAppliedSegmentOverridesJsonRef.current = null
-    setSegmentOverridesDirty(true)
-    setSegmentOverridesHydrated(true)
-  }, [trackFingerprint, hydrateSegmentOverrides])
-
   // ---- Effect: track change → reset overrides ------------------------------
   useEffect(() => {
     const serviceSession: Session | null = callSession

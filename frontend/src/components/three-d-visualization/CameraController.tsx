@@ -835,12 +835,6 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
             ms.radius = ms.targetRadius
           }
         }
-        camera.position.copy(_desiredPos)
-        camera.up.copy(up)
-        camera.lookAt(_lookTarget)
-        ctrl.target.copy(_lookTarget)
-        ctrl.enabled = false
-      }
 
         const carPos = carRender.position
         const { radius, theta, phi: userPhi } = ms

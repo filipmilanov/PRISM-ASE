@@ -1021,20 +1021,6 @@ export function ThreeDScene({
     }
   }, [ctx.segmentOverridesSaving, ctx.segmentOverridesDirty, ctx.segmentSaveError])
 
-  const editorModeLabel = isSplitMerge
-    ? t('threeDVisualization.editorModeSplitMerge')
-    : t('threeDVisualization.editorModeSelectEdit')
-
-  // Re-center resets the active camera mode to its starting view; it sits at the
-  // bottom of whichever control column is active, in every mode.
-  const recenterButton = (
-    <Tooltip title={t('threeDVisualization.recenterCamera')} placement="left">
-      <IconButton onClick={handleReCenter} size="small" sx={hudIconButtonSx}>
-        <CenterFocusStrongIcon />
-      </IconButton>
-    </Tooltip>
-  )
-
   return (
     <Box
       sx={{

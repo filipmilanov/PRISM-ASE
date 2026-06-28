@@ -429,8 +429,14 @@ createRoot(rootElement).render(
                     <Route path="/topics" element={null} />
                     <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
                     <Route path="/parameters" element={<ParameterTuningPage />} />
-                    <Route path="/three-d-visualization" element={<ThreeDVisualizationPage fixedMode="viewer" />} />
-                    <Route path="/segment-raceline-editor" element={<ThreeDVisualizationPage fixedMode="editor" />} />
+                    <Route
+                      path="/three-d-visualization"
+                      element={<ThreeDVisualizationPage fixedMode="viewer" />}
+                    />
+                    <Route
+                      path="/segment-raceline-editor"
+                      element={<ThreeDVisualizationPage fixedMode="editor" />}
+                    />
                     <Route path="*" element={<PageNotFound />} />
                     <Route path="/compare-configurations" element={<ConfigDiffPage />} />
                   </Route>

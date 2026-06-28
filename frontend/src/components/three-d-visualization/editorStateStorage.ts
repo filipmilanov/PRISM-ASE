@@ -3,7 +3,12 @@ const SUB_MODE_KEY = 'prism.3d-editor-submode'
 const PENDING_KEY = 'prism.3d-editor-pending'
 const SCHEMA_VERSION = 1
 
-export type EditorSubMode = 'split-merge' | 'select-edit' | 'split-move' | 'delete' | 'edit-raceline'
+export type EditorSubMode =
+  | 'split-merge'
+  | 'select-edit'
+  | 'split-move'
+  | 'delete'
+  | 'edit-raceline'
 
 export interface PersistedEditorSubMode {
   editorSubMode: EditorSubMode
@@ -20,7 +25,13 @@ export interface PersistedPendingEdits {
   racelineJson: string | null
 }
 
-const SUB_MODES: ReadonlySet<string> = new Set<EditorSubMode>(['split-merge', 'select-edit', 'split-move', 'delete', 'edit-raceline'])
+const SUB_MODES: ReadonlySet<string> = new Set<EditorSubMode>([
+  'split-merge',
+  'select-edit',
+  'split-move',
+  'delete',
+  'edit-raceline',
+])
 
 export function loadEditorSubMode(): EditorSubMode | null {
   if (typeof window === 'undefined') return null
@@ -39,7 +50,10 @@ export function loadEditorSubMode(): EditorSubMode | null {
 export function saveEditorSubMode(state: EditorSubMode): void {
   if (typeof window === 'undefined') return
   try {
-    window.sessionStorage.setItem(SUB_MODE_KEY, JSON.stringify({ v: SCHEMA_VERSION, editorSubMode: state }))
+    window.sessionStorage.setItem(
+      SUB_MODE_KEY,
+      JSON.stringify({ v: SCHEMA_VERSION, editorSubMode: state }),
+    )
   } catch {
     // Best-effort: a full/locked sessionStorage just means no restore next time.
   }
@@ -55,8 +69,7 @@ export function loadPendingEdits(): PersistedPendingEdits | null {
     if (typeof parsed.json !== 'string') return null
     const trackFingerprint =
       typeof parsed.trackFingerprint === 'string' ? parsed.trackFingerprint : null
-    const racelineJson =
-      typeof parsed.racelineJson === 'string' ? parsed.racelineJson : null
+    const racelineJson = typeof parsed.racelineJson === 'string' ? parsed.racelineJson : null
     return { trackFingerprint, json: parsed.json, racelineJson }
   } catch {
     return null

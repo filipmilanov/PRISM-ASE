@@ -99,7 +99,9 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
     if (persistedRef.current === undefined) persistedRef.current = loadCameraView()
     const persisted = persistedRef.current
 
-    const [internalMode, setInternalMode] = useState<CameraMode>(() => forceMode ?? persisted?.mode ?? 'free')
+    const [internalMode, setInternalMode] = useState<CameraMode>(
+      () => forceMode ?? persisted?.mode ?? 'free',
+    )
     const controlsRef = useRef<OrbitControlsImpl>(null)
     const { camera, gl, invalidate } = useThree((s) => ({
       camera: s.camera,
@@ -159,8 +161,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
 
     // One-shot free-camera restore consumed on first available frame.
     const pendingFreeRestoreRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(
-      (forceMode === undefined || forceMode === 'free') &&
-        persisted?.free.saved
+      (forceMode === undefined || forceMode === 'free') && persisted?.free.saved
         ? {
             pos: new THREE.Vector3(persisted.free.posX, persisted.free.posY, persisted.free.posZ),
             target: new THREE.Vector3(
@@ -522,7 +523,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       }
     }, [centerline, halfWidth, fitTrackInView])
 
-      // Save camera view on pagehide and unmount.
+    // Save camera view on pagehide and unmount.
     const saveViewRef = useRef<() => void>(() => {})
 
     saveViewRef.current = () => {
@@ -564,8 +565,21 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
 
       saveCameraView({
         mode: forced ? (existing?.mode ?? 'free') : mode,
-        chase: forced ? (existing?.chase ?? { radius: CHASE_RADIUS_DEFAULT, theta: CHASE_THETA_DEFAULT, phi: 0 }) : { radius: ms.radius, theta: ms.theta, phi: ms.phi },
-        overview: forced ? (existing?.overview ?? { height: OVERVIEW_HEIGHT_DEFAULT, panX: 0, panZ: 0, initialized: false }) : { height: ov.height, panX: ov.panX, panZ: ov.panZ, initialized: ov.initialized },
+        chase: forced
+          ? (existing?.chase ?? {
+              radius: CHASE_RADIUS_DEFAULT,
+              theta: CHASE_THETA_DEFAULT,
+              phi: 0,
+            })
+          : { radius: ms.radius, theta: ms.theta, phi: ms.phi },
+        overview: forced
+          ? (existing?.overview ?? {
+              height: OVERVIEW_HEIGHT_DEFAULT,
+              panX: 0,
+              panZ: 0,
+              initialized: false,
+            })
+          : { height: ov.height, panX: ov.panX, panZ: ov.panZ, initialized: ov.initialized },
         free: {
           posX: freePos.x,
           posY: freePos.y,
@@ -654,7 +668,10 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           const ov = overviewStateRef.current
           ov.targetHeight = Math.max(
             OVERVIEW_HEIGHT_MIN,
-            Math.min(OVERVIEW_HEIGHT_MAX, ov.targetHeight * (1 + e.deltaY * OVERVIEW_ZOOM_SENSITIVITY)),
+            Math.min(
+              OVERVIEW_HEIGHT_MAX,
+              ov.targetHeight * (1 + e.deltaY * OVERVIEW_ZOOM_SENSITIVITY),
+            ),
           )
           invalidate()
         } else if (m === 'free') {
@@ -668,7 +685,10 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
             }
             fz.targetDistance = Math.max(
               ORBIT_MIN_DISTANCE,
-              Math.min(ORBIT_MAX_DISTANCE, fz.targetDistance * (1 + e.deltaY * FREE_ZOOM_SENSITIVITY)),
+              Math.min(
+                ORBIT_MAX_DISTANCE,
+                fz.targetDistance * (1 + e.deltaY * FREE_ZOOM_SENSITIVITY),
+              ),
             )
             invalidate()
           }

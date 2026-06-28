@@ -264,10 +264,14 @@ export const EditorCrossSection = memo(function EditorCrossSection({
         const dirZ = snapped.direction.x
         const y = snapped.point.y + CROSS_SECTION_LINE_LIFT
         const left = new THREE.Vector3(
-          snapped.point.x + dirX * halfWidth, y, snapped.point.z + dirZ * halfWidth,
+          snapped.point.x + dirX * halfWidth,
+          y,
+          snapped.point.z + dirZ * halfWidth,
         )
         const right = new THREE.Vector3(
-          snapped.point.x - dirX * halfWidth, y, snapped.point.z - dirZ * halfWidth,
+          snapped.point.x - dirX * halfWidth,
+          y,
+          snapped.point.z - dirZ * halfWidth,
         )
         const prev = prevRef.current
         if (
@@ -283,9 +287,14 @@ export const EditorCrossSection = memo(function EditorCrossSection({
         // Show arrows for unclamped directions during drag.
         const canLeft = newS > lo + minGap + 0.0001
         const canRight = newS < hi - minGap - 0.0001
-        updateArrows(snapped.point,
-          snapped.direction.x, snapped.direction.z,
-          canLeft, canRight, true)
+        updateArrows(
+          snapped.point,
+          snapped.direction.x,
+          snapped.direction.z,
+          canLeft,
+          canRight,
+          true,
+        )
       }
       return
     }
@@ -433,9 +442,14 @@ export const EditorCrossSection = memo(function EditorCrossSection({
           const minGap = totalLength > 0 ? MIN_SEGMENT_LENGTH_M / totalLength : 0.001
           const canLeft = cur - leftVal > minGap || leftVal > cur
           const canRight = rightVal - cur > minGap || rightVal < cur
-          updateArrows(snapped.point,
-            snapped.direction.x, snapped.direction.z,
-            canLeft, canRight, false)
+          updateArrows(
+            snapped.point,
+            snapped.direction.x,
+            snapped.direction.z,
+            canLeft,
+            canRight,
+            false,
+          )
         }
       }
     } else if (mode === 'valid') {
@@ -479,9 +493,9 @@ export const EditorCrossSection = memo(function EditorCrossSection({
       const cam = camera as THREE.PerspectiveCamera
       const dist = cam.position.distanceTo(left)
       const pxPerUnit = size.height / (2 * dist * Math.tan((cam.fov * Math.PI) / 360))
-      const iconPos = left.clone().add(
-        new THREE.Vector3(dirX, 0, dirZ).normalize().multiplyScalar(14 / pxPerUnit),
-      )
+      const iconPos = left
+        .clone()
+        .add(new THREE.Vector3(dirX, 0, dirZ).normalize().multiplyScalar(14 / pxPerUnit))
       if (mode === 'valid') {
         setSplitIconPos(iconPos)
         if (deleteIconPos !== null) setDeleteIconPos(null)
@@ -504,9 +518,12 @@ export const EditorCrossSection = memo(function EditorCrossSection({
         <Line
           points={crossPoints}
           color={
-            arrowState?.dragging ? CROSS_SECTION_VALID_COLOR
-              : crossSectionMode === 'valid' ? CROSS_SECTION_VALID_COLOR
-                : crossSectionMode === 'move' ? CROSS_SECTION_MOVE_COLOR
+            arrowState?.dragging
+              ? CROSS_SECTION_VALID_COLOR
+              : crossSectionMode === 'valid'
+                ? CROSS_SECTION_VALID_COLOR
+                : crossSectionMode === 'move'
+                  ? CROSS_SECTION_MOVE_COLOR
                   : CROSS_SECTION_MERGE_COLOR
           }
           lineWidth={CROSS_SECTION_LINE_WIDTH}

@@ -109,7 +109,9 @@ function saveLargeConesEnabled(enabled: boolean): void {
   if (typeof window === 'undefined') return
   try {
     window.sessionStorage.setItem(LARGE_CONES_KEY, JSON.stringify(enabled))
-  } catch { /* Best-effort only. */ }
+  } catch {
+    /* Best-effort only. */
+  }
 }
 
 export default function TrackEditor() {
@@ -136,7 +138,9 @@ export default function TrackEditor() {
   const importInputRef = useRef<HTMLInputElement | null>(null)
 
   const [largeConesEnabled, setLargeConesEnabled] = useState(() => loadLargeConesEnabled())
-  useEffect(() => { saveLargeConesEnabled(largeConesEnabled) }, [largeConesEnabled])
+  useEffect(() => {
+    saveLargeConesEnabled(largeConesEnabled)
+  }, [largeConesEnabled])
   const coneScale = largeConesEnabled ? 2.0 : 1.0
 
   const [history, dispatch] = useReducer(

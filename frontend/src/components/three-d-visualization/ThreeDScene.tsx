@@ -108,9 +108,12 @@ const boundaryModelCache = new Map<string, ConeBoundaryModel | null>()
 
 /** Point-to-segment squared distance (2D). */
 function pointToSegmentSq(
-  px: number, py: number,
-  ax: number, ay: number,
-  bx: number, by: number,
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
 ): number {
   const abx = bx - ax
   const aby = by - ay
@@ -134,9 +137,11 @@ function pointInPolygon(px: number, py: number, poly: ArrayLike<number>): boolea
   const n = poly.length >> 1
   let inside = false
   for (let i = 0, j = n - 1; i < n; j = i++) {
-    const xi = poly[i * 2], yi = poly[i * 2 + 1]
-    const xj = poly[j * 2], yj = poly[j * 2 + 1]
-    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) {
+    const xi = poly[i * 2],
+      yi = poly[i * 2 + 1]
+    const xj = poly[j * 2],
+      yj = poly[j * 2 + 1]
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) {
       inside = !inside
     }
   }
@@ -158,8 +163,12 @@ function isRacelineWithinBorders(
     const left = coneBoundaries.left.points
     const right = coneBoundaries.right.points
     const poly: number[] = []
-    for (let i = 0; i < left.length; i++) { poly.push(left[i].x, left[i].z) }
-    for (let i = right.length - 1; i >= 0; i--) { poly.push(right[i].x, right[i].z) }
+    for (let i = 0; i < left.length; i++) {
+      poly.push(left[i].x, left[i].z)
+    }
+    for (let i = right.length - 1; i >= 0; i--) {
+      poly.push(right[i].x, right[i].z)
+    }
 
     for (const rp of raceline) {
       // ENU (x, y) to three.js (x, z = -y)
@@ -176,9 +185,12 @@ function isRacelineWithinBorders(
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n
       const dSq = pointToSegmentSq(
-        rp.x, rp.y,
-        centerline[i].x, centerline[i].y,
-        centerline[j].x, centerline[j].y,
+        rp.x,
+        rp.y,
+        centerline[i].x,
+        centerline[i].y,
+        centerline[j].x,
+        centerline[j].y,
       )
       if (dSq < minSq) minSq = dSq
     }
@@ -186,7 +198,6 @@ function isRacelineWithinBorders(
   }
   return true
 }
-
 
 interface ThreeDSceneProps {
   fixedMode: 'viewer' | 'editor'
@@ -312,7 +323,10 @@ export function ThreeDScene({
 
   // ---- raceline undo/redo ----
   type RacelineHistoryState = { past: Vec3[][]; future: Vec3[][] }
-  const [racelineHistory, setRacelineHistory] = useState<RacelineHistoryState>({ past: [], future: [] })
+  const [racelineHistory, setRacelineHistory] = useState<RacelineHistoryState>({
+    past: [],
+    future: [],
+  })
 
   const [mergeAnimation, setMergeAnimation] = useState<{
     position: THREE.Vector3
@@ -348,7 +362,9 @@ export function ThreeDScene({
   const isEditRaceline = fixedMode === 'editor' && editorMode === 'edit-raceline'
   // Always-current copy for the native capture listener.
   const editorModeRef = useRef(editorMode)
-  useEffect(() => { editorModeRef.current = editorMode })
+  useEffect(() => {
+    editorModeRef.current = editorMode
+  })
 
   // Commit the stashed boundary move on drag-end.
   const commitBoundaryMove = useCallback(() => {
@@ -396,11 +412,7 @@ export function ThreeDScene({
 
     const onPointerDown = (e: PointerEvent) => {
       if (editorModeRef.current === 'edit-raceline') return
-      if (
-        editorModeRef.current !== 'split-move' ||
-        e.button !== 0 ||
-        mergeAnimActiveRef.current
-      ) {
+      if (editorModeRef.current !== 'split-move' || e.button !== 0 || mergeAnimActiveRef.current) {
         return
       }
       const s = currentSRef.current
@@ -662,12 +674,9 @@ export function ThreeDScene({
 
   /** Stashes the current drag position per frame during boundary drag. */
   // Write drag position to ref directly, bypassing setState.
-  const handleMoveBoundary = useCallback(
-    (boundaryIndex: number, newS: number) => {
-      dragPendingRef.current = { boundaryIndex, newS }
-    },
-    [],
-  )
+  const handleMoveBoundary = useCallback((boundaryIndex: number, newS: number) => {
+    dragPendingRef.current = { boundaryIndex, newS }
+  }, [])
 
   const handleSplitValidityChange = useCallback((isValid: boolean) => {
     isCurrentSplitValidRef.current = isValid
@@ -725,7 +734,10 @@ export function ThreeDScene({
         const dx = raceline[i].x - enuX
         const dy = raceline[i].y - enuY
         const d = dx * dx + dy * dy
-        if (d < bestDist) { bestDist = d; bestIdx = i }
+        if (d < bestDist) {
+          bestDist = d
+          bestIdx = i
+        }
       }
       return bestIdx
     },
@@ -754,7 +766,14 @@ export function ThreeDScene({
       setRacelineDragActive(true)
       invalidateRef.current?.()
     },
-    [isEditRaceline, sectorStartIndex, sectorEndIndex, ctx.raceline, pickClosestRacelineIndex, invalidateRef],
+    [
+      isEditRaceline,
+      sectorStartIndex,
+      sectorEndIndex,
+      ctx.raceline,
+      pickClosestRacelineIndex,
+      invalidateRef,
+    ],
   )
 
   const bendRacelineSector = useCallback(
@@ -786,12 +805,9 @@ export function ThreeDScene({
       for (let localIndex = 0; localIndex < count; localIndex++) {
         const pi = shorter[localIndex]
         const t = localIndex / (count - 1)
-        const isBoundaryNeighbor =
-          localIndex === 1 || localIndex === count - 2
+        const isBoundaryNeighbor = localIndex === 1 || localIndex === count - 2
         const weight =
-          protectsBoundaryNeighbors && isBoundaryNeighbor
-            ? 0
-            : gain * t * t * (1 - t) * (1 - t)
+          protectsBoundaryNeighbors && isBoundaryNeighbor ? 0 : gain * t * t * (1 - t) * (1 - t)
         next[pi].x = original[pi].x + dx * weight
         next[pi].y = original[pi].y + dy * weight
       }
@@ -940,7 +956,11 @@ export function ThreeDScene({
 
   /** Clear raceline sector selection on missed pointer. */
   const handleCanvasPointerMissed = useCallback(() => {
-    if (isEditRaceline && (sectorStartIndex !== null || sectorEndIndex !== null) && !draggingRacelineRef.current) {
+    if (
+      isEditRaceline &&
+      (sectorStartIndex !== null || sectorEndIndex !== null) &&
+      !draggingRacelineRef.current
+    ) {
       setSectorStartIndex(null)
       setSectorEndIndex(null)
       invalidateRef.current?.()
@@ -951,7 +971,10 @@ export function ThreeDScene({
 
   // Undo and redo handlers.
   const handleUndo = useCallback(() => {
-    if (editorMode === 'edit-raceline') { handleRacelineUndo(); return }
+    if (editorMode === 'edit-raceline') {
+      handleRacelineUndo()
+      return
+    }
     const result = undoHistory(history, currentSnapshot())
     if (!result) return
     setHistory(result.history)
@@ -961,7 +984,10 @@ export function ThreeDScene({
   }, [editorMode, history, currentSnapshot, ctx, handleRacelineUndo])
 
   const handleRedo = useCallback(() => {
-    if (editorMode === 'edit-raceline') { handleRacelineRedo(); return }
+    if (editorMode === 'edit-raceline') {
+      handleRacelineRedo()
+      return
+    }
     const result = redoHistory(history, currentSnapshot())
     if (!result) return
     setHistory(result.history)
@@ -1258,7 +1284,10 @@ export function ThreeDScene({
             carRenderPoseRef={carRenderPoseRef}
             active={fixedMode === 'viewer'}
             forceMode={fixedMode === 'viewer' ? undefined : 'free'}
-            orbitDisabled={fixedMode === 'editor' && (effectiveHoveredIndex !== null || dragActive || racelineDragActive)}
+            orbitDisabled={
+              fixedMode === 'editor' &&
+              (effectiveHoveredIndex !== null || dragActive || racelineDragActive)
+            }
             onModeChange={handleCameraModeChange}
             centerline={centerline}
             halfWidth={halfWidth}
@@ -1336,14 +1365,21 @@ export function ThreeDScene({
             isEditRaceline={isEditRaceline}
             foldOpen={foldOpen}
             foldHover={foldHover}
-            undoDisabled={isEditRaceline ? racelineHistory.past.length === 0 : history.past.length === 0}
-            redoDisabled={isEditRaceline ? racelineHistory.future.length === 0 : history.future.length === 0}
+            undoDisabled={
+              isEditRaceline ? racelineHistory.past.length === 0 : history.past.length === 0
+            }
+            redoDisabled={
+              isEditRaceline ? racelineHistory.future.length === 0 : history.future.length === 0
+            }
             optimizerMenuAvailable={optimizerMenuAvailable}
             optimizerDisabledReason={optimizerDisabledReason}
             optimizerBusy={ctx.optimizerBusy}
             segmentOverridesDirty={ctx.segmentOverridesDirty}
             segmentOverridesSaving={ctx.segmentOverridesSaving}
-            applyDisabled={(!ctx.segmentOverridesDirty && !ctx.racelineDirtyRef.current) || ctx.segmentOverridesSaving}
+            applyDisabled={
+              (!ctx.segmentOverridesDirty && !ctx.racelineDirtyRef.current) ||
+              ctx.segmentOverridesSaving
+            }
             onUndo={handleUndo}
             onRedo={handleRedo}
             onApply={handleApply}

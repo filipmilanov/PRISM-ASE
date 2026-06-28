@@ -135,13 +135,7 @@ function ScreenSizeDot({
   )
 }
 
-function MarkerSpheres({
-  points3d,
-  index,
-}: {
-  points3d: THREE.Vector3[]
-  index: number
-}) {
+function MarkerSpheres({ points3d, index }: { points3d: THREE.Vector3[]; index: number }) {
   const p = points3d[index]
   const pos: [number, number, number] = [p.x, p.y, p.z]
 
@@ -174,15 +168,10 @@ export function EditableRacelineOverlay({
   onPointerMove,
   onPointerUp,
 }: EditableRacelineOverlayProps) {
-  const points3d = useMemo(
-    () => raceline.map((p) => enuPositionToThree(p)),
-    [raceline],
-  )
+  const points3d = useMemo(() => raceline.map((p) => enuPositionToThree(p)), [raceline])
 
   const sectorReady =
-    sectorStartIndex !== null &&
-    sectorEndIndex !== null &&
-    sectorStartIndex !== sectorEndIndex
+    sectorStartIndex !== null && sectorEndIndex !== null && sectorStartIndex !== sectorEndIndex
 
   // Sector arcs.
   const sectorData = useMemo(() => {
@@ -197,10 +186,7 @@ export function EditableRacelineOverlay({
 
   const fullRacelineCurve = useMemo(() => {
     // Closed-loop curve.
-    const controls =
-      points3d.length >= 2
-        ? [...points3d, points3d[0]]
-        : points3d
+    const controls = points3d.length >= 2 ? [...points3d, points3d[0]] : points3d
     if (controls.length < 2) return [] as THREE.Vector3[]
     const curve = new THREE.CatmullRomCurve3(controls, false, 'centripetal', 0.5)
     return curve.getPoints(Math.max(points3d.length * SAMPLE_RESOLUTION, 64))
@@ -208,9 +194,7 @@ export function EditableRacelineOverlay({
 
   // Invisible click target, offset above raceline.
   const clickTargetLinePoints = useMemo(() => {
-    return fullRacelineCurve.map(
-      (p) => new THREE.Vector3(p.x, p.y + 0.002, p.z),
-    )
+    return fullRacelineCurve.map((p) => new THREE.Vector3(p.x, p.y + 0.002, p.z))
   }, [fullRacelineCurve])
 
   const handlePointerDown = (ev: { stopPropagation: () => void; point: THREE.Vector3 }) => {

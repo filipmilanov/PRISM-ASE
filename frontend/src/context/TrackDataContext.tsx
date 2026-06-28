@@ -419,9 +419,7 @@ export function TrackDataProvider({
         savePendingEdits({
           trackFingerprint: trackFingerprintRef.current,
           json: getCurrentSegmentOverrideJsonRef.current(),
-          racelineJson: racelineDirtyRef.current
-            ? getStagedRacelineJsonRef.current()
-            : null,
+          racelineJson: racelineDirtyRef.current ? getStagedRacelineJsonRef.current() : null,
         })
       } else {
         clearPendingEdits()
@@ -493,7 +491,15 @@ export function TrackDataProvider({
       segmentOverrideFlushInFlightRef.current = false
       setSegmentOverridesSaving(false)
     }
-  }, [session, status, parameterKeyExprs, racelineKeyExprs, getCurrentSegmentOverrideJson, t, callSession])
+  }, [
+    session,
+    status,
+    parameterKeyExprs,
+    racelineKeyExprs,
+    getCurrentSegmentOverrideJson,
+    t,
+    callSession,
+  ])
 
   // ---- Effect: restore unapplied editor edits on mount ---------------------
   // Runs before track-change hydration to prevent backend overwrite of restored edits.
@@ -526,7 +532,9 @@ export function TrackDataProvider({
           stagedRacelineMetadataRef.current = '{}'
           racelineDirtyRef.current = true
         }
-      } catch { /* Ignore corrupt raceline JSON */ }
+      } catch {
+        /* Ignore corrupt raceline JSON */
+      }
     }
     // No backend baseline for rollback; edits were never applied.
     lastAppliedSegmentOverridesJsonRef.current = null
@@ -621,7 +629,15 @@ export function TrackDataProvider({
     return () => {
       segmentTrackResetRequestIdRef.current += 1
     }
-  }, [session, status, parameterKeyExprs, trackFingerprint, hydrateSegmentOverrides, callSession, mode])
+  }, [
+    session,
+    status,
+    parameterKeyExprs,
+    trackFingerprint,
+    hydrateSegmentOverrides,
+    callSession,
+    mode,
+  ])
 
   // Subscribe on main session; reads callSessionRef so control-session changes skip this effect.
   useEffect(() => {
@@ -793,15 +809,12 @@ export function TrackDataProvider({
   }, [session, status, racelineKeyExprs, trackFingerprint, centerline, callSession])
 
   // ---- raceline staging ------------------------------------------------
-  const updateRaceline = useCallback(
-    (newRaceline: Vec3[]) => {
-      setActiveRaceline(newRaceline)
-      stagedRacelineRef.current = newRaceline
-      stagedRacelineMetadataRef.current = '{}'
-      racelineDirtyRef.current = true
-    },
-    [],
-  )
+  const updateRaceline = useCallback((newRaceline: Vec3[]) => {
+    setActiveRaceline(newRaceline)
+    stagedRacelineRef.current = newRaceline
+    stagedRacelineMetadataRef.current = '{}'
+    racelineDirtyRef.current = true
+  }, [])
 
   // ---- optimizer workflows ------------------------------------------------
   const resetRacelineToCenterline = useCallback(async () => {

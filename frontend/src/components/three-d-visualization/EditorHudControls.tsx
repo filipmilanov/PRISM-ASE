@@ -96,7 +96,11 @@ export const EditorHudControls = memo(function EditorHudControls({
             >
               <Tooltip title={t('threeDVisualization.deleteFoldOut')} placement="top">
                 <IconButton
-                  onClick={() => { setEditorMode('delete'); setFoldOpen(false); saveEditorSubMode('delete') }}
+                  onClick={() => {
+                    setEditorMode('delete')
+                    setFoldOpen(false)
+                    saveEditorSubMode('delete')
+                  }}
                   size="small"
                   sx={hudIconButtonSx}
                 >
@@ -105,7 +109,11 @@ export const EditorHudControls = memo(function EditorHudControls({
               </Tooltip>
               <Tooltip title={t('threeDVisualization.splitMoveFoldOut')} placement="top">
                 <IconButton
-                  onClick={() => { setEditorMode('split-move'); setFoldOpen(false); saveEditorSubMode('split-move') }}
+                  onClick={() => {
+                    setEditorMode('split-move')
+                    setFoldOpen(false)
+                    saveEditorSubMode('split-move')
+                  }}
                   size="small"
                   sx={{
                     ...hudIconButtonSx,
@@ -117,7 +125,11 @@ export const EditorHudControls = memo(function EditorHudControls({
               </Tooltip>
               <Tooltip title={t('threeDVisualization.selectEditFoldOut')} placement="top">
                 <IconButton
-                  onClick={() => { setEditorMode('select-edit'); setFoldOpen(false); saveEditorSubMode('select-edit') }}
+                  onClick={() => {
+                    setEditorMode('select-edit')
+                    setFoldOpen(false)
+                    saveEditorSubMode('select-edit')
+                  }}
                   size="small"
                   sx={{
                     ...hudIconButtonSx,
@@ -129,7 +141,11 @@ export const EditorHudControls = memo(function EditorHudControls({
               </Tooltip>
               <Tooltip title={t('threeDVisualization.editRacelineFoldOut')} placement="top">
                 <IconButton
-                  onClick={() => { setEditorMode('edit-raceline'); setFoldOpen(false); saveEditorSubMode('edit-raceline') }}
+                  onClick={() => {
+                    setEditorMode('edit-raceline')
+                    setFoldOpen(false)
+                    saveEditorSubMode('edit-raceline')
+                  }}
                   size="small"
                   sx={{
                     ...hudIconButtonSx,
@@ -143,18 +159,28 @@ export const EditorHudControls = memo(function EditorHudControls({
           )}
           <Tooltip title={modeLabel} placement={foldOpen ? 'top' : 'left'}>
             <IconButton
-              onClick={() => { setFoldOpen((v) => !v); setFoldHover(false) }}
+              onClick={() => {
+                setFoldOpen((v) => !v)
+                setFoldHover(false)
+              }}
               onMouseEnter={() => setFoldHover(true)}
               onMouseLeave={() => setFoldHover(false)}
               size="small"
               sx={hudIconButtonSx}
             >
-              {foldOpen ? <ChevronRightIcon />
-                : foldHover ? <ChevronLeftIcon />
-                  : isSelectEdit ? <TuneIcon />
-                    : isDeleteMode ? <DeleteIcon />
-                      : isEditRaceline ? <RouteIcon />
-                        : <ContentCutIcon />}
+              {foldOpen ? (
+                <ChevronRightIcon />
+              ) : foldHover ? (
+                <ChevronLeftIcon />
+              ) : isSelectEdit ? (
+                <TuneIcon />
+              ) : isDeleteMode ? (
+                <DeleteIcon />
+              ) : isEditRaceline ? (
+                <RouteIcon />
+              ) : (
+                <ContentCutIcon />
+              )}
             </IconButton>
           </Tooltip>
         </Box>
@@ -183,24 +209,14 @@ export const EditorHudControls = memo(function EditorHudControls({
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
         <Tooltip title={t('threeDVisualization.undo')} placement="left">
           <span>
-            <IconButton
-              onClick={onUndo}
-              size="small"
-              disabled={undoDisabled}
-              sx={hudIconButtonSx}
-            >
+            <IconButton onClick={onUndo} size="small" disabled={undoDisabled} sx={hudIconButtonSx}>
               <UndoIcon />
             </IconButton>
           </span>
         </Tooltip>
         <Tooltip title={t('threeDVisualization.redo')} placement="left">
           <span>
-            <IconButton
-              onClick={onRedo}
-              size="small"
-              disabled={redoDisabled}
-              sx={hudIconButtonSx}
-            >
+            <IconButton onClick={onRedo} size="small" disabled={redoDisabled} sx={hudIconButtonSx}>
               <RedoIcon />
             </IconButton>
           </span>

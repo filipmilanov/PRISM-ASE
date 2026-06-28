@@ -99,6 +99,7 @@ behaviour you care about per FR, the suite is testing the right things.
 | `shared/protocolContract.test.ts` | **the resolver run against the real shipped `protocol.json`** (drift guard) | contract + resolver | FR-01 |
 | `shared/trackFingerprint.test.ts` | determinism, quantization, order sensitivity | `trackFingerprint.ts` | FR-03/07 |
 | `language-selector/LanguageSelector.test.tsx` | language switch interaction | `LanguageSelector.tsx` | i18n |
+| `architecture/no-ros2-dep.test.ts` | frontend declares no ROS 2 runtime dep; zenoh-ts is the only transport | `frontend/package.json` (boundary) | NFR-8 |
 
 ---
 

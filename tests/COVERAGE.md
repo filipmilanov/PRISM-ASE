@@ -7,7 +7,7 @@ written to `tests/coverage/`, which is git-ignored).
 
 ```
 All files   Statements 13.4%   Branches 12.6%   Functions 12.1%   Lines 13.2%
-       (192 tests across 21 files; src/lib 38.9%, src/zenoh 53.6%, cone-map 88.3%)
+       (195 tests across 22 files; src/lib 38.9%, src/zenoh 53.6%, cone-map 88.3%)
 ```
 
 The denominator is the **entire** `src/` tree (~5000 statements), but most of it

@@ -14,7 +14,8 @@ tests/
 │   ├── parameter-editor/      param validation, catalog integrity, AgeLabel (jsdom)
 │   ├── telemetry-view/        normalisation, stamps, SceneState reducer, rerun naming/paths
 │   ├── three-d-visualization/ ENU→three.js transforms, segmentation, segment overrides
-│   └── shared/                track fingerprint, contract keys, + real-contract drift guard
+│   ├── shared/                track fingerprint, contract keys, + real-contract drift guard
+│   └── architecture/          NFR-8 boundary guard — no ROS 2 runtime dep in the frontend
 ├── integration/    Full-stack tests (frontend + Zenoh + adapter + ROS 2) — pytest + Docker
 ├── e2e/            Real-browser user-journey tests — Playwright
 ├── backend/        Catalogue + run guide for the in-package ROS 2 tests (C++ / Python)
@@ -29,7 +30,7 @@ tests/
 
 | Level | Owns | Speed | Status |
 |-------|------|-------|--------|
-| **Unit — frontend** (`frontend/`) | Deterministic UI logic in isolation — reducers, validation, coordinate math, normalisation, fingerprinting, geometry, persistence | ms | **Runnable now — 192 tests, 21 files** |
+| **Unit — frontend** (`frontend/`) | Deterministic UI logic in isolation — reducers, validation, coordinate math, normalisation, fingerprinting, geometry, persistence | ms | **Runnable now — 195 tests, 22 files** |
 | **Component — frontend** (`frontend/`, jsdom) | Render + interaction of leaf components (AgeLabel, LanguageSelector) via testing-library | ms | **Runnable now** (opt-in jsdom per file) |
 | **Unit — backend** (`backend/` → in-package) | Controller/geometry/override logic (GoogleTest), optimizer (pytest) | ms–s | **Existing in `ros2-dv-stack`**; catalogued here |
 | **Integration** (`integration/`) | Components working together over Zenoh; write/read/validation paths | seconds | Skeleton — awaiting stack rewrite |
@@ -66,7 +67,7 @@ the `@/…` → `frontend/src` alias).
 ```bash
 cd frontend
 npm install            # first time, to pull in vitest + testing-library
-npm test               # one-shot run  (vitest run)  -> 192 passing
+npm test               # one-shot run  (vitest run)  -> 195 passing
 npm run test:watch
 npm run test:coverage  # v8 coverage -> tests/coverage/index.html (see ../COVERAGE.md)
 ```

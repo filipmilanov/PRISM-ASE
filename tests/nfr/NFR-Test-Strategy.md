@@ -119,19 +119,25 @@ above. Build a small `FaultInjector` helper around Docker Compose
 (`pause`/`kill`/`unpause` a service, `tc`/iptables for the partial-partition case)
 so each resilience case is three lines in a test, not a bespoke script.
 
-## NFR-8 — Maintainability guard (🤖, lands now)
+## NFR-8 — Maintainability guard (🤖, **implemented**)
 
-Make the "only the adapter touches ROS 2" boundary an executable assertion, not a
-review opinion:
+The "only the adapter touches ROS 2" boundary is now an executable assertion, not
+a review opinion — see
+[`architecture/no-ros2-dep.test.ts`](../frontend/architecture/no-ros2-dep.test.ts):
 
 ```
 tests/frontend/architecture/no-ros2-dep.test.ts
   read frontend/package.json
-  assert no dependency name matches /^rclnodejs|rclpy|ros2|^@ros/
-  assert the only transport dependency is @eclipse-zenoh/zenoh-ts
+  assert no dependency name is a ROS 2 runtime/client/transport package
+    (rclnodejs, rclpy, roslib, rosbridge, ros2-*, @robostack/*, @ros/*)
+  assert @eclipse-zenoh/zenoh-ts is the one and only car transport
+  assert @foxglove/rosmsg* are recognised as serialization-only (allowed)
 ```
 
-This is the same *flavour* as the runnable contract test
+It deliberately distinguishes a ROS 2 *runtime/transport* dependency (forbidden)
+from the `@foxglove/rosmsg*` CDR *serialization* libraries (allowed — they decode
+bytes that already arrived over Zenoh). This is the same *flavour* as the runnable
+contract test
 ([`protocolContract.test.ts`](../frontend/shared/protocolContract.test.ts)): a
 cheap structural invariant that fails in CI the moment the boundary erodes.
 

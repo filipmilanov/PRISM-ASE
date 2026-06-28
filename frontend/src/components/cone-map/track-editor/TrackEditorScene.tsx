@@ -49,6 +49,7 @@ type TrackEditorSceneProps = {
   track: TrackPoint[]
   showCones: boolean
   showTrack: boolean
+  coneScale?: number
   selectedId: string | null
   onSelect: (id: string | null) => void
   onMove: (id: string, x: number, y: number) => boolean
@@ -249,6 +250,7 @@ export const TrackEditorScene = forwardRef<TrackEditorSceneHandle, TrackEditorSc
       onCommitConeDrag,
       onCommitTrackDrag,
       onAddCone,
+      coneScale = 1.0,
     } = props
 
     const cameraRef = useRef<CameraControllerHandle | null>(null)
@@ -781,7 +783,7 @@ export const TrackEditorScene = forwardRef<TrackEditorSceneHandle, TrackEditorSc
 
         {placingCone && (
           <group position={[placingCone.x, 0, -placingCone.y]}>
-            <ConeMesh cone={placingCone} dragging />
+            <ConeMesh cone={placingCone} dragging scaleFactor={coneScale} />
             <ScreenSizeDot
               position={[0, CONE_CLICK_TARGET_Y, 0]}
               diameterPx={CONE_CLICK_TARGET_PX}
@@ -824,6 +826,7 @@ export const TrackEditorScene = forwardRef<TrackEditorSceneHandle, TrackEditorSc
                 cone={cone}
                 selected={cone.id === selectedId}
                 dragging={cone.id === draggingConeId}
+                scaleFactor={coneScale}
               />
               <ScreenSizeDot
                 position={[0, CONE_CLICK_TARGET_Y, 0]}

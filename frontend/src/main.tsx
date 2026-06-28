@@ -37,6 +37,7 @@ import TuneIcon from '@mui/icons-material/Tune'
 import DifferenceIcon from '@mui/icons-material/Difference'
 import ListAltIcon from '@mui/icons-material/ListAlt'
 import ViewInArIcon from '@mui/icons-material/ViewInAr'
+import RouteIcon from '@mui/icons-material/Route'
 import Box from '@mui/material/Box'
 import Drawer from '@mui/material/Drawer'
 import AppBar from '@mui/material/AppBar'
@@ -254,6 +255,33 @@ export function Shell() {
               </ListItemButton>
             </Tooltip>
             <Tooltip
+              title={!drawerHovered ? t('sidebar.segmentRacelineEditor') : ''}
+              placement="right"
+            >
+              <ListItemButton
+                onClick={() => requestNavigate('/segment-raceline-editor')}
+                sx={{
+                  color: (t) => t.palette.text.primary,
+                  justifyContent: drawerHovered ? 'initial' : 'center',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <RouteIcon />
+                </ListItemIcon>
+                {drawerHovered && (
+                  <ListItemText
+                    primary={t('sidebar.segmentRacelineEditor')}
+                    slotProps={{ primary: { noWrap: true } }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
+            <Tooltip
               title={!drawerHovered ? t('sidebar.threeDVisualization') : ''}
               placement="right"
             >
@@ -401,7 +429,8 @@ createRoot(rootElement).render(
                     <Route path="/topics" element={null} />
                     <Route path="/zenoh" element={<ZenohBrowserConnectionPrototype />} />
                     <Route path="/parameters" element={<ParameterTuningPage />} />
-                    <Route path="/three-d-visualization" element={<ThreeDVisualizationPage />} />
+                    <Route path="/three-d-visualization" element={<ThreeDVisualizationPage fixedMode="viewer" />} />
+                    <Route path="/segment-raceline-editor" element={<ThreeDVisualizationPage fixedMode="editor" />} />
                     <Route path="*" element={<PageNotFound />} />
                     <Route path="/compare-configurations" element={<ConfigDiffPage />} />
                   </Route>

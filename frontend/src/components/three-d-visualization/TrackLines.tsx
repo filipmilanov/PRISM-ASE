@@ -19,11 +19,12 @@ interface TrackLinesProps {
   showBorders?: boolean
   racelineLineWidth?: number
   coneBoundaries?: ConeBoundaryModel | null
+  /** Suppress the raceline line. Borders remain visible. */
+  hideRaceline?: boolean
 }
 
 /**
- * Renders the active raceline (theme accent orange) and left/right borders
- * (light gray) offset by the track half-width.
+ * Renders raceline and left/right track borders offset by half-width.
  */
 export const TrackLines = memo(function TrackLines({
   centerlinePoints,
@@ -32,6 +33,7 @@ export const TrackLines = memo(function TrackLines({
   showBorders = true,
   racelineLineWidth,
   coneBoundaries,
+  hideRaceline = false,
 }: TrackLinesProps) {
   const { threeRaceline, leftBorder, rightBorder } = useMemo(() => {
     const raceline = createClosedLoopPoints(racelinePoints.map((p) => enuPositionToThree(p)))
@@ -52,15 +54,20 @@ export const TrackLines = memo(function TrackLines({
     return { threeRaceline: raceline, leftBorder, rightBorder }
   }, [centerlinePoints, racelinePoints, halfWidth, showBorders, coneBoundaries])
 
-  if (threeRaceline.length < 2) return null
+  const hasBorders = showBorders && (leftBorder.length >= 2 || rightBorder.length >= 2)
+  if (threeRaceline.length < 2 && !hasBorders) return null
+  // No raceline and no borders: skip render.
+  if (hideRaceline && !hasBorders) return null
 
   return (
     <group>
-      <Line
-        points={threeRaceline}
-        color={RACELINE_COLOR}
-        lineWidth={racelineLineWidth ?? RACELINE_LINE_WIDTH}
-      />
+      {!hideRaceline && (
+        <Line
+          points={threeRaceline}
+          color={RACELINE_COLOR}
+          lineWidth={racelineLineWidth ?? RACELINE_LINE_WIDTH}
+        />
+      )}
       {/* Left border */}
       {showBorders && leftBorder.length >= 2 && (
         <Line points={leftBorder} color={BORDER_COLOR} lineWidth={BORDER_LINE_WIDTH} />

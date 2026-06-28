@@ -24,6 +24,7 @@ import UndoIcon from '@mui/icons-material/Undo'
 import RedoIcon from '@mui/icons-material/Redo'
 import DeleteIcon from '@mui/icons-material/Delete'
 import AddIcon from '@mui/icons-material/Add'
+import ExpandIcon from '@mui/icons-material/Expand'
 
 import {
   apply,
@@ -90,6 +91,27 @@ const ADD_CONE_OPTIONS: ConeColor[] = [
 const TOAST_DURATION_LONG_MS = 6000
 const TOAST_DURATION_SHORT_MS = 4000
 
+// Large cones toggle session storage
+const LARGE_CONES_KEY = 'prism.cone-editor.large-cones'
+
+function loadLargeConesEnabled(): boolean {
+  if (typeof window === 'undefined') return true
+  try {
+    const raw = window.sessionStorage.getItem(LARGE_CONES_KEY)
+    if (raw === null) return true
+    return JSON.parse(raw) as boolean
+  } catch {
+    return true
+  }
+}
+
+function saveLargeConesEnabled(enabled: boolean): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(LARGE_CONES_KEY, JSON.stringify(enabled))
+  } catch { /* Best-effort only. */ }
+}
+
 export default function TrackEditor() {
   const { t } = useTranslation()
   const { status, session, controlStatus, controlSession, contract } = useZenohSession()
@@ -112,6 +134,10 @@ export default function TrackEditor() {
 
   const sceneRef = useRef<TrackEditorSceneHandle | null>(null)
   const importInputRef = useRef<HTMLInputElement | null>(null)
+
+  const [largeConesEnabled, setLargeConesEnabled] = useState(() => loadLargeConesEnabled())
+  useEffect(() => { saveLargeConesEnabled(largeConesEnabled) }, [largeConesEnabled])
+  const coneScale = largeConesEnabled ? 2.0 : 1.0
 
   const [history, dispatch] = useReducer(
     (h: HistoryState, action: HistoryAction): HistoryState => {
@@ -466,30 +492,101 @@ export default function TrackEditor() {
   return (
     <Box className={styles.page}>
       <Box className={styles.headerBar}>
-        <Box className={styles.titlePanel}>
-          <Typography variant="h4" className={styles.title}>
-            {t('coneMap.title')}
-          </Typography>
-        </Box>
-        <Stack direction="column" spacing={0.5} className={styles.actionPanel}>
-          <Tooltip title={t('coneMap.import')} placement="left">
+        <Stack direction="column" spacing={1.5} className={styles.actionPanel}>
+          {/* Large cones toggle */}
+          <Tooltip title={t('coneMap.largeConesToggle')} placement="left">
             <IconButton
+              onClick={() => setLargeConesEnabled((prev) => !prev)}
               size="small"
-              onClick={(event) => setImportAnchorEl(event.currentTarget)}
-              sx={hudIconButtonSx}
+              sx={{
+                ...hudIconButtonSx,
+                ...(largeConesEnabled && { color: 'primary.main' }),
+              }}
             >
-              <FileDownloadIcon />
+              <ExpandIcon />
             </IconButton>
           </Tooltip>
-          <Tooltip title={t('coneMap.export')} placement="left">
-            <IconButton
-              size="small"
-              onClick={(event) => setExportAnchorEl(event.currentTarget)}
-              sx={hudIconButtonSx}
-            >
-              <UploadIcon />
-            </IconButton>
-          </Tooltip>
+          {/* Editing Tools */}
+          <Stack direction="column" spacing={0.5}>
+            <Tooltip title={t('coneMap.addCone')} placement="left">
+              <IconButton
+                size="small"
+                onClick={(event) => setAddConeAnchorEl(event.currentTarget)}
+                sx={hudIconButtonSx}
+              >
+                <AddIcon />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title={t('coneMap.deleteCone')} placement="left">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={handleDeleteRequest}
+                  disabled={!present.selectedId}
+                  sx={hudIconButtonSx}
+                >
+                  <DeleteIcon />
+                </IconButton>
+              </span>
+            </Tooltip>
+          </Stack>
+          {/* History */}
+          <Stack direction="column" spacing={0.5}>
+            <Tooltip title={t('coneMap.undo')} placement="left">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={() => {
+                    const next = undo(history)
+                    if (next.present.track.length > 0) setTrackOverride(next.present.track)
+                    dispatch({ type: 'undo' })
+                  }}
+                  disabled={history.past.length === 0}
+                  sx={hudIconButtonSx}
+                >
+                  <UndoIcon />
+                </IconButton>
+              </span>
+            </Tooltip>
+            <Tooltip title={t('coneMap.redo')} placement="left">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={() => {
+                    const next = redo(history)
+                    if (next.present.track.length > 0) setTrackOverride(next.present.track)
+                    dispatch({ type: 'redo' })
+                  }}
+                  disabled={history.future.length === 0}
+                  sx={hudIconButtonSx}
+                >
+                  <RedoIcon />
+                </IconButton>
+              </span>
+            </Tooltip>
+          </Stack>
+          {/* Data Operations */}
+          <Stack direction="column" spacing={0.5}>
+            <Tooltip title={t('coneMap.import')} placement="left">
+              <IconButton
+                size="small"
+                onClick={(event) => setImportAnchorEl(event.currentTarget)}
+                sx={hudIconButtonSx}
+              >
+                <FileDownloadIcon />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title={t('coneMap.export')} placement="left">
+              <IconButton
+                size="small"
+                onClick={(event) => setExportAnchorEl(event.currentTarget)}
+                sx={hudIconButtonSx}
+              >
+                <UploadIcon />
+              </IconButton>
+            </Tooltip>
+          </Stack>
+          {/* Destructive Reset */}
           <Tooltip title={t('coneMap.reset')} placement="left">
             <IconButton
               size="small"
@@ -499,59 +596,7 @@ export default function TrackEditor() {
               <RestartAltIcon />
             </IconButton>
           </Tooltip>
-          <Tooltip title={t('coneMap.addCone')} placement="left">
-            <IconButton
-              size="small"
-              onClick={(event) => setAddConeAnchorEl(event.currentTarget)}
-              sx={hudIconButtonSx}
-            >
-              <AddIcon />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={t('coneMap.deleteCone')} placement="left">
-            <span>
-              <IconButton
-                size="small"
-                onClick={handleDeleteRequest}
-                disabled={!present.selectedId}
-                sx={hudIconButtonSx}
-              >
-                <DeleteIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
-          <Tooltip title={t('coneMap.undo')} placement="left">
-            <span>
-              <IconButton
-                size="small"
-                onClick={() => {
-                  const next = undo(history)
-                  if (next.present.track.length > 0) setTrackOverride(next.present.track)
-                  dispatch({ type: 'undo' })
-                }}
-                disabled={history.past.length === 0}
-                sx={hudIconButtonSx}
-              >
-                <UndoIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
-          <Tooltip title={t('coneMap.redo')} placement="left">
-            <span>
-              <IconButton
-                size="small"
-                onClick={() => {
-                  const next = redo(history)
-                  if (next.present.track.length > 0) setTrackOverride(next.present.track)
-                  dispatch({ type: 'redo' })
-                }}
-                disabled={history.future.length === 0}
-                sx={hudIconButtonSx}
-              >
-                <RedoIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
+          {/* Camera */}
           <Tooltip title={t('threeDVisualization.recenterCamera')} placement="left">
             <IconButton
               size="small"
@@ -582,6 +627,7 @@ export default function TrackEditor() {
                 track={renderedTrack}
                 showCones
                 showTrack
+                coneScale={coneScale}
                 selectedId={present.selectedId}
                 onSelect={(id) => dispatch({ type: 'select', id })}
                 onMove={(id, x, y): boolean => {

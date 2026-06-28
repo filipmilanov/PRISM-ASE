@@ -154,6 +154,7 @@ export const SEGMENT_LABEL_LIFT = 0.2
 // Editor cross-section
 export const CROSS_SECTION_VALID_COLOR = '#44dd44'
 export const CROSS_SECTION_MERGE_COLOR = '#ff4444'
+export const CROSS_SECTION_MOVE_COLOR = '#ffffff'
 
 // HUD overlay
 export const TOAST_DEFAULT_DURATION_MS = 4_000

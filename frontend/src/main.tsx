@@ -1,35 +1,12 @@
 import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/inter/index.css'
 import './i18n'
-
-// Suppress zenoh-ts "inexistant subscriber" warnings that fire during normal
-// React lifecycle transitions when subscribers are undeclared but in-flight
-// samples from the zenoh router still arrive.
-if (typeof window !== 'undefined') {
-  const originalWarn = console.warn.bind(console)
-  console.warn = function (...args: unknown[]) {
-    const msg = String(args[0] ?? '')
-    if (msg.includes('inexistant') && msg.includes('subscriber')) return
-    originalWarn(...args)
-  }
-}
-
-if (import.meta.env.DEV) {
-  void (async () => {
-    const [React, ReactDOM, axe] = await Promise.all([
-      import('react'),
-      import('react-dom'),
-      import('@axe-core/react'),
-    ])
-    axe.default(React, ReactDOM, 1000)
-  })()
-}
 import { ThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { BrowserRouter, Routes, Route, Link, Outlet, Navigate } from 'react-router-dom'
 import { useState, lazy, Suspense } from 'react'
-
 import EditRoadIcon from '@mui/icons-material/EditRoad'
 import HubIcon from '@mui/icons-material/Hub'
 import TimelineIcon from '@mui/icons-material/Timeline'
@@ -48,19 +25,10 @@ import ListItemButton from '@mui/material/ListItemButton'
 import ListItemText from '@mui/material/ListItemText'
 import ListItemIcon from '@mui/material/ListItemIcon'
 import Tooltip from '@mui/material/Tooltip'
-
 import HomePage from './pages/HomePage.tsx'
 import { ParameterTuningPage } from './pages/ParameterTuningPage.tsx'
 import { ConfigDiffPage } from './pages/ConfigDiffPage.tsx'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
-
-const TelemetryView = lazy(() => import('./components/telemetry-view/TelemetryView.tsx'))
-const RosTopicsView = lazy(() => import('./components/ros-topics/RosTopicsView.tsx'))
-const ThreeDVisualizationPage = lazy(() =>
-  import('./components/three-d-visualization/index.ts').then((m) => ({
-    default: m.ThreeDVisualizationPage,
-  })),
-)
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
 import { ShellControlButtons } from './components/shell/ShellControlButtons'
 import { ZenohSessionProvider } from './context/ZenohSessionContext'
@@ -73,6 +41,37 @@ import { useLocation } from 'react-router-dom'
 import { resolveZenohRouterUrl } from './zenoh/config'
 import TrackEditor from './pages/track-editor/TrackEditor.tsx'
 import PageNotFound from './pages/PageNotFound.tsx'
+
+// Suppress zenoh-ts "inexistant subscriber" warnings that fire during normal
+// React lifecycle transitions when subscribers are undeclared but in-flight
+// samples from the zenoh router still arrive.
+if (typeof window !== 'undefined') {
+  const originalWarn = console.warn.bind(console)
+  console.warn = function (...args: unknown[]) {
+    const msg = String(args[0] ?? '')
+    if (msg.includes('inexistant') && msg.includes('subscriber')) return
+    originalWarn(...args)
+  }
+}
+
+const TelemetryView = lazy(() => import('./components/telemetry-view/TelemetryView.tsx'))
+const RosTopicsView = lazy(() => import('./components/ros-topics/RosTopicsView.tsx'))
+const ThreeDVisualizationPage = lazy(() =>
+  import('./components/three-d-visualization/index.ts').then((m) => ({
+    default: m.ThreeDVisualizationPage,
+  })),
+)
+
+if (import.meta.env.DEV) {
+  void (async () => {
+    const [React, ReactDOM, axe] = await Promise.all([
+      import('react'),
+      import('react-dom'),
+      import('@axe-core/react'),
+    ])
+    axe.default(React, ReactDOM, 1000)
+  })()
+}
 
 const ZENOH_ROUTER_URL = resolveZenohRouterUrl(
   window.location,

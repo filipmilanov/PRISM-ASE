@@ -11,7 +11,6 @@ import EditRoadIcon from '@mui/icons-material/EditRoad'
 import HubIcon from '@mui/icons-material/Hub'
 import TimelineIcon from '@mui/icons-material/Timeline'
 import TuneIcon from '@mui/icons-material/Tune'
-import DifferenceIcon from '@mui/icons-material/Difference'
 import ListAltIcon from '@mui/icons-material/ListAlt'
 import ViewInArIcon from '@mui/icons-material/ViewInAr'
 import RouteIcon from '@mui/icons-material/Route'
@@ -27,7 +26,6 @@ import ListItemIcon from '@mui/material/ListItemIcon'
 import Tooltip from '@mui/material/Tooltip'
 import HomePage from './pages/HomePage.tsx'
 import { ParameterTuningPage } from './pages/ParameterTuningPage.tsx'
-import { ConfigDiffPage } from './pages/ConfigDiffPage.tsx'
 import { ZenohBrowserConnectionPrototype } from './components/ZenohBrowserConnectionPrototype'
 import { LanguageSelector } from './components/language-selector/LanguageSelector'
 import { ShellControlButtons } from './components/shell/ShellControlButtons'
@@ -331,30 +329,6 @@ export function Shell() {
                 )}
               </ListItemButton>
             </Tooltip>
-            <Tooltip title={!drawerHovered ? t('sidebar.configDiff') : ''} placement="right">
-              <ListItemButton
-                onClick={() => requestNavigate('/compare-configurations')}
-                sx={{
-                  color: (t) => t.palette.text.primary,
-                  justifyContent: drawerHovered ? 'initial' : 'center',
-                }}
-              >
-                <ListItemIcon
-                  sx={{
-                    minWidth: drawerHovered ? 'var(--prism-shell-nav-icon-min-width)' : 'auto',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <DifferenceIcon />
-                </ListItemIcon>
-                {drawerHovered && (
-                  <ListItemText
-                    primary={t('sidebar.configDiff')}
-                    slotProps={{ primary: { noWrap: true } }}
-                  />
-                )}
-              </ListItemButton>
-            </Tooltip>
           </List>
         </Box>
 
@@ -437,7 +411,6 @@ createRoot(rootElement).render(
                       element={<ThreeDVisualizationPage fixedMode="editor" />}
                     />
                     <Route path="*" element={<PageNotFound />} />
-                    <Route path="/compare-configurations" element={<ConfigDiffPage />} />
                   </Route>
                 </Routes>
               </RecordingGuardProvider>

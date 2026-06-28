@@ -94,7 +94,6 @@
   "sidebar": {
     "connection": "Connection & Simulation Control",
     "parameterTuning": "Parameter Tuning",
-    "configDiff": "Compare Configurations",
     "telemetry": "Telemetry Recording",
     "rosTopics": "ROS Topics",
     "threeDVisualization": "Live View",
@@ -273,7 +272,8 @@
       "applying": "Applying…",
       "revert": "Revert",
       "export": "Export",
-      "import": "Import"
+      "import": "Import",
+      "compare": "Compare"
     },
     "view": {
       "label": "View mode",

@@ -94,7 +94,6 @@
   "sidebar": {
     "connection": "Verbindung & Simulationssteuerung",
     "parameterTuning": "Parameter-Tuning",
-    "configDiff": "Konfigurationen vergleichen",
     "telemetry": "Telemetrieaufzeichnung",
     "rosTopics": "ROS-Topics",
     "threeDVisualization": "Live-Ansicht",
@@ -273,7 +272,8 @@
       "applying": "Wird übernommen…",
       "revert": "Zurücksetzen",
       "export": "Exportieren",
-      "import": "Importieren"
+      "import": "Importieren",
+      "compare": "Vergleichen"
     },
     "view": {
       "label": "Ansicht",

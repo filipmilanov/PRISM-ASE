@@ -15,6 +15,7 @@ import {
 } from '../lib/parameterService'
 import { Box, Button, Checkbox, CircularProgress, FormControlLabel } from '@mui/material'
 import { Modal } from '../components/modal/Modal'
+import { ConfigDiffPanel } from '../components/config-diff/ConfigDiffPanel'
 import { OverrideList, type OverrideRow } from '../components/override/OverrideList'
 import { Toast } from '../components/alert/Toast'
 import { Led } from '../components/parameter-editor/Led'
@@ -79,6 +80,7 @@ export function ParameterTuningPage() {
   const [viewMode, setViewMode] = useState<ViewMode>(loadViewMode)
   const [skipConfirm, setSkipConfirm] = useState(loadSkipConfirm)
   const [dontAskAgain, setDontAskAgain] = useState(false)
+  const [compareOpen, setCompareOpen] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -428,6 +430,9 @@ export function ParameterTuningPage() {
             : `▶  ${t('parameterEditor.actions.apply')}`}
         </ActionButton>
         <div className={styles.footerGroup}>
+          <ActionButton variant="refresh" onClick={() => setCompareOpen(true)}>
+            ⇄ {t('parameterEditor.actions.compare')}
+          </ActionButton>
           <ActionButton variant="refresh" onClick={exportParameters} disabled={!isConnected}>
             ↓ {t('parameterEditor.actions.export')}
           </ActionButton>
@@ -493,6 +498,18 @@ export function ParameterTuningPage() {
         }
       >
         <OverrideList rows={overrideRows} />
+      </Modal>
+
+      <Modal
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        title={t('configDiff.title')}
+        subtitle={t('configDiff.subtitle')}
+        maxWidth="lg"
+        hideConfirm
+        hideCancel
+      >
+        <ConfigDiffPanel />
       </Modal>
 
       <Toast

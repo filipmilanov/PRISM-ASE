@@ -320,10 +320,27 @@
   flex-shrink: 0;
 }
 
+/* The two side clusters (2 buttons left, 3 buttons right) each grow equally,
+   so they occupy the same total width regardless of button count. Buttons
+   inside fill their cluster, keeping the 2-group and 3-group widths matched
+   and the primary Apply button centered between them. */
 .footerGroup {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1 1 0;
+}
+
+.footerGroup > button {
+  flex: 1 1 0;
+  min-width: 0;
+  /* Keep the icon + label on a single line in the narrow side clusters, and
+     shrink the type so it fits without wrapping or overflowing. */
+  white-space: nowrap;
+  font-size: 12px;
+  letter-spacing: 1px;
+  padding-left: 12px;
+  padding-right: 12px;
 }
 
 .hiddenFileInput {
@@ -337,11 +354,6 @@
 
   .footerGroup {
     flex-basis: 100%;
-  }
-
-  .footerGroup > button {
-    flex: 1 1 0;
-    min-width: 0;
   }
 }
 

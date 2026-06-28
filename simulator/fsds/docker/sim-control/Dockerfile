@@ -12,7 +12,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 WORKDIR /opt/fsds/ros_ws
 COPY fsds/ros2_ws/src/sim_control src/sim_control
 RUN . "/opt/ros/${ROS_DISTRO}/setup.sh" \
-    && colcon build --packages-select sim_control
+    && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release --packages-select sim_control
 
 FROM ${ROS_BASE_IMAGE} AS runtime
 ARG ROS_DISTRO=kilted

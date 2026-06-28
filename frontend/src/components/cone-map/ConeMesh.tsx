@@ -15,8 +15,9 @@ export function ConeMesh({
   cone,
   selected,
   dragging,
+  scaleFactor = 1.0,
   ...props
-}: { cone: ConeData; selected?: boolean; dragging?: boolean } & GroupProps) {
+}: { cone: ConeData; selected?: boolean; dragging?: boolean; scaleFactor?: number } & GroupProps) {
   const url = CONE_MODEL_URL[cone.color as ConeColor]
   const gltf = useGLTF(url)
 
@@ -43,7 +44,7 @@ export function ConeMesh({
   const uprightRotation: [number, number, number] = [-Math.PI / 2, 0, 0]
 
   return (
-    <group {...props} rotation={uprightRotation}>
+    <group {...props} rotation={uprightRotation} scale={[scaleFactor, scaleFactor, scaleFactor]}>
       <primitive object={scene} />
       {outlineScene && <primitive object={outlineScene} scale={OUTLINE_SCALE} />}
     </group>

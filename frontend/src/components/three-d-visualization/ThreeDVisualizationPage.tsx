@@ -117,7 +117,11 @@ function persistCachedCarPose(carPose: Pose3D, lastPersistedAtRef: { current: nu
   }
 }
 
-export function ThreeDVisualizationPage() {
+export function ThreeDVisualizationPage({
+  fixedMode = 'viewer',
+}: {
+  fixedMode?: 'viewer' | 'editor'
+}) {
   const { t } = useTranslation()
   const { contract, session, status, resetGeneration } = useZenohSession()
   const hasSession = status === 'connected'
@@ -558,8 +562,10 @@ export function ThreeDVisualizationPage() {
         loadedTrackJson={loadedTrackJson}
         serviceCallActiveRef={serviceCallActiveRef}
         bumpServiceCallTick={bumpServiceCallTick}
+        mode={fixedMode}
       >
         <ThreeDScene
+          fixedMode={fixedMode}
           carPoseRef={carPoseRef}
           controlCmdRef={controlCmdRef}
           cones={cones}

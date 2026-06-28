@@ -18,6 +18,7 @@ tests/
 │   └── architecture/          NFR-8 boundary guard — no ROS 2 runtime dep in the frontend
 ├── integration/    Full-stack tests (frontend + Zenoh + adapter + ROS 2) — pytest + Docker
 ├── e2e/            Real-browser user-journey tests — Playwright
+├── acceptance/     Milestone acceptance tests — cross-feature workflows per delivery gate (MS1–MS4)
 ├── backend/        Catalogue + run guide for the in-package ROS 2 tests (C++ / Python)
 ├── nfr/            Non-functional requirement test strategy + automation roadmap (markdown)
 ├── manual/         Manual UI test protocols (WebGL/visual coverage) + README guide + template
@@ -30,7 +31,7 @@ tests/
 
 | Level | Owns | Speed | Status |
 |-------|------|-------|--------|
-| **Unit — frontend** (`frontend/`) | Deterministic UI logic in isolation — reducers, validation, coordinate math, normalisation, fingerprinting, geometry, persistence | ms | **Runnable now — 195 tests, 22 files** |
+| **Unit — frontend** (`frontend/`) | Deterministic UI logic in isolation — reducers, validation, coordinate math, normalisation, fingerprinting, geometry, persistence | ms | **Runnable now — 197 tests, 22 files** |
 | **Component — frontend** (`frontend/`, jsdom) | Render + interaction of leaf components (AgeLabel, LanguageSelector) via testing-library | ms | **Runnable now** (opt-in jsdom per file) |
 | **Unit — backend** (`backend/` → in-package) | Controller/geometry/override logic (GoogleTest), optimizer (pytest) | ms–s | **Existing in `ros2-dv-stack`**; catalogued here |
 | **Integration** (`integration/`) | Components working together over Zenoh; write/read/validation paths | seconds | Skeleton — awaiting stack rewrite |
@@ -38,6 +39,7 @@ tests/
 | **E2E — system** (backend) | Full single-lap path following vs. FSDS (`launch_testing`) | minutes | **Existing in `dv_e2e_test`** |
 | **NFR** (`nfr/`) | Latency, fps, usability, portability, reliability | varies | Strategy documented |
 | **Manual** (`manual/`) | WebGL/visual correctness, touch, cross-browser | manual | Protocols written |
+| **Acceptance** (`acceptance/`) | Milestone delivery gates — cross-feature user workflows (MS1–MS4) | per milestone | Documented (MS1 met) |
 
 Rendering correctness of the WebGL 3D panel is **not** unit/e2e-asserted (no
 reliable pixel testing); it is verified by the [manual protocols](manual/), while
@@ -67,7 +69,7 @@ the `@/…` → `frontend/src` alias).
 ```bash
 cd frontend
 npm install            # first time, to pull in vitest + testing-library
-npm test               # one-shot run  (vitest run)  -> 195 passing
+npm test               # one-shot run  (vitest run)  -> 197 passing
 npm run test:watch
 npm run test:coverage  # v8 coverage -> tests/coverage/index.html (see ../COVERAGE.md)
 ```

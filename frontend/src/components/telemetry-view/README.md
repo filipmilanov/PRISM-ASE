@@ -24,7 +24,7 @@ telemetry-view/
 ## Features
 
 - **Live data streaming** - Real-time data via Zenoh middleware
-- **Rerun integration** - Uses Rerun web viewer for 3D visualization
+- **Rerun integration** - Uses Rerun web viewer for live 3D view
 - **State preservation** - View state is preserved when switching tabs
 - **Layout help** - Built-in guide for Rerun blueprint loading
 

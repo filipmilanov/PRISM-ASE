@@ -33,7 +33,7 @@ export const hudControlColumnSx: SxProps<Theme> = {
   zIndex: 'var(--prism-overlay-panel-z-index)',
   display: 'flex',
   flexDirection: 'column',
-  gap: 0.5,
+  gap: 1.5,
 }
 
 /** Base sx for an overlay panel Paper (param panels, segment list). */

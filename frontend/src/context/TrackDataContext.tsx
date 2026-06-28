@@ -65,6 +65,8 @@ interface TrackDataProviderProps {
   serviceCallActiveRef?: MutableRefObject<boolean>
   /** Force re-render when serviceCallActiveRef changes. */
   bumpServiceCallTick?: () => void
+  /** Runtime mode. Editor effects are gated; viewer ignores editor state. */
+  mode?: 'viewer' | 'editor'
 }
 
 export interface TrackDataContextValue {
@@ -95,6 +97,12 @@ export interface TrackDataContextValue {
   // ---- raceline ----
   raceline: Vec3[]
   visibleRaceline: Vec3[]
+  /** True when a staged raceline is pending backend flush. */
+  racelineDirtyRef: MutableRefObject<boolean>
+
+  // ---- raceline staging ----
+  /** Replace the staged raceline immediately. Marks dirty, resets metadata. */
+  updateRaceline: (raceline: Vec3[]) => void
 
   // ---- optimizer workflows ----
   optimizeRaceline: (objective: RacelineObjective) => Promise<void>
@@ -110,10 +118,6 @@ export interface TrackDataContextValue {
   // ---- track data (computed on demand, not reactive) ----
   getOptimizerTrackJson: () => string | null
 
-  // ---- mode coordination ----
-  modeRef: MutableRefObject<'viewer' | 'editor'>
-  setMode: (mode: 'viewer' | 'editor') => void
-  onBeforeModeToggle: () => Promise<boolean>
   markDirty: () => void
 
   // ---- editor helpers ----
@@ -198,6 +202,7 @@ export function TrackDataProvider({
   loadedTrackJson,
   serviceCallActiveRef,
   bumpServiceCallTick,
+  mode = 'viewer',
 }: TrackDataProviderProps) {
   const { t } = useTranslation()
   const { session, contract, status, controlSession, controlStatus, controlError } =
@@ -260,6 +265,12 @@ export function TrackDataProvider({
   const [optimizerToast, setOptimizerToast] =
     useState<TrackDataContextValue['optimizerToast']>(null)
 
+  // Raceline and segment overrides staged locally.
+  // Apply button pushes them to the backend.
+  const stagedRacelineRef = useRef<Vec3[] | null>(null)
+  const stagedRacelineMetadataRef = useRef<string>('{}')
+  const racelineDirtyRef = useRef(false)
+
   // ---- refs ---------------------------------------------------------------
   const lastSentSegmentOverridesJsonRef = useRef<string | null>(null)
   const lastAppliedSegmentOverridesJsonRef = useRef<string | null>(null)
@@ -281,10 +292,9 @@ export function TrackDataProvider({
   const pendingEditsRestoreDoneRef = useRef(false)
   const segmentOverrideFlushInFlightRef = useRef(false)
   const segmentOverrideLocalWriteGenerationRef = useRef(0)
-  const modeRef = useRef<'viewer' | 'editor'>('viewer')
-  const setMode = useCallback((m: 'viewer' | 'editor') => {
-    modeRef.current = m
-  }, [])
+  // Synced from the fixed prop. Effects always read the current value.
+  const modeRef = useRef(mode)
+  modeRef.current = mode
   const optimizerStatusRequestIdRef = useRef(0)
   const optimizerStatusPollTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const segmentTrackResetRequestIdRef = useRef(0)
@@ -392,14 +402,24 @@ export function TrackDataProvider({
   const getCurrentSegmentOverrideJsonRef = useRef(getCurrentSegmentOverrideJson)
   getCurrentSegmentOverrideJsonRef.current = getCurrentSegmentOverrideJson
 
+  const getStagedRacelineJson = useCallback((): string | null => {
+    const staged = stagedRacelineRef.current
+    if (!staged || staged.length < 2) return null
+    return JSON.stringify(staged)
+  }, [])
+  const getStagedRacelineJsonRef = useRef(getStagedRacelineJson)
+  getStagedRacelineJsonRef.current = getStagedRacelineJson
+
   useEffect(() => {
+    // Only the editor manages pending edits.
+    if (mode !== 'editor') return
     const save = () => {
-      // Only dirty edits are unapplied; a clean state has nothing to preserve and
-      // any previously stored pending edits are stale, so drop them.
-      if (segmentOverridesDirtyRef.current) {
+      // Only dirty edits are unapplied. A clean state drops stale pending edits.
+      if (segmentOverridesDirtyRef.current || racelineDirtyRef.current) {
         savePendingEdits({
           trackFingerprint: trackFingerprintRef.current,
           json: getCurrentSegmentOverrideJsonRef.current(),
+          racelineJson: racelineDirtyRef.current ? getStagedRacelineJsonRef.current() : null,
         })
       } else {
         clearPendingEdits()
@@ -411,7 +431,7 @@ export function TrackDataProvider({
       // Component unmount (e.g. switching panels): persist any unapplied edits.
       save()
     }
-  }, [])
+  }, [mode])
 
   // ---- flush overrides to backend ------------------------------------------
   const flushSegmentOverrides = useCallback(async () => {
@@ -447,6 +467,20 @@ export function TrackDataProvider({
       lastAppliedSegmentOverridesJsonRef.current = json
       lastSentSegmentOverridesJsonRef.current = null
       setSegmentOverridesDirty(false)
+
+      // Push the staged raceline if dirty.
+      if (racelineDirtyRef.current && stagedRacelineRef.current) {
+        const racelineKey = racelineKeyExprs?.setRaceline
+        if (racelineKey) {
+          await setRaceline(
+            serviceSession,
+            racelineKey,
+            stagedRacelineRef.current,
+            stagedRacelineMetadataRef.current,
+          ).catch(() => {})
+        }
+        racelineDirtyRef.current = false
+      }
     } catch (err) {
       if (segmentOverrideLocalWriteGenerationRef.current === snapshotGeneration) {
         setSegmentSaveError(
@@ -457,15 +491,56 @@ export function TrackDataProvider({
       segmentOverrideFlushInFlightRef.current = false
       setSegmentOverridesSaving(false)
     }
-  }, [session, status, parameterKeyExprs, getCurrentSegmentOverrideJson, t, callSession])
+  }, [
+    session,
+    status,
+    parameterKeyExprs,
+    racelineKeyExprs,
+    getCurrentSegmentOverrideJson,
+    t,
+    callSession,
+  ])
 
-  // ---- mode toggle ---------------------------------------------------------
-  const onBeforeModeToggle = useCallback(async (): Promise<boolean> => {
-    if (segmentOverridesDirty && !segmentOverrideFlushInFlightRef.current) {
-      await flushSegmentOverrides()
+  // ---- Effect: restore unapplied editor edits on mount ---------------------
+  // Runs before track-change hydration to prevent backend overwrite of restored edits.
+  useEffect(() => {
+    // Only the editor restores pending edits.
+    if (mode !== 'editor') return
+    if (pendingEditsRestoreDoneRef.current) return
+    const pending = pendingEditsRestoreRef.current
+    if (!pending) {
+      pendingEditsRestoreDoneRef.current = true
+      return
     }
-    return true
-  }, [segmentOverridesDirty, flushSegmentOverrides])
+    // Wait until the track is identified to re-apply edits on the original track only.
+    if (trackFingerprint == null) return
+    pendingEditsRestoreDoneRef.current = true
+    pendingEditsRestoreRef.current = null
+    if (pending.trackFingerprint !== trackFingerprint) return
+    // Re-apply as dirty local state. Suppress one-time backend hydration and
+    // track-change resync to avoid clobbering restored edits.
+    segmentInitialHydrationDoneRef.current = true
+    lastSyncedTrackFingerprintRef.current = trackFingerprint
+    hydrateSegmentOverrides(pending.json)
+    // Restore persisted staged raceline.
+    if (pending.racelineJson) {
+      try {
+        const parsed = JSON.parse(pending.racelineJson) as Vec3[]
+        if (Array.isArray(parsed) && parsed.length >= 2) {
+          setActiveRaceline(parsed)
+          stagedRacelineRef.current = parsed
+          stagedRacelineMetadataRef.current = '{}'
+          racelineDirtyRef.current = true
+        }
+      } catch {
+        /* Ignore corrupt raceline JSON */
+      }
+    }
+    // No backend baseline for rollback; edits were never applied.
+    lastAppliedSegmentOverridesJsonRef.current = null
+    setSegmentOverridesDirty(true)
+    setSegmentOverridesHydrated(true)
+  }, [trackFingerprint, hydrateSegmentOverrides, mode])
 
   // ---- Effect: restore unapplied editor edits on mount ---------------------
   // Runs before the track-change hydration effect below so it can block the
@@ -513,7 +588,7 @@ export function TrackDataProvider({
     }
     const trackChanged = lastSyncedTrackFingerprintRef.current !== trackFingerprint
     if (segmentOverrideFlushInFlightRef.current) return
-    if (modeRef.current === 'editor') {
+    if (mode === 'editor') {
       if (trackChanged || pendingExternalSegmentResyncRef.current) {
         pendingExternalSegmentResyncRef.current = true
       }
@@ -532,7 +607,7 @@ export function TrackDataProvider({
               json == null ||
               hydrateRequestId !== segmentTrackResetRequestIdRef.current ||
               hydrateFingerprint !== trackFingerprintRef.current ||
-              modeRef.current === 'editor'
+              mode !== 'viewer'
             ) {
               return
             }
@@ -553,7 +628,7 @@ export function TrackDataProvider({
         if (
           requestId !== segmentTrackResetRequestIdRef.current ||
           requestFingerprint !== trackFingerprintRef.current ||
-          modeRef.current === 'editor'
+          mode !== 'viewer'
         ) {
           return
         }
@@ -567,7 +642,7 @@ export function TrackDataProvider({
         if (
           requestId !== segmentTrackResetRequestIdRef.current ||
           requestFingerprint !== trackFingerprintRef.current ||
-          modeRef.current === 'editor'
+          mode !== 'viewer'
         ) {
           return
         }
@@ -583,7 +658,15 @@ export function TrackDataProvider({
     return () => {
       segmentTrackResetRequestIdRef.current += 1
     }
-  }, [session, status, parameterKeyExprs, trackFingerprint, hydrateSegmentOverrides, callSession])
+  }, [
+    session,
+    status,
+    parameterKeyExprs,
+    trackFingerprint,
+    hydrateSegmentOverrides,
+    callSession,
+    mode,
+  ])
 
   // Subscribe on main session; reads callSessionRef so control-session changes skip this effect.
   useEffect(() => {
@@ -598,7 +681,7 @@ export function TrackDataProvider({
         return
       }
       if (segmentOverrideFlushInFlightRef.current) return
-      if (modeRef.current === 'editor') {
+      if (mode === 'editor') {
         pendingExternalSegmentResyncRef.current = true
         return
       }
@@ -628,7 +711,7 @@ export function TrackDataProvider({
       cancelled = true
       scope.deactivate()
     }
-  }, [session, status, parameterKeyExprs, racelineKeyExprs, hydrateSegmentOverrides])
+  }, [session, status, parameterKeyExprs, racelineKeyExprs, hydrateSegmentOverrides, mode])
 
   // ---- Effect: optimizer status polling ------------------------------------
   const refreshOptimizerStatus = useCallback(async () => {
@@ -754,6 +837,14 @@ export function TrackDataProvider({
     }
   }, [session, status, racelineKeyExprs, trackFingerprint, centerline, callSession])
 
+  // ---- raceline staging ------------------------------------------------
+  const updateRaceline = useCallback((newRaceline: Vec3[]) => {
+    setActiveRaceline(newRaceline)
+    stagedRacelineRef.current = newRaceline
+    stagedRacelineMetadataRef.current = '{}'
+    racelineDirtyRef.current = true
+  }, [])
+
   // ---- optimizer workflows ------------------------------------------------
   const resetRacelineToCenterline = useCallback(async () => {
     const serviceSession: Session | null = callSession
@@ -774,7 +865,6 @@ export function TrackDataProvider({
     if (optimizerWorkflowActiveRef.current) return
     const workflowId = ++optimizerWorkflowGenerationRef.current
     const isCurrentWorkflow = () => workflowId === optimizerWorkflowGenerationRef.current
-    const resetRaceline = centerlineToClosedRaceline(centerline)
     optimizerWorkflowActiveRef.current = true
     setOptimizerBusy(true)
     setServiceCallActive(true)
@@ -783,7 +873,6 @@ export function TrackDataProvider({
       if (!isCurrentWorkflow()) return
       optimizerWorkflowGenerationRef.current += 1
       optimizerWorkflowActiveRef.current = false
-      segmentOverrideFlushInFlightRef.current = false
       setServiceCallActive(false)
       setOptimizerBusy(false)
       setOptimizerToast({
@@ -792,84 +881,23 @@ export function TrackDataProvider({
       })
     }, ZENOH_RESET_WORKFLOW_TIMEOUT_MS)
 
-    // Snapshot pre-mutation state for rollback.
-    const setRacelineKey = racelineKeyExprs.setRaceline
-    const setParametersKey = parameterKeyExprs.setParameters
-    let previousRaceline: Awaited<ReturnType<typeof fetchRaceline>> | null = null
-    let previousSegmentOverrides: string | null = null
-    let mutated = false
-    const rollback = async () => {
-      if (previousRaceline) {
-        await setRaceline(
-          serviceSession,
-          setRacelineKey,
-          previousRaceline.raceline,
-          previousRaceline.metadataJson,
-        ).catch(() => {})
-      }
-      if (previousSegmentOverrides != null) {
-        lastSentSegmentOverridesJsonRef.current = previousSegmentOverrides
-        await setSegmentOverridesJson(
-          serviceSession,
-          setParametersKey,
-          previousSegmentOverrides,
-        ).catch(() => {})
-      }
-    }
-
     try {
-      // Fetch rollback snapshot before mutation (serialised to avoid TCP contention).
-      previousRaceline = racelineKeyExprs.getRaceline
-        ? await fetchRaceline(serviceSession, racelineKeyExprs.getRaceline).catch(() => null)
-        : null
-      if (!isCurrentWorkflow()) return
-      previousSegmentOverrides = await fetchSegmentOverridesJson(
-        serviceSession,
-        parameterKeyExprs.getParameters,
-      ).catch(() => null)
-      if (!isCurrentWorkflow()) return
-
-      segmentOverrideFlushInFlightRef.current = true
-      segmentOverrideLocalWriteGenerationRef.current += 1
-
-      // Enable rollback before the call; a thrown timeout may still have applied.
-      mutated = true
-      lastSentSegmentOverridesJsonRef.current = '[]'
-      const setRacelineResult = await setRaceline(
-        serviceSession,
-        racelineKeyExprs.setRaceline,
-        resetRaceline,
-        '{}',
-      )
-      if (!isCurrentWorkflow()) return
-      if (!setRacelineResult.successful) {
-        throw new Error(setRacelineResult.reason || t('threeDVisualization.racelineApplyFailed'))
-      }
-      const setSegmentsResult = await setSegmentOverridesJson(
-        serviceSession,
-        parameterKeyExprs.setParameters,
-        '[]',
-      )
-      if (!isCurrentWorkflow()) return
-      if (!setSegmentsResult.successful) {
-        throw new Error(setSegmentsResult.reason || t('threeDVisualization.segmentSaveFailed'))
-      }
+      // Stage locally. Nothing reaches the backend until Apply.
+      const resetRacelinePts = centerlineToClosedRaceline(centerline)
+      stagedRacelineRef.current = resetRacelinePts
+      stagedRacelineMetadataRef.current = '{}'
+      racelineDirtyRef.current = true
+      setActiveRaceline(resetRacelinePts)
       hydrateSegmentOverrides('[]')
-      lastAppliedSegmentOverridesJsonRef.current = '[]'
-      lastSyncedTrackFingerprintRef.current = trackFingerprint
-      pendingExternalSegmentResyncRef.current = false
-      setSegmentOverridesHydrated(true)
-      setSegmentOverridesDirty(false)
+      // Re-mark dirty after hydrateSegmentOverrides clears it.
+      setSegmentOverridesDirty(true)
       setSelectedSegmentIndex(null)
-      setActiveRaceline(resetRaceline)
       setOptimizerToast({
         severity: 'success',
         message: t('threeDVisualization.racelineResetApplied'),
       })
     } catch (error) {
       if (isCurrentWorkflow()) {
-        // Best-effort rollback: calls throw on timeout, not return false.
-        if (mutated) await rollback()
         setOptimizerToast({
           severity: 'error',
           message:
@@ -881,7 +909,6 @@ export function TrackDataProvider({
       if (isCurrentWorkflow()) {
         optimizerWorkflowActiveRef.current = false
         setServiceCallActive(false)
-        segmentOverrideFlushInFlightRef.current = false
         setOptimizerBusy(false)
       }
     }
@@ -891,7 +918,6 @@ export function TrackDataProvider({
     racelineKeyExprs,
     parameterKeyExprs,
     centerline,
-    trackFingerprint,
     hydrateSegmentOverrides,
     t,
     callSession,
@@ -931,7 +957,7 @@ export function TrackDataProvider({
       setOptimizerBusy(true)
       setServiceCallActive(true)
 
-      // UI safety timeout: sized above the worst-case per-call sum; guarantees spinner eventually clears.
+      // Safety timeout exceeds worst-case call duration.
       const safetyTimer = setTimeout(() => {
         if (!isCurrentWorkflow()) return
         optimizerWorkflowGenerationRef.current += 1
@@ -945,46 +971,7 @@ export function TrackDataProvider({
         })
       }, ZENOH_OPTIMIZE_WORKFLOW_TIMEOUT_MS)
 
-      // Snapshot pre-mutation state for rollback.
-      const setRacelineKey = racelineKeyExprs.setRaceline
-      const setParametersKey = parameterKeyExprs.setParameters
-      let previousRaceline: Awaited<ReturnType<typeof fetchRaceline>> | null = null
-      let previousSegmentOverrides: string | null = null
-      let mutated = false
-      const rollback = async () => {
-        if (previousRaceline) {
-          await setRaceline(
-            serviceSession,
-            setRacelineKey,
-            previousRaceline.raceline,
-            previousRaceline.metadataJson,
-          ).catch(() => {})
-        }
-        if (previousSegmentOverrides != null) {
-          lastSentSegmentOverridesJsonRef.current = previousSegmentOverrides
-          await setSegmentOverridesJson(
-            serviceSession,
-            setParametersKey,
-            previousSegmentOverrides,
-          ).catch(() => {})
-        }
-      }
-
       try {
-        // Fetch rollback snapshot before the optimizer (serialised to avoid TCP contention).
-        previousRaceline = racelineKeyExprs.getRaceline
-          ? await fetchRaceline(serviceSession, racelineKeyExprs.getRaceline).catch(() => null)
-          : null
-        if (!isCurrentWorkflow()) return
-        previousSegmentOverrides = await fetchSegmentOverridesJson(
-          serviceSession,
-          parameterKeyExprs.getParameters,
-        ).catch(() => null)
-        if (!isCurrentWorkflow()) return
-
-        segmentOverrideFlushInFlightRef.current = true
-        segmentOverrideLocalWriteGenerationRef.current += 1
-
         const optimized = await optimizeRacelineService(
           serviceSession,
           racelineKeyExprs.optimizeRaceline,
@@ -992,44 +979,22 @@ export function TrackDataProvider({
           objective,
         )
         if (!isCurrentWorkflow()) return
-        // Enable rollback before the call; a thrown timeout may still have applied.
-        mutated = true
-        const setRacelineResult = await setRaceline(
-          serviceSession,
-          racelineKeyExprs.setRaceline,
-          optimized.points,
-          optimized.racelineJson,
-        )
-        if (!isCurrentWorkflow()) return
-        if (!setRacelineResult.successful) {
-          throw new Error(setRacelineResult.reason || t('threeDVisualization.racelineApplyFailed'))
-        }
-        lastSentSegmentOverridesJsonRef.current = optimized.segmentOverridesJson
-        const setSegmentsResult = await setSegmentOverridesJson(
-          serviceSession,
-          parameterKeyExprs.setParameters,
-          optimized.segmentOverridesJson,
-        )
-        if (!isCurrentWorkflow()) return
-        if (!setSegmentsResult.successful) {
-          throw new Error(setSegmentsResult.reason || t('threeDVisualization.segmentSaveFailed'))
-        }
-        hydrateSegmentOverrides(optimized.segmentOverridesJson)
-        lastAppliedSegmentOverridesJsonRef.current = optimized.segmentOverridesJson
-        lastSyncedTrackFingerprintRef.current = trackFingerprint
-        pendingExternalSegmentResyncRef.current = false
-        setSegmentOverridesHydrated(true)
-        setSegmentOverridesDirty(false)
-        setSelectedSegmentIndex(null)
+
+        // Stage locally. Nothing reaches the backend until Apply.
+        stagedRacelineRef.current = optimized.points
+        stagedRacelineMetadataRef.current = optimized.racelineJson
+        racelineDirtyRef.current = true
         setActiveRaceline(optimized.points)
+        hydrateSegmentOverrides(optimized.segmentOverridesJson)
+        // Re-mark dirty after hydrateSegmentOverrides clears it.
+        setSegmentOverridesDirty(true)
+        setSelectedSegmentIndex(null)
         setOptimizerToast({
           severity: 'success',
           message: t('threeDVisualization.racelineOptimizationApplied'),
         })
       } catch (error) {
         if (isCurrentWorkflow()) {
-          // Best-effort rollback: calls throw on timeout, not return false.
-          if (mutated) await rollback()
           setOptimizerToast({
             severity: 'error',
             message:
@@ -1043,7 +1008,6 @@ export function TrackDataProvider({
         if (isCurrentWorkflow()) {
           optimizerWorkflowActiveRef.current = false
           setServiceCallActive(false)
-          segmentOverrideFlushInFlightRef.current = false
           setOptimizerBusy(false)
         }
       }
@@ -1054,7 +1018,6 @@ export function TrackDataProvider({
       racelineKeyExprs,
       parameterKeyExprs,
       getOptimizerTrackJson,
-      trackFingerprint,
       hydrateSegmentOverrides,
       t,
       callSession,
@@ -1117,6 +1080,8 @@ export function TrackDataProvider({
       getCurrentSegmentOverrideJson,
       raceline,
       visibleRaceline,
+      racelineDirtyRef,
+      updateRaceline,
       optimizeRaceline,
       resetRacelineToCenterline,
       optimizerStatusRef,
@@ -1125,16 +1090,12 @@ export function TrackDataProvider({
       setOptimizerToast,
       refreshOptimizerStatus,
       getOptimizerTrackJson,
-      modeRef,
-      setMode,
       markDirty,
-      onBeforeModeToggle,
       handleOverrideChange,
       handleRenameSegment,
     }),
     [
       splitBoundaries,
-      setMode,
       segmentOverrides,
       selectedSegmentIndex,
       segments,
@@ -1151,6 +1112,7 @@ export function TrackDataProvider({
       getCurrentSegmentOverrideJson,
       raceline,
       visibleRaceline,
+      updateRaceline,
       optimizeRaceline,
       resetRacelineToCenterline,
       optimizerStatusRef,
@@ -1159,7 +1121,6 @@ export function TrackDataProvider({
       setOptimizerToast,
       refreshOptimizerStatus,
       getOptimizerTrackJson,
-      onBeforeModeToggle,
       markDirty,
       handleOverrideChange,
       handleRenameSegment,

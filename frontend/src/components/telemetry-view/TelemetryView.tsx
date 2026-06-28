@@ -18,7 +18,7 @@ import { nextSegmentName } from './rerun/segmentNaming'
 import { rerunEpochMsFromLocation } from '../../zenoh/config'
 import { useRecordingGuard } from '../../context/RecordingGuardContext'
 import { useZenohSession, useSimStatus } from '../../context/useZenohSession'
-import { decodeInWorker } from '../../lib/cdr-worker-client'
+import { getReader } from '../../zenoh/cdr'
 import {
   normalizeControlCommand,
   normalizeControllerProbe,
@@ -210,14 +210,11 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
     handleSceneEvent({ type: 'status', state, message, receivedAtMs: Date.now() })
   }, [zenohStatus, zenohError, handleSceneEvent])
 
-  // Shared-session subscriptions (wildcard, worker-decoded)
+  // Shared-session subscriptions decoded synchronously on the main thread.
   useEffect(() => {
     if (!isVisible || !session || !contextContract) return
 
     let cancelled = false
-
-    // Generation counters per topic: drop stale when not recording; lossless when recording.
-    const latestGenByTopic = new Map<string, number>()
 
     const zenohTopics: Record<string, string> = {}
     for (const [rosPath, meta] of Object.entries(contextContract.interfaces.topics)) {
@@ -246,80 +243,63 @@ export default function TelemetryView({ isVisible }: { isVisible: boolean }) {
             const schemaName = rosPath ? topicSchemas[rosPath] : undefined
             if (!rosPath || !schemaName) return
 
+            // Decode synchronously. Safe to read the payload bytes directly here
+            // since we consume them fully before the handler returns.
             const bytes = sample.payload().toBytes()
-            const buffer = (bytes.buffer as ArrayBuffer).slice(
-              bytes.byteOffset,
-              bytes.byteOffset + bytes.byteLength,
-            )
-            const gen = (latestGenByTopic.get(rosPath) ?? 0) + 1
-            latestGenByTopic.set(rosPath, gen)
+            const value = getReader(schemaName).readMessage(bytes) as Record<string, unknown>
 
-            void decodeInWorker(schemaName, buffer)
-              .then((raw) => {
-                if (cancelled) return
-                // Drop stale when not recording (newer sample dispatched).
-                if (!recordingSinkRef.current && latestGenByTopic.get(rosPath) !== gen) return
-                const value = raw as Record<string, unknown>
-                let sceneEvent: SceneEvent | null = null
-                switch (rosPath) {
-                  case '/fsds/testing_only/odom': {
-                    const car = normalizeOdometry(value)
-                    sceneEvent = { type: 'car', car }
-                    break
-                  }
-                  case '/fsds/control_command': {
-                    const cmd = normalizeControlCommand(value)
-                    sceneEvent = {
-                      type: 'controlCommand',
-                      throttle: cmd.throttle,
-                      steering: cmd.steering,
-                      brake: cmd.brake,
-                      stampNs: cmd.stampNs,
-                    }
-                    break
-                  }
-                  case '/fsds/prism/testing_only/extra_info': {
-                    const info = normalizeExtraInfo(value)
-                    sceneEvent = {
-                      type: 'extraInfo',
-                      dooCounter: info.dooCounter,
-                      laps: info.laps,
-                      stampNs: null,
-                    }
-                    break
-                  }
-                  case '/fsds/testing_only/controller_probe': {
-                    const probe = normalizeControllerProbe(value)
-                    sceneEvent = { type: 'controllerProbe', probe }
-                    break
-                  }
-                  case '/fsds/wheel_states': {
-                    const wheelStates = normalizeWheelStates(value)
-                    sceneEvent = { type: 'wheelStates', wheelStates }
-                    break
-                  }
-                  case '/clock': {
-                    const msg = value as { clock?: { sec: number; nanosec: number } }
-                    const stamp = msg.clock
-                    if (
-                      stamp &&
-                      typeof stamp.sec === 'number' &&
-                      typeof stamp.nanosec === 'number'
-                    ) {
-                      const simTimeSec = stamp.sec + stamp.nanosec / NANOSECONDS_PER_SECOND
-                      const stampNs =
-                        BigInt(Math.trunc(stamp.sec)) * BigInt(NANOSECONDS_PER_SECOND) +
-                        BigInt(Math.trunc(stamp.nanosec))
-                      sceneEvent = { type: 'simClock', simTimeSec, stampNs }
-                    }
-                    break
-                  }
+            let sceneEvent: SceneEvent | null = null
+            switch (rosPath) {
+              case '/fsds/testing_only/odom': {
+                const car = normalizeOdometry(value)
+                sceneEvent = { type: 'car', car }
+                break
+              }
+              case '/fsds/control_command': {
+                const cmd = normalizeControlCommand(value)
+                sceneEvent = {
+                  type: 'controlCommand',
+                  throttle: cmd.throttle,
+                  steering: cmd.steering,
+                  brake: cmd.brake,
+                  stampNs: cmd.stampNs,
                 }
-                if (sceneEvent) handleSceneEvent(sceneEvent)
-              })
-              .catch(() => {
-                /* skip decode errors */
-              })
+                break
+              }
+              case '/fsds/prism/testing_only/extra_info': {
+                const info = normalizeExtraInfo(value)
+                sceneEvent = {
+                  type: 'extraInfo',
+                  dooCounter: info.dooCounter,
+                  laps: info.laps,
+                  stampNs: null,
+                }
+                break
+              }
+              case '/fsds/testing_only/controller_probe': {
+                const probe = normalizeControllerProbe(value)
+                sceneEvent = { type: 'controllerProbe', probe }
+                break
+              }
+              case '/fsds/wheel_states': {
+                const wheelStates = normalizeWheelStates(value)
+                sceneEvent = { type: 'wheelStates', wheelStates }
+                break
+              }
+              case '/clock': {
+                const msg = value as { clock?: { sec: number; nanosec: number } }
+                const stamp = msg.clock
+                if (stamp && typeof stamp.sec === 'number' && typeof stamp.nanosec === 'number') {
+                  const simTimeSec = stamp.sec + stamp.nanosec / NANOSECONDS_PER_SECOND
+                  const stampNs =
+                    BigInt(Math.trunc(stamp.sec)) * BigInt(NANOSECONDS_PER_SECOND) +
+                    BigInt(Math.trunc(stamp.nanosec))
+                  sceneEvent = { type: 'simClock', simTimeSec, stampNs }
+                }
+                break
+              }
+            }
+            if (sceneEvent) handleSceneEvent(sceneEvent)
           } catch {
             /* ignore malformed samples */
           }

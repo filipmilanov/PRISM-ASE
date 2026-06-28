@@ -97,7 +97,8 @@
     "configDiff": "Compare Configurations",
     "telemetry": "Telemetry Recording",
     "rosTopics": "ROS Topics",
-    "threeDVisualization": "3D Visualization",
+    "threeDVisualization": "Live View",
+    "segmentRacelineEditor": "Segments & Raceline",
     "poweredBy": "Powered by"
   },
   "rosTopics": {
@@ -124,8 +125,21 @@
     "freeCamera": "Free Camera",
     "chaseCamera": "Chase Camera",
     "overviewCamera": "Bird's Eye Camera",
-    "switchToEditor": "Switch to Editor",
-    "switchToViewer": "Switch to Viewer",
+    "undo": "Undo",
+    "redo": "Redo",
+    "foldBack": "Close",
+    "switchEditMode": "Switch edit mode",
+    "selectEditFoldOut": "Select & edit segments",
+    "splitMoveFoldOut": "Split & move segments",
+    "deleteFoldOut": "Delete segments",
+    "editRacelineFoldOut": "Edit raceline",
+    "racelineEditInvalid": "Invalid raceline edit — reverted",
+    "resetSegments": "Reset segments & raceline",
+    "deleteSegments": "Delete segments",
+    "moveSegments": "Move segments",
+    "applySegmentEdits": "Apply segment edits",
+    "noUnsavedChanges": "No unsaved changes",
+    "segmentEditsApplied": "Segment edits applied",
     "segmentParamTuning": "Parameter Tuning",
     "segments": "Segments",
     "noSegmentSelected": "Select a segment to tune its parameters",
@@ -142,6 +156,8 @@
     "racelineOptimizeMinCurv": "Minimum curvature",
     "racelineOptimizeMinTime": "Time optimal",
     "racelineResetToCenterline": "Reset to centerline",
+    "drivenPathShow": "Show driven path",
+    "drivenPathHide": "Hide driven path",
     "racelineOptimizerUnavailable": "Raceline optimizer is unavailable.",
     "racelineOptimizerNoTrack": "Load a track before optimizing the raceline.",
     "racelineOptimizationFailed": "Raceline optimization failed.",
@@ -320,7 +336,10 @@
       "imported": "Imported Data"
     },
     "import": "Import",
+    "importFromFile": "Import from file",
+    "importFromSimulator": "Import from simulator",
     "export": "Export",
+    "exportToFile": "Export to file",
     "reset": "Reset",
     "edit": "Edit",
     "noData": "No data",
@@ -330,6 +349,9 @@
     "undo": "Undo",
     "redo": "Redo",
     "delete": "Delete",
+    "deleteCone": "Delete cone",
+    "largeConesToggle": "Display larger cones",
+    "addCone": "Add cone",
     "move": "Move",
     "moveHint": {
       "tapPosition": "Tap the new position on the ground",
@@ -338,7 +360,7 @@
     },
     "resetOptions": {
       "cones": "Cones",
-      "trackingLine": "Tracking Line",
+      "trackingLine": "Centerline",
       "camera": "Camera"
     },
     "deleteDialog": {
@@ -348,19 +370,41 @@
       "cancel": "Cancel",
       "confirm": "Delete"
     },
+    "sendDialog": {
+      "title": "Send track to simulator?",
+      "description": "The simulator will be reset before this track is loaded.",
+      "doNotAskAgain": "Do not ask me again",
+      "cancel": "Cancel",
+      "confirm": "Send"
+    },
     "toast": {
       "exportSuccess": "Export completed successfully.",
       "trackOutsideCones": "Cannot export: the track line crosses the cone boundary. Keep it inside the cones.",
+      "trackTooCloseToCones": "Cannot export: the track line runs too close to a cone — the car would hit it. Keep a wider gap from the cones.",
       "trackHasLoop": "Cannot export: the track line loops back on itself. Loops are not allowed.",
       "coneOverlap": "Cannot move the cone there: it would overlap another cone.",
       "blueNotLeft": "Cannot export: blue cones must be on the left side of the track.",
       "yellowNotRight": "Cannot export: yellow cones must be on the right side of the track.",
-      "orangeNotOnStart": "Cannot export: orange cones must be on the start-finish line.",
+      "orangeNotOnStart": "Start/finish line cannot be computed: big orange cones placed too far apart.",
+      "notEnoughBigOrangeCones": "Start/finish line cannot be computed: at least 2 big orange cones are required.",
+      "bigOrangeConesMissingSide": "Cannot export: big orange cones must be placed on both sides of the track.",
       "missingTrack": "Invalid import file. Missing track data.",
       "invalidFile": "Invalid import file.",
       "importedConesAndTrack": "Imported {{cones}} cones and {{points}} track points.",
       "importedTrack": "Imported {{points}} track points.",
-      "importFailed": "Failed to import JSON file."
-    }
+      "importFailed": "Failed to import JSON file.",
+      "simulatorNoData": "No simulator track data available.",
+      "drag": {
+        "trackOutsideCones": "Cannot apply: the track line crosses the cone boundary. Keep it inside the cones.",
+        "trackTooCloseToCones": "Cannot apply: the track line runs too close to a cone — the car would hit it. Keep a wider gap from the cones.",
+        "trackHasLoop": "Cannot apply: the track line loops back on itself. Loops are not allowed.",
+        "blueNotLeft": "Cannot apply: blue cones must be on the left side of the track.",
+        "yellowNotRight": "Cannot apply: yellow cones must be on the right side of the track."
+      },
+      "sendSuccess": "Track loaded into the simulator.",
+      "sendFailed": "Failed to load the track into the simulator.",
+      "sendNotConnected": "Cannot send: not connected to the simulator."
+    },
+    "sendToFsds": "Send to simulator"
   }
 }

@@ -18,7 +18,14 @@ function protocolPlugin(): Plugin {
         res.end(json)
       })
     },
-    writeBundle() {
+    configurePreviewServer(server) {
+      server.middlewares.use('/contracts/protocol.json', (_req, res) => {
+        const json = readFileSync(PROTOCOL_SOURCE, 'utf-8')
+        res.setHeader('Content-Type', 'application/json')
+        res.end(json)
+      })
+    },
+    generateBundle() {
       const json = readFileSync(PROTOCOL_SOURCE, 'utf-8')
       this.emitFile({
         type: 'asset',

@@ -13,16 +13,13 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { enuPositionToThree } from './coords'
 import { computeTrackBordersInThree } from './trackBorders'
+import { computeTrackFit, cameraPositionFor } from './cameraFit'
 import { loadCameraView, saveCameraView } from './cameraViewStorage'
 import type { CarRenderPose } from './carRenderPose'
 import type { Vec3 } from '../../zenoh/types'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 
 export type CameraMode = 'free' | 'chase' | 'overview'
-
-const DEFAULT_ELEVATION_DEG = 45
-/** Fraction of the viewport reserved as margin (per side). */
-const VIEW_MARGIN_FRACTION = 0.025
 
 export interface CameraControllerHandle {
   mode: CameraMode
@@ -33,6 +30,7 @@ export interface CameraControllerHandle {
   fitTrackInView: (centerline: Vec3[], halfWidth: number) => void
   /** Reset the active camera mode to its starting view (zoom/angle/pan). */
   recenter: () => void
+  setOrbitEnabled: (enabled: boolean) => void
 }
 
 interface CameraControllerProps {
@@ -47,8 +45,7 @@ interface CameraControllerProps {
 }
 
 const FREE_RESTORE_RATE = 8
-// Hard cap on a chase/bird's-eye glide so it always hands off to exact tracking,
-// even if the target keeps moving/turning and the eased pose never quite settles.
+// Time cap for view transitions.
 const VIEW_TRANSITION_MAX_SEC = 0.8
 
 // Chase camera
@@ -56,22 +53,23 @@ const CHASE_RADIUS_DEFAULT = 30
 const CHASE_THETA_DEFAULT = Math.PI / 4 // 45° from vertical — angled from behind the car
 const CHASE_RADIUS_MIN = 3
 const CHASE_RADIUS_MAX = 150
+const CHASE_ZOOM_SENSITIVITY = 0.001
+// Exponential smoothing rate for zoom.
+const CHASE_ZOOM_DAMPING = 10
 
 // Overview camera
 const OVERVIEW_HEIGHT_DEFAULT = 80 // metres above ground
 const OVERVIEW_HEIGHT_MIN = 10
 const OVERVIEW_HEIGHT_MAX = 500
+const OVERVIEW_ZOOM_SENSITIVITY = 0.001
+const OVERVIEW_ZOOM_DAMPING = 10
 
 const ORBIT_MIN_DISTANCE = 2
 const ORBIT_MAX_DISTANCE = 300
+const FREE_ZOOM_SENSITIVITY = 0.001
+const FREE_ZOOM_DAMPING = 10
 
-const FIT_MIN_TRACK_RADIUS = 1e-6
-const FIT_CONVERGENCE_TOL = 5e-4
-const FIT_MAX_ITERATIONS = 10
-const FIT_MAX_LINE_SEARCH_STEPS = 20
-const FIT_FD_REL_STEP = 1e-3
-const FIT_FD_ABS_STEP = 1e-4
-const FIT_JACOBIAN_MIN_DET = 1e-12
+// Buffer factor for track border expansion.
 const FIT_OUTLINE_BUFFER_FACTOR = 2
 
 // Reusable temps for per-frame camera maths (one camera instance).
@@ -96,16 +94,20 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
     },
     ref,
   ) {
-    // Restore the per-session camera view (mode, angle, zoom, pan) once on mount,
-    // so switching panels and returning lands on the same view. Read via a ref so
-    // it's evaluated exactly once and stays available to the unmount save.
+    // Persisted camera view loaded on mount via ref for unmount access.
     const persistedRef = useRef<ReturnType<typeof loadCameraView> | undefined>(undefined)
     if (persistedRef.current === undefined) persistedRef.current = loadCameraView()
     const persisted = persistedRef.current
 
-    const [internalMode, setInternalMode] = useState<CameraMode>(() => persisted?.mode ?? 'free')
+    const [internalMode, setInternalMode] = useState<CameraMode>(
+      () => forceMode ?? persisted?.mode ?? 'free',
+    )
     const controlsRef = useRef<OrbitControlsImpl>(null)
-    const { camera, gl } = useThree((s) => ({ camera: s.camera, gl: s.gl }))
+    const { camera, gl, invalidate } = useThree((s) => ({
+      camera: s.camera,
+      gl: s.gl,
+      invalidate: s.invalidate,
+    }))
 
     const mode = forceMode ?? internalMode
 
@@ -147,13 +149,19 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       saved: persisted?.free.saved ?? false,
     })
 
-    // Pending one-shot restore of the free-orbit camera, applied on the first
-    // frame once OrbitControls exists. Only set when restoring a viewer free view
-    // (forceMode === undefined); chase/overview rebuild their view from the seeded
-    // refs in useFrame, and mounting into the editor's forced free orbit fits the
-    // track instead (there's no persisted editor camera).
+    // Free-camera zoom distance and target, eased per-frame.
+    const freeZoomRef = useRef({
+      distance: 0,
+      targetDistance: 0,
+      initialized: false,
+    })
+
+    // Set once on first frame so OrbitControls 'start' cancels the restore animation.
+    const restoreListenerSetRef = useRef(false)
+
+    // One-shot free-camera restore consumed on first available frame.
     const pendingFreeRestoreRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(
-      forceMode === undefined && persisted?.mode === 'free' && persisted.free.saved
+      (forceMode === undefined || forceMode === 'free') && persisted?.free.saved
         ? {
             pos: new THREE.Vector3(persisted.free.posX, persisted.free.posY, persisted.free.posZ),
             target: new THREE.Vector3(
@@ -183,13 +191,12 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       currentTarget: new THREE.Vector3(),
     })
 
-    // Smooth glide into chase/overview: animates camera position + orientation
-    // from wherever it currently is toward the per-frame target view.
+    // Eased transition from current pose into chase or overview.
     const viewTransitionRef = useRef<{
       active: boolean
       // True on the first frame of a glide, before prevTarget is seeded.
       fresh: boolean
-      // Seconds elapsed since the glide started (for the hard hand-off cap).
+      // Elapsed seconds since transition start.
       elapsed: number
       pos: THREE.Vector3
       quat: THREE.Quaternion
@@ -211,7 +218,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       vt.active = true
       vt.fresh = true
       vt.elapsed = 0
-      // A fresh chase/overview glide supersedes any in-flight free-camera restore.
+      // View transition cancels in-progress free-camera restore.
       freeRestoreRef.current.active = false
     }, [camera])
 
@@ -222,6 +229,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       radius: persisted?.chase.radius ?? CHASE_RADIUS_DEFAULT,
       theta: persisted?.chase.theta ?? CHASE_THETA_DEFAULT,
       phi: persisted?.chase.phi ?? 0,
+      targetRadius: persisted?.chase.radius ?? CHASE_RADIUS_DEFAULT,
     })
 
     const overviewStateRef = useRef({
@@ -233,6 +241,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       lastY: 0,
       // Whether the one-time fit-track-in-view has run; later entries keep user pan/zoom.
       initialized: persisted?.overview.initialized ?? false,
+      targetHeight: persisted?.overview.height ?? OVERVIEW_HEIGHT_DEFAULT,
     })
 
     // Handle forced mode transitions (viewer ↔ editor).
@@ -242,15 +251,25 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       prevForceRef.current = forceMode
 
       if (prev !== 'free' && forceMode === 'free') {
-        // Entering the editor: lock to a free orbit, but keep internalMode so the
-        // viewer's camera mode (e.g. chase) can be restored when we return.
+        // Entering editor forces free orbit; viewer mode preserved for restore on exit.
         mouseStateRef.current.isDragging = false
         overviewStateRef.current.isDragging = false
         viewTransitionRef.current.active = false
         camera.up.set(0, 1, 0)
         controlsRef.current?.update()
+
+        // Reload free-camera restore if already consumed.
+        if (!pendingFreeRestoreRef.current) {
+          const p = persistedRef.current
+          if (p?.free.saved) {
+            pendingFreeRestoreRef.current = {
+              pos: new THREE.Vector3(p.free.posX, p.free.posY, p.free.posZ),
+              target: new THREE.Vector3(p.free.tgtX, p.free.tgtY, p.free.tgtZ),
+            }
+          }
+        }
       } else if (prev === 'free' && forceMode === undefined && modeRef.current !== 'free') {
-        // Leaving the editor back into a chase/bird's-eye viewer mode: glide into it.
+        // Exiting editor into chase or overview begins view transition.
         beginViewTransition()
       }
     }, [forceMode, camera, beginViewTransition])
@@ -283,10 +302,12 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         } else {
           overviewStateRef.current.height = OVERVIEW_HEIGHT_DEFAULT
         }
+        overviewStateRef.current.targetHeight = overviewStateRef.current.height
       } else {
         overviewStateRef.current.panX = controlsRef.current?.target.x ?? 0
         overviewStateRef.current.panZ = controlsRef.current?.target.z ?? 0
         overviewStateRef.current.height = Math.max(OVERVIEW_HEIGHT_MIN, camera.position.y)
+        overviewStateRef.current.targetHeight = overviewStateRef.current.height
       }
     }, [camera, gl])
 
@@ -309,8 +330,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           overviewStateRef.current.isDragging = false
 
           if (next === 'chase') {
-            // Keep the user's last chase zoom (radius) and rotation (theta/phi)
-            // instead of resetting them, so quick mode switches don't lose them.
+            // Preserve zoom and rotation across mode switches.
             camera.up.set(0, 1, 0)
             beginViewTransition()
           } else if (next === 'overview') {
@@ -366,12 +386,14 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
     }, [])
 
     const fitTrackInView = useCallback(
-      (centerline: Vec3[], halfWidth: number) => {
+      (centerline: Vec3[], halfWidth: number, preserveAzimuth?: boolean) => {
         if (centerline.length < 2) return
         const ctrl = controlsRef.current
         if (!ctrl) return
         const perspCam = camera as THREE.PerspectiveCamera
 
+        // Outline = centerline plus the (buffered) track borders, so the fit
+        // frames the full track width, not just the racing line.
         const centerThree = centerline.map((p) => enuPositionToThree(p))
         const pts =
           halfWidth > 0
@@ -383,167 +405,56 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
                 return [...centerThree, ...leftBorder, ...rightBorder]
               })()
             : centerThree
-        const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
-        const cz = pts.reduce((s, p) => s + p.z, 0) / pts.length
-        let maxR2 = 0
-        for (const p of pts) {
-          const dx = p.x - cx
-          const dz = p.z - cz
-          const r2 = dx * dx + dz * dz
-          if (r2 > maxR2) maxR2 = r2
+
+        const aspect = gl.domElement.clientWidth / gl.domElement.clientHeight
+
+        // Preserve the current rotation about the world up-axis.
+        const currentAzimuth = preserveAzimuth
+          ? Math.atan2(camera.position.x - ctrl.target.x, camera.position.z - ctrl.target.z)
+          : undefined
+
+        const fit = computeTrackFit(
+          pts,
+          perspCam.fov,
+          aspect,
+          perspCam.projectionMatrix,
+          ORBIT_MIN_DISTANCE,
+          ORBIT_MAX_DISTANCE,
+          currentAzimuth,
+        )
+        if (!fit) return
+
+        const camPos = cameraPositionFor(
+          fit.targetX,
+          fit.targetZ,
+          fit.dist,
+          fit.azimuth,
+          fit.elevation,
+          new THREE.Vector3(),
+        )
+        camera.up.set(0, 1, 0)
+
+        if (preserveAzimuth) {
+          // Eased interpolation via the free-camera restore transition.
+          const t = freeRestoreRef.current
+          t.fromPos.copy(camera.position)
+          t.fromTarget.copy(ctrl.target)
+          t.toPos.copy(camPos)
+          t.toTarget.set(fit.targetX, 0, fit.targetZ)
+          t.currentPos.copy(t.fromPos)
+          t.currentTarget.copy(t.fromTarget)
+          t.active = true
+          // Cancel any in-flight view transition.
+          viewTransitionRef.current.active = false
+        } else {
+          ctrl.target.set(fit.targetX, 0, fit.targetZ)
+          camera.position.copy(camPos)
+          ctrl.update()
         }
-        const radius = Math.sqrt(maxR2)
-        if (radius < FIT_MIN_TRACK_RADIUS) return
-
-        const elevRad = (DEFAULT_ELEVATION_DEG * Math.PI) / 180
-        const fovV = perspCam.fov * (Math.PI / 180)
-        const marginMin = VIEW_MARGIN_FRACTION
-
-        const _camPos = new THREE.Vector3()
-        const _target = new THREE.Vector3()
-        const _up = new THREE.Vector3(0, 1, 0)
-        const _camWorld = new THREE.Matrix4()
-        const _viewProjMatrix = new THREE.Matrix4()
-        const _projMatrix = perspCam.projectionMatrix.clone()
-        const _clip = new THREE.Vector4()
-
-        const projectExtents = (
-          dist3D: number,
-          tx: number,
-          tz: number,
-        ): { minX: number; maxX: number; minY: number; maxY: number; valid: boolean } => {
-          const hDist = dist3D * Math.cos(elevRad)
-          const vDist = dist3D * Math.sin(elevRad)
-          _camPos.set(tx, vDist, tz + hDist)
-          _target.set(tx, 0, tz)
-          _camWorld.lookAt(_camPos, _target, _up).setPosition(_camPos)
-          _viewProjMatrix.copy(_projMatrix).multiply(_camWorld.invert())
-
-          let minX = Infinity,
-            maxX = -Infinity
-          let minY = Infinity,
-            maxY = -Infinity
-          let valid = false
-          for (const p of pts) {
-            _clip.set(p.x, p.y, p.z, 1).applyMatrix4(_viewProjMatrix)
-            if (_clip.w <= 0) continue
-            valid = true
-            const x = _clip.x / _clip.w
-            const y = _clip.y / _clip.w
-            if (x < minX) minX = x
-            if (x > maxX) maxX = x
-            if (y < minY) minY = y
-            if (y > maxY) maxY = y
-          }
-          return { minX, maxX, minY, maxY, valid }
-        }
-
-        const fillTarget = 1 - marginMin
-
-        const residual = (u: [number, number, number]): [number, number, number] | null => {
-          const { minX, maxX, minY, maxY, valid } = projectExtents(u[2], u[0], u[1])
-          if (!valid) return null
-          const halfX = (maxX - minX) / 2
-          const halfY = (maxY - minY) / 2
-          return [(minX + maxX) / 2, (minY + maxY) / 2, Math.max(halfX, halfY) - fillTarget]
-        }
-
-        const tanElev = Math.tan(elevRad)
-        const bottomTan = Math.tan(elevRad + fovV / 2)
-        const seedDist =
-          bottomTan > tanElev
-            ? radius / ((1 - tanElev / bottomTan) * Math.cos(elevRad))
-            : radius / Math.tan(fovV / 2)
-
-        let u: [number, number, number] = [cx, cz, seedDist]
-
-        const _jac = new THREE.Matrix3()
-        const _delta = new THREE.Vector3()
-        for (let iter = 0; iter < FIT_MAX_ITERATIONS; iter++) {
-          const r = residual(u)
-          if (!r) break
-          if (Math.max(Math.abs(r[0]), Math.abs(r[1]), Math.abs(r[2])) < FIT_CONVERGENCE_TOL) break
-
-          const steps: [number, number, number] = [
-            radius * FIT_FD_REL_STEP + FIT_FD_ABS_STEP,
-            radius * FIT_FD_REL_STEP + FIT_FD_ABS_STEP,
-            seedDist * FIT_FD_REL_STEP + FIT_FD_ABS_STEP,
-          ]
-
-          const cols: Array<[number, number, number]> = []
-          let singular = false
-          for (let j = 0; j < 3; j++) {
-            const up: [number, number, number] = [...u]
-            const um: [number, number, number] = [...u]
-            up[j] += steps[j]
-            um[j] -= steps[j]
-            const rp = residual(up)
-            const rm = residual(um)
-            if (!rp || !rm) {
-              singular = true
-              break
-            }
-            cols.push([
-              (rp[0] - rm[0]) / (2 * steps[j]),
-              (rp[1] - rm[1]) / (2 * steps[j]),
-              (rp[2] - rm[2]) / (2 * steps[j]),
-            ])
-          }
-          if (singular) break
-
-          _jac.set(
-            cols[0][0],
-            cols[1][0],
-            cols[2][0],
-            cols[0][1],
-            cols[1][1],
-            cols[2][1],
-            cols[0][2],
-            cols[1][2],
-            cols[2][2],
-          )
-          const det = _jac.determinant()
-          if (!Number.isFinite(det) || Math.abs(det) < FIT_JACOBIAN_MIN_DET) break
-
-          _delta.set(r[0], r[1], r[2]).applyMatrix3(_jac.clone().invert()).multiplyScalar(-1)
-          if (
-            !Number.isFinite(_delta.x) ||
-            !Number.isFinite(_delta.y) ||
-            !Number.isFinite(_delta.z)
-          )
-            break
-
-          const norm0 = Math.max(Math.abs(r[0]), Math.abs(r[1]), Math.abs(r[2]))
-          let alpha = 1
-          let stepped = false
-          for (let bt = 0; bt < FIT_MAX_LINE_SEARCH_STEPS; bt++) {
-            const trial: [number, number, number] = [
-              u[0] + _delta.x * alpha,
-              u[1] + _delta.y * alpha,
-              Math.max(ORBIT_MIN_DISTANCE, Math.min(ORBIT_MAX_DISTANCE, u[2] + _delta.z * alpha)),
-            ]
-            const rt = residual(trial)
-            if (rt && Math.max(Math.abs(rt[0]), Math.abs(rt[1]), Math.abs(rt[2])) < norm0) {
-              u = trial
-              stepped = true
-              break
-            }
-            alpha *= 0.5
-          }
-          if (!stepped) break
-        }
-
-        const [targetX, targetZ, dist3D] = u
-        const horizDist = dist3D * Math.cos(elevRad)
-        const vertDist = dist3D * Math.sin(elevRad)
-        const camPos = new THREE.Vector3(targetX, vertDist, targetZ + horizDist)
-        const target = new THREE.Vector3(targetX, 0, targetZ)
-
-        ctrl.target.copy(target)
-        camera.position.copy(camPos)
-        ctrl.update()
+        // Re-initialize zoom distance from the new camera position.
+        freeZoomRef.current.initialized = false
       },
-      [camera],
+      [camera, gl],
     )
 
     // Reset the active camera mode to its starting view.
@@ -551,6 +462,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       switch (modeRef.current) {
         case 'chase':
           mouseStateRef.current.radius = CHASE_RADIUS_DEFAULT
+          mouseStateRef.current.targetRadius = CHASE_RADIUS_DEFAULT
           mouseStateRef.current.theta = CHASE_THETA_DEFAULT
           mouseStateRef.current.phi = 0
           beginViewTransition()
@@ -562,10 +474,19 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         default: {
           // free
           const cl = centerlineRef.current
-          if (cl && cl.length >= 2) fitTrackInView(cl, halfWidthRef.current ?? 0)
+          if (cl && cl.length >= 2) fitTrackInView(cl, halfWidthRef.current ?? 0, true)
         }
       }
     }, [beginViewTransition, fitOverview, fitTrackInView])
+
+    const syncOrbitEnabled = useCallback((enabled: boolean) => {
+      const ctrl = controlsRef.current
+      if (ctrl) ctrl.enabled = enabled
+    }, [])
+
+    useLayoutEffect(() => {
+      syncOrbitEnabled(mode === 'free' && !orbitDisabled)
+    }, [mode, orbitDisabled, syncOrbitEnabled])
 
     useImperativeHandle(
       ref,
@@ -581,15 +502,15 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         clearDrag: () => {
           wasDraggingRef.current = false
         },
+        setOrbitEnabled: syncOrbitEnabled,
       }),
-      [mode, setMode, toggle, fitTrackInView, recenter],
+      [mode, setMode, toggle, fitTrackInView, recenter, syncOrbitEnabled],
     )
 
-    // Skip the one-time track fit when restoring a persisted viewer session: the
-    // saved view (or the seeded chase/overview refs) already defines where to
-    // look. When mounting into the editor's forced free orbit (forceMode), there's
-    // no persisted editor camera, so let the fit run.
-    const didInitialFitRef = useRef(persisted != null && forceMode === undefined)
+    // Skip initial track fit when persisted state is available.
+    const didInitialFitRef = useRef(
+      persisted != null && (forceMode === undefined || persisted.free.saved),
+    )
     useEffect(() => {
       if (
         !didInitialFitRef.current &&
@@ -602,39 +523,63 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       }
     }, [centerline, halfWidth, fitTrackInView])
 
-    // Capture the current view into sessionStorage so a panel switch (component
-    // unmount) or page reload restores the same mode, angle, zoom and pan.
-    const saveCurrentView = useCallback(() => {
+    // Save camera view on pagehide and unmount.
+    const saveViewRef = useRef<() => void>(() => {})
+
+    saveViewRef.current = () => {
       const ctrl = controlsRef.current
       const ms = mouseStateRef.current
       const ov = overviewStateRef.current
       const sf = savedFreeCameraRef.current
-      // Persist the viewer's chosen mode, not the editor's transient forced orbit.
-      const mode = internalModeRef.current
+      const forced = forceModeRef.current
+      // Forced mode: save only free-camera pose. Chase and overview persist.
+      const mode = forced ?? internalModeRef.current
 
-      // Free baseline: the live camera when actually in viewer-free, else the last
-      // saved free view, else the current camera as an unsaved fallback.
       let freePos: THREE.Vector3
       let freeTarget: THREE.Vector3
       let freeSaved: boolean
-      if (mode === 'free' && forceModeRef.current === undefined && ctrl) {
+      if (mode === 'free' && ctrl) {
+        // Live free-camera position and target.
         freePos = camera.position
         freeTarget = ctrl.target
         freeSaved = true
       } else if (sf.saved) {
+        // Previously saved free-camera snapshot.
         freePos = sf.cameraPos
         freeTarget = sf.target
         freeSaved = true
       } else {
-        freePos = camera.position
-        freeTarget = ctrl?.target ?? _lookTarget
-        freeSaved = false
+        // Fallback to persisted or current camera position.
+        const p = persistedRef.current
+        freePos = p?.free.saved
+          ? new THREE.Vector3(p.free.posX, p.free.posY, p.free.posZ)
+          : camera.position
+        freeTarget = p?.free.saved
+          ? new THREE.Vector3(p.free.tgtX, p.free.tgtY, p.free.tgtZ)
+          : (ctrl?.target ?? _lookTarget)
+        freeSaved = p?.free.saved ?? false
       }
 
+      // Chase and overview from persisted state when forced. Free pose updates.
+      const existing = persistedRef.current
+
       saveCameraView({
-        mode,
-        chase: { radius: ms.radius, theta: ms.theta, phi: ms.phi },
-        overview: { height: ov.height, panX: ov.panX, panZ: ov.panZ, initialized: ov.initialized },
+        mode: forced ? (existing?.mode ?? 'free') : mode,
+        chase: forced
+          ? (existing?.chase ?? {
+              radius: CHASE_RADIUS_DEFAULT,
+              theta: CHASE_THETA_DEFAULT,
+              phi: 0,
+            })
+          : { radius: ms.radius, theta: ms.theta, phi: ms.phi },
+        overview: forced
+          ? (existing?.overview ?? {
+              height: OVERVIEW_HEIGHT_DEFAULT,
+              panX: 0,
+              panZ: 0,
+              initialized: false,
+            })
+          : { height: ov.height, panX: ov.panX, panZ: ov.panZ, initialized: ov.initialized },
         free: {
           posX: freePos.x,
           posY: freePos.y,
@@ -645,22 +590,20 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           saved: freeSaved,
         },
       })
-    }, [camera])
+    }
 
     useEffect(() => {
-      const onPageHide = () => saveCurrentView()
+      const onPageHide = () => saveViewRef.current()
       window.addEventListener('pagehide', onPageHide)
       return () => {
         window.removeEventListener('pagehide', onPageHide)
-        // Component unmount (e.g. switching panels): persist the latest view.
-        saveCurrentView()
+        saveViewRef.current()
       }
-    }, [saveCurrentView])
+    }, [])
 
-    // Pointer and wheel events — active in chase and overview modes.
+    // Pointer drag (chase, overview) and wheel events (all modes).
     useEffect(() => {
       const canvas = gl.domElement
-      if (mode === 'free') return
 
       const onPointerDown = (e: PointerEvent) => {
         const m = modeRef.current
@@ -668,12 +611,14 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           mouseStateRef.current.isDragging = true
           mouseStateRef.current.lastX = e.clientX
           mouseStateRef.current.lastY = e.clientY
+          invalidate()
         } else if (m === 'overview') {
           overviewStateRef.current.isDragging = true
           overviewStateRef.current.lastX = e.clientX
           overviewStateRef.current.lastY = e.clientY
+          invalidate()
         }
-        canvas.setPointerCapture(e.pointerId)
+        if (m !== 'free') canvas.setPointerCapture(e.pointerId)
       }
 
       const onPointerMove = (e: PointerEvent) => {
@@ -687,6 +632,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           ms.lastY = e.clientY
           ms.phi -= dx * 0.005
           ms.theta = Math.max(0.01, Math.min(Math.PI / 2, ms.theta - dy * 0.005))
+          invalidate()
         } else if (m === 'overview') {
           const ov = overviewStateRef.current
           if (!ov.isDragging) return
@@ -698,6 +644,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           const speed = ov.height * 0.002
           ov.panX -= dx * speed
           ov.panZ -= dy * speed
+          invalidate()
         }
       }
 
@@ -712,16 +659,39 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         const m = modeRef.current
         if (m === 'chase') {
           const ms = mouseStateRef.current
-          ms.radius = Math.max(
+          ms.targetRadius = Math.max(
             CHASE_RADIUS_MIN,
-            Math.min(CHASE_RADIUS_MAX, ms.radius + e.deltaY * 0.1),
+            Math.min(CHASE_RADIUS_MAX, ms.targetRadius * (1 + e.deltaY * CHASE_ZOOM_SENSITIVITY)),
           )
+          invalidate()
         } else if (m === 'overview') {
           const ov = overviewStateRef.current
-          ov.height = Math.max(
+          ov.targetHeight = Math.max(
             OVERVIEW_HEIGHT_MIN,
-            Math.min(OVERVIEW_HEIGHT_MAX, ov.height * (1 + e.deltaY * 0.001)),
+            Math.min(
+              OVERVIEW_HEIGHT_MAX,
+              ov.targetHeight * (1 + e.deltaY * OVERVIEW_ZOOM_SENSITIVITY),
+            ),
           )
+          invalidate()
+        } else if (m === 'free') {
+          const fz = freeZoomRef.current
+          const ctrl = controlsRef.current
+          if (ctrl) {
+            if (!fz.initialized) {
+              fz.distance = ctrl.getDistance()
+              fz.targetDistance = fz.distance
+              fz.initialized = true
+            }
+            fz.targetDistance = Math.max(
+              ORBIT_MIN_DISTANCE,
+              Math.min(
+                ORBIT_MAX_DISTANCE,
+                fz.targetDistance * (1 + e.deltaY * FREE_ZOOM_SENSITIVITY),
+              ),
+            )
+            invalidate()
+          }
         }
       }
 
@@ -738,14 +708,21 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         canvas.removeEventListener('pointercancel', releasePointer)
         canvas.removeEventListener('wheel', onWheel)
       }
-    }, [mode, gl])
+    }, [mode, gl, invalidate])
 
     useFrame((_state, dt) => {
       const ctrl = controlsRef.current
       if (!ctrl) return
 
-      // One-shot restore of a persisted free-orbit view, now that OrbitControls
-      // exists. Snap (no glide) so the returned-to panel looks identical.
+      // Cancel the restore animation on first user interaction.
+      if (!restoreListenerSetRef.current) {
+        restoreListenerSetRef.current = true
+        ctrl.addEventListener('start', () => {
+          freeRestoreRef.current.active = false
+        })
+      }
+
+      // Snap to persisted free-camera view.
       const pendingFree = pendingFreeRestoreRef.current
       if (pendingFree) {
         pendingFreeRestoreRef.current = null
@@ -753,6 +730,8 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         camera.position.copy(pendingFree.pos)
         ctrl.target.copy(pendingFree.target)
         ctrl.update()
+        // Re-initialize zoom distance from the restored camera position.
+        freeZoomRef.current.initialized = false
       }
 
       // Animated transition from chase/overview back to saved free-camera view.
@@ -771,23 +750,20 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           camera.position.copy(t.toPos)
           ctrl.target.copy(t.toTarget)
           t.active = false
+        } else {
+          invalidate()
         }
-        ctrl.enabled = false
         ctrl.update()
         return
       }
 
       const currentMode = modeRef.current
 
-      // Drive the camera toward the desired view (_desiredPos / _lookTarget / up).
-      // While a transition is active, position and orientation are eased in (matching
-      // the free-camera restore feel) instead of snapping; otherwise it tracks live.
+      // Drive camera toward desired view. Eased during transitions, direct otherwise.
       const applyView = (up: THREE.Vector3) => {
         const vt = viewTransitionRef.current
         if (vt.active) {
-          // Carry the eased position along with the (possibly moving) look target,
-          // so the glide converges relative to the target rather than perpetually
-          // trailing a moving car — otherwise chase never locks on and wobbles.
+          // Translate eased position by target delta for moving car tracking.
           if (vt.fresh) {
             vt.fresh = false
           } else {
@@ -802,9 +778,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
           const ra = 1 - Math.exp(-FREE_RESTORE_RATE * dt)
           vt.pos.lerp(_desiredPos, ra)
           vt.quat.slerp(_destQuat, ra)
-          // Hand off to exact tracking once the glide has closed in, or after the
-          // time cap. The steady-state path below sets the precise orientation, so a
-          // residual angle/position at hand-off is negligible.
+          // Switch to exact tracking on convergence or time cap.
           if (
             vt.pos.distanceToSquared(_desiredPos) < 0.0025 ||
             vt.elapsed > VIEW_TRANSITION_MAX_SEC
@@ -816,6 +790,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
             camera.quaternion.copy(vt.quat)
             ctrl.target.copy(_lookTarget)
             ctrl.enabled = false
+            invalidate()
             return
           }
         }
@@ -826,10 +801,19 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         ctrl.enabled = false
       }
 
-      // Overview: fixed top-down, north (ENU Y+) at the top of the screen.
-      // up = (0,0,−1) so that Three.js −Z (= ENU north) points upward on screen.
+      // Overview: top-down view, ENU north at screen top.
+      // up=(0,0,-1) maps Three.js -Z to ENU north.
       if (currentMode === 'overview') {
-        const { height, panX, panZ } = overviewStateRef.current
+        // Ease height toward target height.
+        const ov = overviewStateRef.current
+        if (ov.height !== ov.targetHeight) {
+          const ra = 1 - Math.exp(-OVERVIEW_ZOOM_DAMPING * dt)
+          ov.height += (ov.targetHeight - ov.height) * ra
+          if (Math.abs(ov.targetHeight - ov.height) < 0.01) {
+            ov.height = ov.targetHeight
+          }
+        }
+        const { height, panX, panZ } = ov
         _desiredPos.set(panX, height, panZ)
         _lookTarget.set(panX, 0, panZ)
         _viewUp.set(0, 0, -1)
@@ -841,11 +825,28 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
 
       const carRender = carRenderPoseRef.current
       if (currentMode === 'chase' && active && carRender.valid) {
-        const carPos = carRender.position
-        const { radius, theta, phi: userPhi } = mouseStateRef.current
+        // Ease radius toward target radius.
+        const ms = mouseStateRef.current
+        if (ms.radius !== ms.targetRadius) {
+          const ra = 1 - Math.exp(-CHASE_ZOOM_DAMPING * dt)
+          ms.radius += (ms.targetRadius - ms.radius) * ra
+          // Snap to target when the gap is negligible.
+          if (Math.abs(ms.targetRadius - ms.radius) < 0.01) {
+            ms.radius = ms.targetRadius
+          }
+        }
+        camera.position.copy(_desiredPos)
+        camera.up.copy(up)
+        camera.lookAt(_lookTarget)
+        ctrl.target.copy(_lookTarget)
+        ctrl.enabled = false
+      }
 
-        // Forward = three.js +X rotated by the smoothed orientation (ROS body X
-        // maps to three +X — see coords.ts).
+        const carPos = carRender.position
+        const { radius, theta, phi: userPhi } = ms
+
+        // Car forward direction from smoothed pose.
+        // ROS body X maps to three.js +X (see coords.ts).
         const fwd = _camFwd.set(1, 0, 0).applyQuaternion(carRender.quaternion)
         const effectivePhi = Math.atan2(-fwd.x, -fwd.z) + userPhi
 
@@ -861,6 +862,36 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
       }
 
       ctrl.update()
+      if (currentMode === 'free') {
+        // Ease distance toward target distance.
+        const fz = freeZoomRef.current
+        if (!fz.initialized) {
+          fz.distance = ctrl.getDistance()
+          fz.targetDistance = fz.distance
+          fz.initialized = true
+        }
+        if (fz.distance !== fz.targetDistance) {
+          const ra = 1 - Math.exp(-FREE_ZOOM_DAMPING * dt)
+          fz.distance += (fz.targetDistance - fz.distance) * ra
+          if (Math.abs(fz.targetDistance - fz.distance) < 0.01) {
+            fz.distance = fz.targetDistance
+          }
+        }
+        // Reposition camera at the eased distance along the look ray.
+        const dir = _camFwd
+          .set(
+            camera.position.x - ctrl.target.x,
+            camera.position.y - ctrl.target.y,
+            camera.position.z - ctrl.target.z,
+          )
+          .normalize()
+        camera.position.copy(ctrl.target).addScaledVector(dir, fz.distance)
+
+        const s = savedFreeCameraRef.current
+        s.cameraPos.copy(camera.position)
+        s.target.copy(ctrl.target)
+        s.saved = true
+      }
     })
 
     return (
@@ -869,6 +900,7 @@ export const CameraController = forwardRef<CameraControllerHandle, CameraControl
         makeDefault
         enableDamping
         dampingFactor={0.08}
+        enableZoom={false}
         minDistance={ORBIT_MIN_DISTANCE}
         maxDistance={ORBIT_MAX_DISTANCE}
         maxPolarAngle={Math.PI / 2 + 0.3}

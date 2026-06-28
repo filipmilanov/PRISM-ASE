@@ -180,6 +180,11 @@ uint32 seed`,
 string message
 string track_json`,
 
+  'sim_control/LoadTrack_Request': `string track_json`,
+
+  'sim_control/LoadTrack_Response': `bool success
+string message`,
+
   'prism_msgs/CarState': `std_msgs/Header header
 geometry_msgs/Pose pose
 geometry_msgs/Twist velocity

@@ -4,6 +4,7 @@ import {
   trackSelfIntersects,
   trackCrossesConeBoundary,
   findConeColorViolation,
+  getOrangeConesDistanceViolation,
 } from '@/components/cone-map/trackValidation'
 import type { ConeData, ConeColor, TrackPoint } from '@/components/cone-map/types'
 
@@ -108,17 +109,37 @@ describe('trackValidation — findConeColorViolation', () => {
     expect(findConeColorViolation(straightTrack, cones)).toBe('yellowNotRight')
   })
 
-  it('flags an orange cone stranded far from the start/finish line', () => {
-    const cones = [
-      cone('b', 0, 2, BLUE), // sets the half-width reference (dist 2 → max orange dist 6)
-      cone('y', 0, -2, YELLOW),
-      cone('o', 30, 0, ORANGE_BIG), // 30 m away ≫ 6 m
-    ]
-    expect(findConeColorViolation(straightTrack, cones)).toBe('orangeNotOnStart')
-  })
-
   it('returns null for an empty cone set or a degenerate track', () => {
     expect(findConeColorViolation(straightTrack, [])).toBeNull()
     expect(findConeColorViolation(pts([0, 0]), [cone('b', 1, 1, BLUE)])).toBeNull()
+  })
+})
+
+describe('trackValidation — getOrangeConesDistanceViolation', () => {
+  // The big-orange pair marks the start/finish gate. The rule measures each big
+  // orange against the segment spanned by the first and last big orange, and
+  // flags any that strays > 3 m off that line (a cone left behind elsewhere).
+
+  it('returns null with fewer than two big orange cones (nothing to span)', () => {
+    expect(getOrangeConesDistanceViolation([])).toBeNull()
+    expect(getOrangeConesDistanceViolation([cone('o', 30, 0, ORANGE_BIG)])).toBeNull()
+  })
+
+  it('passes a tidy start/finish gate (all big oranges on the spanning line)', () => {
+    const cones = [
+      cone('o1', 0, 0, ORANGE_BIG),
+      cone('o2', 5, 0, ORANGE_BIG), // on the segment o1→o3
+      cone('o3', 10, 0, ORANGE_BIG),
+    ]
+    expect(getOrangeConesDistanceViolation(cones)).toBeNull()
+  })
+
+  it('flags a big orange stranded off the start/finish line', () => {
+    const cones = [
+      cone('o1', 0, 0, ORANGE_BIG), // segment endpoint a
+      cone('o2', 0, 5, ORANGE_BIG), // 5 m off the x-axis segment ≫ 3 m
+      cone('o3', 10, 0, ORANGE_BIG), // segment endpoint b
+    ]
+    expect(getOrangeConesDistanceViolation(cones)).toBe('orangeNotOnStart')
   })
 })

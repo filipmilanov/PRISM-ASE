@@ -27,7 +27,7 @@ PRISM is a web-based trackside configuration and visualization system that enabl
 │   ├── WORKFLOW_GUIDE.md           # Complete Git workflow and CI/CD guide
 │   ├── WORKFLOW_QUICK_REFERENCE.md # Quick reference cheat sheet
 │   └── test-ci-pipeline.sh         # Local validation tests
-├── frontend/                       # React web application (3D visualization, telemetry, parameter tuning)
+├── frontend/                       # React web application (live view, telemetry, parameter tuning)
 │   ├── src/components/three-d-visualization/  # Three.js live 3D scene with car and track cones
 │   ├── src/components/telemetry-view/         # Rerun-based telemetry viewer with recording support
 │   ├── src/components/connection/             # Parameter tuning and sim control panels
@@ -214,7 +214,7 @@ PRISM uses a three-tier architecture:
    - JavaScript/React SPA
    - Parameter panel, cone-map editor, path editor
    - Sector definition and snapshot management
-   - 3D visualization and telemetry overlay
+   - live view and telemetry overlay
 
 **Key principle:** Only the Adapter Node touches ROS2 runtime — web layer never manipulates internal driverless-stack files.
 

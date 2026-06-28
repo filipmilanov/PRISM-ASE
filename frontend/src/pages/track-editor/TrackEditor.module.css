@@ -10,24 +10,14 @@
   z-index: 10;
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   padding: 16px;
   pointer-events: none;
 }
 
-.titlePanel,
 .actionPanel {
   pointer-events: auto;
-}
-
-.titlePanel {
-  padding: 4px 0;
-}
-
-.title.title {
-  color: var(--mui-palette-text-primary);
-  font-weight: 600;
 }
 
 .muted {

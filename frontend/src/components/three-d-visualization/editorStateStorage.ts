@@ -1,56 +1,59 @@
-// Per-session persistence of the 3D editor so that switching panels and returning
-// restores where you left off: the viewer/editor mode and editor sub-mode, plus
-// any unapplied (dirty) sector/override edits. Kept separate from the camera-view
-// cache (see cameraViewStorage) and the track-state cache (see
-// ThreeDVisualizationPage) so none parses another's payload.
-const MODE_KEY = 'prism.3d-editor-mode'
+// Session storage keys for the 3D editor sub-mode and pending edits.
+const SUB_MODE_KEY = 'prism.3d-editor-submode'
 const PENDING_KEY = 'prism.3d-editor-pending'
 const SCHEMA_VERSION = 1
 
-export type ViewerMode = 'viewer' | 'editor'
-export type EditorSubMode = 'split-merge' | 'select-edit'
+export type EditorSubMode =
+  | 'split-merge'
+  | 'select-edit'
+  | 'split-move'
+  | 'delete'
+  | 'edit-raceline'
 
-export interface PersistedEditorMode {
-  mode: ViewerMode
+export interface PersistedEditorSubMode {
   editorSubMode: EditorSubMode
 }
 
 /**
- * Unapplied editor edits (split boundaries, segment names, parameter overrides),
- * serialized in the same backend document format produced by
- * getCurrentSegmentOverrideJson. Tied to the track fingerprint so the edits are
- * only re-applied when returning to the same track.
+ * Unapplied editor edits, keyed by track fingerprint.
+ * Restored only when the track fingerprint matches.
  */
 export interface PersistedPendingEdits {
   trackFingerprint: string | null
   json: string
+  /** Serialized staged raceline points, restored on remount. */
+  racelineJson: string | null
 }
 
-const MODES: ReadonlySet<string> = new Set<ViewerMode>(['viewer', 'editor'])
-const SUB_MODES: ReadonlySet<string> = new Set<EditorSubMode>(['split-merge', 'select-edit'])
+const SUB_MODES: ReadonlySet<string> = new Set<EditorSubMode>([
+  'split-merge',
+  'select-edit',
+  'split-move',
+  'delete',
+  'edit-raceline',
+])
 
-export function loadEditorMode(): PersistedEditorMode | null {
+export function loadEditorSubMode(): EditorSubMode | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = window.sessionStorage.getItem(MODE_KEY)
+    const raw = window.sessionStorage.getItem(SUB_MODE_KEY)
     if (!raw) return null
-    const parsed = JSON.parse(raw) as { v?: number } & Partial<PersistedEditorMode>
+    const parsed = JSON.parse(raw) as { v?: number } & Partial<PersistedEditorSubMode>
     if (parsed.v !== SCHEMA_VERSION) return null
-    if (!parsed.mode || !MODES.has(parsed.mode)) return null
-    const editorSubMode =
-      parsed.editorSubMode && SUB_MODES.has(parsed.editorSubMode)
-        ? parsed.editorSubMode
-        : 'split-merge'
-    return { mode: parsed.mode, editorSubMode }
+    if (!parsed.editorSubMode || !SUB_MODES.has(parsed.editorSubMode)) return null
+    return parsed.editorSubMode
   } catch {
     return null
   }
 }
 
-export function saveEditorMode(state: PersistedEditorMode): void {
+export function saveEditorSubMode(state: EditorSubMode): void {
   if (typeof window === 'undefined') return
   try {
-    window.sessionStorage.setItem(MODE_KEY, JSON.stringify({ v: SCHEMA_VERSION, ...state }))
+    window.sessionStorage.setItem(
+      SUB_MODE_KEY,
+      JSON.stringify({ v: SCHEMA_VERSION, editorSubMode: state }),
+    )
   } catch {
     // Best-effort: a full/locked sessionStorage just means no restore next time.
   }
@@ -66,7 +69,8 @@ export function loadPendingEdits(): PersistedPendingEdits | null {
     if (typeof parsed.json !== 'string') return null
     const trackFingerprint =
       typeof parsed.trackFingerprint === 'string' ? parsed.trackFingerprint : null
-    return { trackFingerprint, json: parsed.json }
+    const racelineJson = typeof parsed.racelineJson === 'string' ? parsed.racelineJson : null
+    return { trackFingerprint, json: parsed.json, racelineJson }
   } catch {
     return null
   }

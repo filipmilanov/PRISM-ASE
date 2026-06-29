@@ -1,23 +1,18 @@
 # Manual Test Protocols
 
-Manual testing is a **deliberate tier**, not a fallback for missing automation.
+Manual testing is a **deliberate tier**.
 It owns the things automation cannot honestly assert: WebGL rendering correctness
 (no reliable pixel testing), touch ergonomics on a real tablet, cross-browser
-look-and-feel, and the "does this *feel* right" judgement that onboarding (NFR-5)
-depends on. Everything that *can* be a fast deterministic check lives one tier
-down in [`../frontend/`](../frontend/); this tier is for what's left.
+look-and-feel, etc.
 
 ## When a check belongs here (and not in unit/e2e)
 
-| Put it here if… | Otherwise push it down to… |
+| Put it here if… | 
 |---|---|
-| It judges a *rendered picture* (cone tilt, camera framing, shadows) | unit math (`three-d-visualization/`) + e2e canvas-contract |
-| It needs a *human hand* on a touch screen (NFR-4) | — (no automation substitute) |
-| It compares *feel* across Safari / Chrome / tablet (NFR-9) | the same e2e journey, run per-browser, for the non-visual parts |
-| It measures *perceived* smoothness / onboarding (NFR-2 feel, NFR-5) | instrumented FPS probe for the number (see nfr roadmap) |
-
-If a row could be made deterministic, file a ticket to move it down rather than
-re-running it by hand forever.
+| It judges a *rendered picture* (cone tilt, camera framing, shadows) | 
+| It needs a *human hand* on a touch screen (NFR-4) | 
+| It compares *feel* across Safari / Chrome / tablet (NFR-9) | 
+| It measures *perceived* smoothness / onboarding (NFR-2 feel, NFR-5) |
 
 ## How to run a manual session
 
@@ -36,15 +31,8 @@ re-running it by hand forever.
 | Protocol | Feature / FR | Status |
 |----------|--------------|--------|
 | [`3d-visualization-test-doc.md`](3d-visualization-test-doc.md) | Embedded 3D visualization (FR-07) | ✅ written |
-| [`../../test/track-editor-test-doc.md`](../../test/track-editor-test-doc.md) | Cone-map / track editor (FR-03) | ✅ written (legacy location) |
+| [`track-editor-test-doc.md`](../../test/track-editor-test-doc.md) | Track editor (FR-03) | ✅ written |
 | `parameter-editor-test-doc.md` | Parameter tuning + apply (FR-02, MS1 acceptance) | ✅ written |
-| `config-diff-test-doc.md` | Configuration diff view (FR-09) | ⬜ planned |
-| `connection-sim-control-test-doc.md` | Zenoh connect + pause/reset/load-track (FR-01) | ⬜ planned |
-| `telemetry-topics-test-doc.md` | Raw ROS topic inspector + telemetry HUD (FR-08) | ⬜ planned |
-
-> The two **legacy/primary** protocols predate this tree;
-> `track-editor-test-doc.md` still lives under `/test` — new protocols land here
-> and link back. The `format mirrors` note in each doc keeps them consistent.
 
 ## Reusable protocol template
 
@@ -68,26 +56,3 @@ device for NFR rows>.
 | # | Preconditions | User Action | Expected Result | Pass/Fail |
 |---|---|---|---|---|
 | 1.1 | … | … | … | |
-
-## N. Non-Functional Spot-Checks (see ../nfr/NFR-Test-Strategy.md)
-
-| # | NFR | Action | Expected Result | Pass/Fail |
-|---|---|---|---|---|
-| N.1 | NFR-4 | Operate every control via touch on the 10" tablet | All reachable, no mouse | |
-
-***
-**Sign-off:** Tester · Date / Commit SHA · Browser / GPU · Rows passed __ / __ ·
-Defects filed (issue #) · Screenshots attached (y/n)
-```
-
-## Future direction
-
-- **Reduce the manual surface every milestone.** As the e2e tier grows, migrate
-  the *non-visual* assertions out of these tables (connection badge text, toast
-  copy, disabled-state logic) and keep only the genuinely visual/tactile rows.
-- **Screenshot baselines, eventually.** If a stable rendering environment becomes
-  available, a screenshot-diff tool (Playwright `toHaveScreenshot`) could convert
-  some §2/§3 visual rows into automated regression checks — but only with pinned
-  GPU/driver, otherwise the flake cost outweighs the value. Until then, human eyes.
-- **One protocol per panel.** Fill in the ⬜ planned rows above so every Must-Have
-  panel has a sign-off sheet before its milestone review.

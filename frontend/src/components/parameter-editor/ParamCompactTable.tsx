@@ -19,13 +19,14 @@ interface ParamCompactTableProps {
 
 function formatServer(
   value: number | boolean | undefined,
-  decimals: number,
   onLabel: string,
   offLabel: string,
 ): string {
   if (value === undefined) return '—'
   if (typeof value === 'boolean') return value ? onLabel : offLabel
-  return value.toFixed(decimals)
+  // Numbers are shown at full precision (shortest round-tripping form) so the
+  // APPLIED column never masks edits as a rounded value.
+  return String(value)
 }
 
 export function ParamCompactTable({
@@ -71,7 +72,6 @@ export function ParamCompactTable({
                 if (!row) return null
                 const spec = row.spec
                 const isBool = spec.rosType === 'bool'
-                const decimals = spec.rosType === 'int' ? 0 : 2
                 const error = localizeError(row.error ?? row.serverError, t)
                 const rowClass = [styles.row, row.dirty ? styles.rowDirty : '']
                   .filter(Boolean)
@@ -118,7 +118,7 @@ export function ParamCompactTable({
                       <span className={styles.typeChip}>{spec.rosType}</span>
                     </td>
                     <td className={styles.appliedCell}>
-                      {formatServer(getServerValue(name), decimals, onLabel, offLabel)}
+                      {formatServer(getServerValue(name), onLabel, offLabel)}
                     </td>
                     <td className={styles.appliedCell}>
                       <AgeLabel updatedAt={getUpdatedAt(name)} />

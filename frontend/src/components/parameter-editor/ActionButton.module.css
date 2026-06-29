@@ -28,7 +28,9 @@
   background: var(--pe-accent);
   color: #1a1a1a;
   font-weight: 700;
-  flex: 1 1 0;
+  /* Grows twice as much as each side cluster (flex:1), so Apply stays the
+     dominant element, centered between the two equal-width button groups. */
+  flex: 2 1 0;
   min-width: 140px;
 }
 

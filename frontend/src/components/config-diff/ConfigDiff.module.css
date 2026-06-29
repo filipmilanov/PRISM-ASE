@@ -48,6 +48,14 @@
   gap: 24px;
 }
 
+/* Standalone layout for the compare panel when rendered outside the page
+   shell (e.g. inside a modal). The host container provides its own padding. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
 /* Two side-by-side drop zones. */
 .zones {
   display: grid;

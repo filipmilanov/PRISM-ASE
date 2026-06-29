@@ -15,6 +15,7 @@ import {
 } from '../lib/parameterService'
 import { Box, Button, Checkbox, CircularProgress, FormControlLabel } from '@mui/material'
 import { Modal } from '../components/modal/Modal'
+import { ConfigDiffPanel } from '../components/config-diff/ConfigDiffPanel'
 import { OverrideList, type OverrideRow } from '../components/override/OverrideList'
 import { Toast } from '../components/alert/Toast'
 import { Led } from '../components/parameter-editor/Led'
@@ -79,6 +80,7 @@ export function ParameterTuningPage() {
   const [viewMode, setViewMode] = useState<ViewMode>(loadViewMode)
   const [skipConfirm, setSkipConfirm] = useState(loadSkipConfirm)
   const [dontAskAgain, setDontAskAgain] = useState(false)
+  const [compareOpen, setCompareOpen] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -109,7 +111,6 @@ export function ParameterTuningPage() {
       try {
         const states = await fetchAllParameters(session, keyExprs)
         loadFromServer(states)
-        if (showLoading) setSuccessToast(t('parameterEditor.messages.loaded'))
       } catch (err) {
         setErrorToast(
           err instanceof Error ? err.message : t('parameterEditor.messages.fetchFailed'),
@@ -128,7 +129,7 @@ export function ParameterTuningPage() {
       if (row) inputValues[spec.name] = row.raw
     }
     const data = {
-      version: 1,
+      // version: 1, // unused — import does not read it
       timestamp: new Date().toISOString(),
       parameters: inputValues,
     }
@@ -172,13 +173,7 @@ export function ParameterTuningPage() {
         }
 
         for (const [name, raw] of Object.entries(candidates)) setRaw(name, raw)
-        setSuccessToast(
-          parsed.timestamp
-            ? t('parameterEditor.messages.importedWithDate', {
-                date: new Date(parsed.timestamp).toLocaleString(),
-              })
-            : t('parameterEditor.messages.imported'),
-        )
+        setSuccessToast(t('parameterEditor.messages.imported'))
       } catch {
         setErrorToast(t('parameterEditor.messages.parseFailed'))
       }
@@ -435,6 +430,9 @@ export function ParameterTuningPage() {
             : `▶  ${t('parameterEditor.actions.apply')}`}
         </ActionButton>
         <div className={styles.footerGroup}>
+          <ActionButton variant="refresh" onClick={() => setCompareOpen(true)}>
+            ⇄ {t('parameterEditor.actions.compare')}
+          </ActionButton>
           <ActionButton variant="refresh" onClick={exportParameters} disabled={!isConnected}>
             ↓ {t('parameterEditor.actions.export')}
           </ActionButton>
@@ -500,6 +498,18 @@ export function ParameterTuningPage() {
         }
       >
         <OverrideList rows={overrideRows} />
+      </Modal>
+
+      <Modal
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        title={t('configDiff.title')}
+        subtitle={t('configDiff.subtitle')}
+        maxWidth="lg"
+        hideConfirm
+        hideCancel
+      >
+        <ConfigDiffPanel />
       </Modal>
 
       <Toast

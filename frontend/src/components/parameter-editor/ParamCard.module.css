@@ -86,6 +86,9 @@
   font-variant-numeric: tabular-nums;
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .appliedColumn {
@@ -94,14 +97,21 @@
   align-items: flex-end;
   gap: 3px;
   text-align: right;
-  flex: 0 0 auto;
-  white-space: nowrap;
+  /* Cap the applied column at half the row so a long high-precision value
+     clips here instead of shoving the big value off the card. */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
 }
 
 .appliedLabel {
   font-size: 13px;
   color: var(--pe-text-dimmer);
   letter-spacing: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .appliedValue {

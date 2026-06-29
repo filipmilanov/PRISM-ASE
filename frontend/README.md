@@ -45,6 +45,25 @@ npm run format
 npm run format:write
 ```
 
+## Testing
+
+Unit tests run with [Vitest](https://vitest.dev/). The test files live in the
+repo-root `tests/frontend/` tree (mirroring the application's panels), but the
+runner and the code under test live here, so the suite is run from `frontend/`:
+
+```bash
+npm test              # run the suite once
+npm run test:watch    # re-run on change while developing
+npm run test:coverage # run once and write a coverage report to ../tests/coverage/
+```
+
+> Native tooling (npm install, Vitest) is expected to run on Linux/WSL — the
+> lockfile pins a Linux-only Rolldown binding. Use the repo's pinned Node (22)
+> there.
+
+See [`tests/frontend/README.md`](../tests/frontend/README.md) for what each area
+covers and what is intentionally left to the manual and e2e/integration tiers.
+
 ## Architecture
 
 The frontend uses a layered React context architecture:

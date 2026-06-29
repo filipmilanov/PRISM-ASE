@@ -16,10 +16,6 @@ interface ParamCardProps {
   onReset: () => void
 }
 
-function formatNumber(value: number, decimals: number): string {
-  return value.toFixed(decimals)
-}
-
 export function ParamCard({
   row,
   serverValue,
@@ -37,7 +33,6 @@ export function ParamCard({
   const hasError = Boolean(errorText)
   const errorMessage = localizeError(errorText, t)
   const isBool = spec.rosType === 'bool'
-  const decimals = spec.rosType === 'int' ? 0 : 2
 
   const cardClass = [
     styles.card,
@@ -116,6 +111,8 @@ export function ParamCard({
   const appliedNum = typeof serverValue === 'number' ? serverValue : NaN
   const hasBounds = spec.min !== null && spec.max !== null
   const step = spec.rosType === 'int' ? 1 : 'any'
+  const bigValueText = Number.isNaN(numVal) ? '—' : String(numVal)
+  const appliedText = Number.isFinite(appliedNum) ? String(appliedNum) : '—'
 
   return (
     <div className={cardClass}>
@@ -127,14 +124,14 @@ export function ParamCard({
       </div>
 
       <div className={styles.valueRow}>
-        <div className={styles.bigValue}>
-          {Number.isNaN(numVal) ? '—' : formatNumber(numVal, decimals)}
+        <div className={styles.bigValue} title={bigValueText}>
+          {bigValueText}
         </div>
         <div className={styles.appliedColumn}>
           <div className={styles.appliedLabel}>
             {t('parameterEditor.card.applied')}&nbsp;
-            <span className={styles.appliedValue}>
-              {Number.isFinite(appliedNum) ? formatNumber(appliedNum, decimals) : '—'}
+            <span className={styles.appliedValue} title={appliedText}>
+              {appliedText}
             </span>
           </div>
           <div className={styles.rangeRow}>{hasBounds ? `${spec.min} – ${spec.max}` : ' '}</div>

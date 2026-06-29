@@ -1,0 +1,76 @@
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/x-pkcs7-signature"; micalg="sha-256"; boundary="===============0975389961136348446=="
+
+This is an S/MIME signed message
+
+--===============0975389961136348446==
+Content-Type: text/plain
+
+<dds xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.omg.org/spec/DDS-SECURITY/20170901/omg_shared_ca_permissions.xsd">
+  <permissions>
+    <grant name="/fsds_ros2_bridge">
+      <subject_name>CN=/fsds_ros2_bridge</subject_name>
+      <validity>
+        <not_before>2026-06-28T12:44:10</not_before>
+        <not_after>2036-06-26T12:44:10</not_after>
+      </validity>
+      <allow_rule>
+        <domains>
+          <id>0</id>
+        </domains>
+        <publish>
+          <topics>
+            <topic>rr/fsds/fsds_ros2_bridge/get_parametersReply</topic>
+            <topic>rr/fsds/fsds_ros2_bridge/set_parametersReply</topic>
+            <topic>rr/fsds/fsds_ros2_bridge/describe_parametersReply</topic>
+            <topic>rr/fsds/fsds_ros2_bridge/resetReply</topic>
+            <topic>rt/fsds/testing_only/odom</topic>
+            <topic>rt/fsds/testing_only/track</topic>
+            <topic>rt/fsds/testing_only/extra_info</topic>
+            <topic>rt/fsds/signal/go</topic>
+            <topic>rt/fsds/wheel_states</topic>
+            <topic>rt/rosout</topic>
+            <topic>rt/parameter_events</topic>
+          </topics>
+        </publish>
+        <subscribe>
+          <topics>
+            <topic>rq/fsds/fsds_ros2_bridge/get_parametersRequest</topic>
+            <topic>rq/fsds/fsds_ros2_bridge/set_parametersRequest</topic>
+            <topic>rq/fsds/fsds_ros2_bridge/describe_parametersRequest</topic>
+            <topic>rq/fsds/fsds_ros2_bridge/resetRequest</topic>
+            <topic>rt/fsds/control_command</topic>
+            <topic>rt/fsds/prism/loaded_track</topic>
+            <topic>rt/fsds/signal/finished</topic>
+            <topic>rt/parameter_events</topic>
+            <topic>rt/rosout</topic>
+          </topics>
+        </subscribe>
+      </allow_rule>
+      <default>DENY</default>
+    </grant>
+  </permissions>
+</dds>
+
+--===============0975389961136348446==
+Content-Type: application/x-pkcs7-signature; name="smime.p7s"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+
+MIICsQYJKoZIhvcNAQcCoIICojCCAp4CAQExDzANBglghkgBZQMEAgEFADALBgkq
+hkiG9w0BBwGgggE/MIIBOzCB4qADAgECAhQo2o1yzUsgUzoqz7UEFVFhIubYFzAK
+BggqhkjOPQQDAjASMRAwDgYDVQQDDAdzcm9zMkNBMB4XDTI2MDYyODEyNDQwOVoX
+DTM2MDYyNjEyNDQwOVowEjEQMA4GA1UEAwwHc3JvczJDQTBZMBMGByqGSM49AgEG
+CCqGSM49AwEHA0IABPJY9lXanYNvXNwaHbgTWKN3NJidFozy/UB2vyB4PXLfITq/
+2yZvgW/uj7u7bSq7pcvZre6V/6mWhJXcilFZQrejFjAUMBIGA1UdEwEB/wQIMAYB
+Af8CAQEwCgYIKoZIzj0EAwIDSAAwRQIhALOqqvc0wAKbsJuVyAWfv8iApud/6QcN
+cdB+0cTOfqpmAiBgWW1S/TDYZJ4S19Gu2TIRelKLUYEMba5uJmNBU9WDOjGCATYw
+ggEyAgEBMCowEjEQMA4GA1UEAwwHc3JvczJDQQIUKNqNcs1LIFM6Ks+1BBVRYSLm
+2BcwDQYJYIZIAWUDBAIBBQCggZswGAYJKoZIhvcNAQkDMQsGCSqGSIb3DQEHATAc
+BgkqhkiG9w0BCQUxDxcNMjYwNjI5MTI0NDExWjAvBgkqhkiG9w0BCQQxIgQgMAHH
+23AwhUhMyl14tMeuerI1Rx/sDbxC6MHm74uiv10wMAYJKoZIhvcNAQkPMSMwIQYJ
+YIZIAWUDBAEqBglghkgBZQMEARYGCWCGSAFlAwQBAjAKBggqhkjOPQQDAgRIMEYC
+IQDa01P0Py+xfI/JFbr4raouRDkegmB7eLGTHMsPCpC5OAIhAO2qEmsa/cLou8I0
+SiofHf1oQn/MwqidA8LrJBkF2vMP
+
+--===============0975389961136348446==--

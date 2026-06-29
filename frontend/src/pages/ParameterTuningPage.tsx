@@ -129,7 +129,7 @@ export function ParameterTuningPage() {
       if (row) inputValues[spec.name] = row.raw
     }
     const data = {
-      version: 1,
+      // version: 1, // unused — import does not read it
       timestamp: new Date().toISOString(),
       parameters: inputValues,
     }
